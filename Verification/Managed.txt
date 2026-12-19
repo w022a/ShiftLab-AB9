@@ -1,0 +1,424 @@
+PASS cold start never engages
+PASS no handoff after uncertain release
+PASS no switch without original configuration
+PASS explicit stop prevents transfer
+PASS same game plugin reload remains off
+PASS wait for game process
+PASS toggle cancels before new game opens
+PASS SimHub process detection before telemetry
+PASS Disable cancels switch countdown
+PASS new game detected before countdown
+PASS released game switch invokes guided worker
+PASS game change request consumed once
+PASS new instance requires configuration
+PASS higher gain cancels handoff
+PASS process loss during countdown cancels
+PASS expired instance and process windows
+PASS keys and layout must match
+PASS monitor only to sequential 0
+PASS restore previous H while off 0
+PASS active from seated gear to guided sequential 0
+PASS active return guided H 0
+PASS monitor only to sequential 1
+PASS restore previous H while off 1
+PASS active from seated gear to guided sequential 1
+PASS active return guided H 1
+PASS monitor only to sequential 2
+PASS restore previous H while off 2
+PASS active from seated gear to guided sequential 2
+PASS active return guided H 2
+PASS monitor only to sequential 3
+PASS restore previous H while off 3
+PASS active from seated gear to guided sequential 3
+PASS active return guided H 3
+PASS monitor only to sequential 4
+PASS restore previous H while off 4
+PASS active from seated gear to guided sequential 4
+PASS active return guided H 4
+PASS monitor only to sequential 5
+PASS restore previous H while off 5
+PASS active from seated gear to guided sequential 5
+PASS active return guided H 5
+PASS monitor only to sequential 6
+PASS restore previous H while off 6
+PASS active from seated gear to guided sequential 6
+PASS active return guided H 6
+PASS monitor only to sequential 7
+PASS restore previous H while off 7
+PASS active from seated gear to guided sequential 7
+PASS active return guided H 7
+PASS monitor only to sequential 8
+PASS restore previous H while off 8
+PASS active from seated gear to guided sequential 8
+PASS active return guided H 8
+PASS monitor only to sequential 9
+PASS restore previous H while off 9
+PASS active from seated gear to guided sequential 9
+PASS active return guided H 9
+PASS monitor only to sequential 10
+PASS restore previous H while off 10
+PASS active from seated gear to guided sequential 10
+PASS active return guided H 10
+PASS monitor only to sequential 11
+PASS restore previous H while off 11
+PASS active from seated gear to guided sequential 11
+PASS active return guided H 11
+PASS monitor only to sequential 12
+PASS restore previous H while off 12
+PASS active from seated gear to guided sequential 12
+PASS active return guided H 12
+PASS monitor only to sequential 13
+PASS restore previous H while off 13
+PASS active from seated gear to guided sequential 13
+PASS active return guided H 13
+PASS monitor only to sequential 14
+PASS restore previous H while off 14
+PASS active from seated gear to guided sequential 14
+PASS active return guided H 14
+PASS monitor only to sequential 15
+PASS restore previous H while off 15
+PASS active from seated gear to guided sequential 15
+PASS active return guided H 15
+PASS sequential with no history returns to 6+R
+PASS blocked toggle release
+PASS blocked toggle fault
+PASS blocked toggle guide
+PASS blocked toggle recovery
+PASS blocked toggle claim
+PASS blocked toggle visibility
+PASS blocked toggle pending
+PASS blocked toggle shutdown
+PASS stop precedes mode selection DisableForces
+PASS mode restart interlock DisableForces
+PASS stop precedes mode selection ToggleForces
+PASS mode restart interlock ToggleForces
+PASS stop precedes mode selection expired
+PASS mode restart interlock expired
+PASS stop precedes mode selection settings
+PASS mode restart interlock settings
+PASS stop precedes mode selection overlap
+PASS mode restart interlock overlap
+PASS stop precedes mode selection end
+PASS mode restart interlock end
+PASS repeated interruptions disarm after three retries
+PASS retry worker survives transient reopen failure and forces guided start
+PASS ToggleForces during countdown prevents actual worker reopen
+PASS DisableForces during countdown prevents actual worker reopen
+PASS five early presses discarded before monitor
+PASS monitor readiness never replays early commands
+PASS first fresh toggle works without opening panel
+PASS visibility blocks engagement
+PASS exactly four mapped actions
+PASS hidden settings panel queues only
+PASS toggle requests guide from monitoring
+PASS toggle cancels guide immediately
+PASS explicit mapped start requests guide
+PASS mapped off cancels active session
+PASS expired background activation rejected
+PASS STOP cancels pending button
+PASS settings changed during handover prevent activation
+PASS late shutdown interlock prevents activation
+PASS second toggle cancels queued activation
+PASS faulted toggle requests verification only
+PASS toggle cancels pending retry
+PASS DisableForces cancels pending retry
+PASS toggle cancels during stop verification
+PASS blocked toggle cannot restart
+PASS arbitrary SimHub executable aliases without a live game frame
+PASS no fuzzy, partial, wildcard or blank matches
+PASS unchanged selection reuses cached targets
+PASS selection change invalidates the cached list immediately
+PASS game change refreshes targets
+PASS manager alias change without plugin restart
+PASS visibility covers inactive titles without granting them keyboard output
+PASS game running before telemetry blocks visibility
+PASS known idle catalogue permits other visibility checks
+PASS game and process detection independently block visibility
+PASS empty catalogue defers visibility writes
+PASS missing catalogue defers visibility writes
+PASS absent process names block keys
+PASS manager error clears stale permissions
+PASS new default gear and sequential bindings
+PASS cross-mode overlap accepted
+PASS duplicate sequential pair refused
+PASS legacy map keeps neutral silent
+PASS explicit prior mappings retained
+PASS migrate sequential pair
+PASS reject duplicate keys
+PASS reject Escape
+PASS saved across profile switch and restart
+PASS all supported key names round-trip
+PASS cleared keys survive restart
+PASS restore new defaults
+PASS background shifts never replay
+PASS no telemetry needed and no repeats on lost speed
+PASS pause releases and waits
+PASS one resume at 150ms
+PASS focus restored in original game
+PASS movement through neutral cancels pending key
+PASS sixth retained through menu without reinterpretation
+PASS different game process cannot inherit key
+PASS intentional controls-menu shift without speed
+PASS no ambiguous reverse binding without speed
+PASS 4 to 3 timing and release order, 231 dwell times at 1 ms
+PASS 4 to 3 timing and release order, 231 dwell times at 2 ms
+PASS 4 to 3 timing and release order, 231 dwell times at 3 ms
+PASS 4 to 3 timing and release order, 231 dwell times at 4 ms
+PASS 4 to 3 timing and release order, 231 dwell times at 5 ms
+PASS 4 to 3 timing and release order, 231 dwell times at 6 ms
+PASS 4 to 3 timing and release order, 231 dwell times at 7 ms
+PASS 4 to 3 timing and release order, 231 dwell times at 8 ms
+PASS 4 to 3 timing and release order, 231 dwell times at 9 ms
+PASS 4 to 3 timing and release order, 231 dwell times at 10 ms
+PASS slot exit releases immediately, channel departure resets dwell
+PASS one neutral pulse after 50 ms
+PASS 70 ms release, no repeat on neutral jitter
+PASS cancel pending neutral on Menu
+PASS cancel pending neutral on Paused
+PASS cancel pending neutral on Away
+PASS no pending neutral to different game
+PASS no delayed neutral after driver flush
+PASS stop releases active neutral
+PASS cleared neutral and second emit nothing
+PASS neutral conflicts with first
+PASS multiple cleared assignments allowed
+PASS 75 and 70 ms crossings interrupt neutral before each new gear
+PASS 4 to 3 to 2 without intermediate neutral, cleared=False
+PASS next gear wins during pulse, cleared=False
+PASS deliberate neutral then second, cleared=False
+PASS 4 to 3 to 2 without intermediate neutral, cleared=True
+PASS next gear wins during pulse, cleared=True
+PASS deliberate neutral then second, cleared=True
+PASS no sequential replay on resume
+PASS fresh sequential input accepted
+PASS sequential centre and cleared upshift send nothing
+PASS clean installation and preset defaults
+PASS Nordschleife defaults
+PASS clean profile directory
+PASS 6+R defaults
+PASS reverse threshold and release hysteresis
+PASS stale speed holds state and signed speed supported
+PASS reverse lock opt out and 5+R isolation
+PASS manual profile and settings restart layout
+PASS manual profile and settings restart seqDown
+PASS manual profile and settings restart seqUp
+PASS manual profile and settings restart push
+PASS manual profile and settings restart torque
+PASS manual profile and settings restart gain
+PASS manual profile and settings restart reverseLock
+PASS manual profile and settings restart reverseSpeed
+PASS manual profile and settings restart speed
+PASS manual profile and settings restart bite
+PASS manual profile and settings restart grind
+PASS manual profile and settings restart grindRpm
+PASS manual profile and settings restart retention
+PASS manual profile and settings restart load
+PASS manual profile and settings restart rpm
+PASS manual profile and settings restart hz
+PASS manual profile and settings restart influence
+PASS manual profile and settings restart channel
+PASS manual profile and settings restart width
+PASS manual profile and settings restart depth
+PASS manual profile and settings restart position
+PASS manual profile and settings restart centre
+PASS manual profile and settings restart longitudinal
+PASS manual profile and settings restart shape
+PASS manual profile and settings restart detent
+PASS manual profile and settings restart resistance
+PASS manual profile and settings restart zone
+PASS manual profile and settings restart size
+PASS manual profile and settings restart seqGain
+PASS manual profile and settings restart seqThrow
+PASS manual profile and settings restart seqSize
+PASS manual profile and settings restart seqReset
+PASS manual profile and settings restart seqCentre
+PASS manual profile and settings restart seqDetent
+PASS manual profile and settings restart seqDrag
+PASS manual profile and settings restart seqDamper
+PASS manual profile and settings restart seqInertia
+PASS manual profile and settings restart seqFriction
+PASS manual profile and settings restart damper
+PASS manual profile and settings restart inertia
+PASS manual profile and settings restart friction
+PASS global controls survive profile load
+PASS edits do not overwrite a saved profile
+PASS explicit overwrite
+PASS default immutable
+PASS invalid and duplicate names rejected
+PASS no partial application of bad settings
+PASS duplicate sequential bindings rejected
+PASS save common 41-field profile
+PASS format 5 preserves every active setting 0
+PASS format 5 preserves every active setting 1
+PASS format 5 preserves every active setting 2
+PASS format 5 preserves every active setting 3
+PASS format 5 preserves every active setting 4
+PASS 0.33 profile retained
+PASS 0.31 profile drops obsolete inversion
+PASS legacy bias ignored, global trim preserved
+PASS channel reserves detent margin
+PASS Angled Wide and 45 percent grind round trip, Standard default
+PASS grind above 45 rejected
+PASS unknown gate shape rejected
+PASS oversized neutral rejected
+PASS 0.20 profiles migrate
+PASS truncated file rejected
+PASS delete preserves working settings
+PASS built-in default restores all tuning
+PASS obsolete keys retired without discarding unrelated settings
+PASS load interlock 0
+PASS load interlock 1
+PASS load interlock 2
+PASS load interlock 3
+PASS load interlock 4
+PASS load interlock 5
+PASS load interlock 6
+PASS load interlock 7
+PASS load interlock 8
+PASS load interlock 9
+PASS load interlock 10
+PASS load interlock 11
+PASS load interlock 12
+PASS load interlock 13
+PASS load interlock 14
+PASS load interlock 15
+PASS new install never auto-hides
+PASS old keep-visible preference persists
+PASS explicit opt-in waits for a full restart
+PASS only enable or cancel for visible device
+PASS hidden device always offers restore
+PASS hidden status after verified hide
+PASS visible after check or rollback
+PASS checking and uncertainty override previous status
+PASS unknown state never described as visible
+PASS unverified device cannot schedule hiding
+PASS cancel or restore turns off opt-in
+PASS invalid opt-in ignored
+PASS visibility interlock 0
+PASS visibility interlock 1
+PASS visibility interlock 2
+PASS visibility interlock 3
+PASS visibility interlock 4
+PASS visibility interlock 5
+PASS visibility interlock 6
+PASS visibility interlock 7
+PASS visibility interlock 8
+PASS visibility interlock 9
+PASS visibility interlock 10
+PASS visibility interlock 11
+PASS visibility interlock 12
+PASS visibility interlock 13
+PASS visibility interlock 14
+PASS visibility interlock 15
+PASS three recovery attempts allowed
+PASS rolling recovery limit survives brief success and expires oldest only
+PASS no auto start on fresh installation
+PASS diagnostics persist, retired recovery setting ignored, cold start disarmed
+PASS retry backoff
+PASS reset backoff after successful guide
+PASS 160 combinations of release, activation, preference, cancellation, fault and reason
+PASS new delay 5 ms
+PASS migration of polling choice 0
+PASS migration of polling choice 1
+PASS migration of polling choice 2
+PASS persist intermediate delay
+PASS watchdog soft and hard boundaries
+PASS fresh keyboard defaults
+PASS legacy breakaway setting cannot change the torque options
+PASS saved sequential reset point
+PASS persist, replace, shutdown, reload and explicit opt-outs
+PASS opt back in and reject invalid channel
+PASS persist and reload 6+R
+PASS saved independent torque preferences
+PASS automatic monitoring
+PASS inhibit monitoring during disconnect
+PASS inhibit monitoring during exit
+PASS inhibit monitoring during uncertain stop
+PASS inhibit monitoring during fault
+PASS inhibit monitoring during active session
+PASS fixed key policy 5+R
+PASS fixed key policy R+4
+PASS fixed key policy R+5
+PASS fixed key policy R+6
+PASS fixed key policy R+7
+PASS fixed key policy R+8
+PASS fixed key policy R over 1+3
+PASS fixed key policy R over 1+4
+PASS fixed key policy R over 1+5
+PASS fixed key policy R over 1+6
+PASS fixed key policy R over 1+7
+PASS fixed key policy R over 1+8
+PASS fixed key policy 4+R
+PASS fixed key policy 6+R
+PASS fixed key policy 7+R
+PASS fixed key policy 8+R
+PASS fixed key policy Sequential
+PASS detent exit releases held gear before physical neutral
+PASS rebound cannot send another gear
+PASS fresh neutral permits next gate
+PASS 200 rapid gear selections with one observed neutral each
+PASS short delay does not duplicate held selection
+PASS restore same held selection after watchdog
+PASS never reassert across foreground change
+PASS no shared gate remap on recovery
+PASS unobserved gear change cannot replay
+PASS sequential stall never repeats
+PASS sequential rearm after delay
+PASS requires neutral
+PASS missing speed suppresses shared slot until neutral
+PASS reverse latches through crossing
+PASS sixth at threshold, release at shutdown
+PASS H key held beyond 30 ms 1
+PASS H key held beyond 30 ms 2
+PASS H key held beyond 30 ms 3
+PASS H key held beyond 30 ms 4
+PASS H key held beyond 30 ms 5
+PASS hold and release 1 to 5
+PASS native ABI sizes
+PASS preset count and 6+R positions
+PASS 5+R display and reverse wall
+PASS R+4 display and reverse wall
+PASS R+5 display and reverse wall
+PASS R+6 display and reverse wall
+PASS R+7 display and reverse wall
+PASS R+8 display and reverse wall
+PASS R over 1+3 display and reverse wall
+PASS R over 1+4 display and reverse wall
+PASS R over 1+5 display and reverse wall
+PASS R over 1+6 display and reverse wall
+PASS R over 1+7 display and reverse wall
+PASS R over 1+8 display and reverse wall
+PASS 4+R display and reverse wall
+PASS 6+R display and reverse wall
+PASS 7+R display and reverse wall
+PASS 8+R display and reverse wall
+PASS sequential option
+PASS 7+R shared wall, no speed lock even with stale 6+R request
+PASS direct start and incomplete withdrawal cannot type
+PASS dedicated reverse with high or missing speed
+PASS 7th and 8th distinct from reverse, release on stop
+PASS fresh mapped press accepted during monitoring
+PASS disconnected rejects activation
+PASS fault, STOP and delayed presses rejected
+PASS no keystroke when starting in a sequential detent
+PASS sequential taps, no repeated pulse, key released at shutdown
+PASS two rapid downshifts and upshifts with release and no chatter
+PASS top gear and stale limit removal
+PASS reverse limit
+PASS neutral unrestricted
+PASS live callback values and 500 ms stale cutoff
+PASS valid frame wins over properties
+PASS invalid pedal fields use DataCore individually
+PASS released pedal zero overrides DataCore
+PASS paused feed suppressed
+PASS menus suppressed
+PASS replay suppressed
+PASS spectating suppressed
+PASS no live game frame inhibits effects
+PASS half redline gives half frequency
+PASS RPM amplitude mix
+PASS 20 Hz idle floor
+PASS missing max RPM uses AZOM fallback
+PASS stale or stopped engine silent
+PASS clutch threshold and proportional release
+PASS normal and invalid clutch

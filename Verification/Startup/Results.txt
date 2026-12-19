@@ -1,0 +1,43 @@
+startup • visibility begin
+PASS visibility runs once with UI callback withheld
+PASS no early start or check after disposal
+startup • monitor dispatch 0 ms
+startup • settings dispatcher ready
+startup • private DirectInput window ready
+PASS monitor opens input only with no SimHub window
+PASS top level hidden nonactivating tool window requested
+PASS showing SimHub never replaces the session handle
+PASS manual path reuses monitor handle
+PASS monitor reset retains window
+PASS shutdown retains window during driver work
+private DirectInput window released
+PASS release once after worker exits
+startup • settings dispatcher ready
+startup • monitor dispatch 0 ms
+DirectInput window unavailable • simulated creation failure
+PASS creation failure prevents open
+startup • private DirectInput window ready
+PASS explicit reset retries input only
+PASS off-thread shutdown defers disposal
+private DirectInput window released
+PASS dispatcher completes disposal
+startup • settings dispatcher ready
+PASS window alone cannot bypass visibility
+startup • monitor dispatch 0 ms
+startup • private DirectInput window ready
+PASS normal dispatcher callback starts monitoring without background tick
+private DirectInput window released
+startup • settings dispatcher ready
+PASS no open during ended
+startup • settings dispatcher ready
+startup • monitor dispatch 0 ms
+PASS no open during blocked
+startup • settings dispatcher ready
+PASS no open during unsafe
+startup • settings dispatcher ready
+PASS no open during busy
+startup • settings dispatcher ready
+startup • monitor dispatch 0 ms
+PASS no open during reset
+startup • settings dispatcher ready
+PASS no open during stop

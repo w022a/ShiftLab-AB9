@@ -1,0 +1,240 @@
+// Offline exercise of the shipping action delegates. No actual windows or drivers.
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Windows;
+namespace System.Windows {
+ public class Window {}
+ public class Application {
+    public static Application Current=new Application();
+    public Window MainWindow=new Window();
+    public Application Dispatcher=>this;
+    public bool HasShutdownStarted;
+    public bool defer;
+    public Action pending;
+    public void BeginInvoke(Action a){if(defer)pending=a;else a();}
+    public void Drain(){var a=pending;pending=null;a();}
+ }
+}
+namespace ShiftLab {
+ public sealed partial class Host {
+    sealed class Setup {public Options o=default;public bool keys=false;public int threshold=16;}
+    sealed class Snap {public Sample sample=default;}
+    Setup settings=new Setup();
+    Snap lastSample=null;
+    IntPtr InputHandle=>new IntPtr(1);
+    Thread worker;
+    bool visibilityBusy=false,autoPending=false;
+    bool ended=false,blocked=false,readOnly=true,cancel=false,resetNeeded=false,Busy=true,
+         monitorWanted=true;
+    long nextProbe=0;
+    string status="",lastFault="";
+    bool modeReleaseConfirmed;
+    int claimed=0,starts,assist,verifications;
+    class Clock {public long ElapsedMilliseconds=500;}
+    Clock clock=new Clock();
+    Dictionary<string,Action> actions=new Dictionary<string,Action>();
+    void AddAction(string name,Action<object,object> act,object data)=>actions.Add(name,()=>act(null,null));
+    void AttachDelegate(string name,Func<object> getter){}
+    string Diagnostic()=>status;
+    int SlRecover(IntPtr h)=>throw new Exception();
+    string Error()=>"";
+    void Stop(){MarkStoppedLocked();}
+    void MarkStoppedLocked(){generation++;cancel=true;Busy=false;DropSwitch("stop requested");}
+    void MonitorAgain(){verifications++;}
+    void Listen(){Busy=readOnly=connected=true;cancel=false;clock.ElapsedMilliseconds+=600;}
+    string ForegroundInfo()=>"test";
+    string guideNotice="";
+    void Complete(){connected=false;claimed=0;FinishMonitor(new IntPtr(1));}
+    bool stalled=false,visibilityUnsafe=false,releasedKeys=false;
+    string interruption="";
+    Action waitHook;
+    int interruptions;bool reopened;
+    void WaitForRetry(){clock.ElapsedMilliseconds+=40;waitHook?.Invoke();}
+    void RunOnce(IntPtr h,Options o,bool keys,int threshold,long sent,object snapshot,RecoveryCycle cycle,bool reopen){
+        reopened=reopen;
+        if(interruptions>0){
+            interruptions--;
+            if(cycle.count==0)cycle.Running();
+            cycle.retry=true;cycle.cause="simulated loss";claimed=0;
+        }
+
+        starts++;assist=o.assist;Busy=true;readOnly=cancel=false;
+    }
+    sealed class StubManager {
+        internal string GameName="SimA";internal StubManager GameManager=>this;
+        internal bool GameProcessDetected=true;
+        internal string[] names;
+        internal bool broken;
+        internal string[] GetProcesseNames()=>broken?throw new InvalidOperationException():names;
+        internal string Error="";
+        internal Action onFlush;
+        internal void Flush(){onFlush?.Invoke();}
+        internal void Finish(){}
+    }
+    readonly StubManager PluginManager=new StubManager(),sender=new StubManager(),prefs=new StubManager();
+    bool gameRunning=false;
+    void CloseMonitor(){}
+    void Start(IntPtr window,Options o,bool keys,int threshold,string switchCause=null,long pressed=-1,object requested=null,bool modeSwitch=false){
+        Busy=true;readOnly=false;
+        Run(window,o,keys,threshold,pressed,requested,switchCause,modeSwitch);
+    }
+    static void SwitchTests(Action<bool,string> test){
+        GameHandoff.Offer(null);
+        Host Make(string game,bool detect=true){
+            var h=new Host();h.PluginManager.GameName=game;h.PluginManager.GameProcessDetected=detect;h.processDetected=false;
+            h.settings.o.mode=2;h.settings.o.gain=35;h.Busy=false;
+            h.BeginInstance();h.RegisterActions();return h;
+        }
+        void Leave(bool clean=true,bool configured=true,bool cancelled=false){
+            var h=Make("SimA");h.Busy=h.connected=true;h.readOnly=false;h.cancel=cancelled;
+            h.lastSample=new Snap();if(!configured)h.settings=null;
+            h.sender.onFlush=()=>{h.connected=false;h.cleanRelease=clean;};h.EndInstance();
+        }
+        var w=new IntPtr(1);
+        test(!Make("SimB").TrySwitch(w),"cold start never engages");
+        Leave(false);test(!Make("SimB").TrySwitch(w),"no handoff after uncertain release");
+        Leave(true,false);test(!Make("SimB").TrySwitch(w),"no switch without original configuration");
+        Leave(true,true,true);test(!Make("SimB").TrySwitch(w),"explicit stop prevents transfer");
+        Leave();test(!Make("SimA").TrySwitch(w),"same game plugin reload remains off");
+        Leave();var waiting=Make("SimB",false);
+        test(waiting.TrySwitch(w)&&waiting.starts==0,"wait for game process");
+        waiting.actions["ShiftLab.ToggleForces"]();
+        test(!waiting.TrySwitch(w)&&waiting.starts==0,"toggle cancels before new game opens");
+        Leave();var telemetry=Make("SimB",false);telemetry.processDetected=true;
+        test(telemetry.TrySwitch(w)&&telemetry.status.Contains("guiding in"),"SimHub process detection before telemetry");
+        telemetry.actions["ShiftLab.DisableForces"]();test(!telemetry.TrySwitch(w)&&telemetry.starts==0,"Disable cancels switch countdown");
+        Leave();var to=Make("SimB");
+        test(to.TrySwitch(w)&&to.autoPending&&to.starts==0,"new game detected before countdown");
+        Thread.Sleep(2050);
+        test(to.TrySwitch(w)&&to.starts==1&&to.assist==1,"released game switch invokes guided worker");
+        test(!to.TrySwitch(w)&&!Make("Other").TrySwitch(w),"game change request consumed once");
+        Leave();var disabled=Make("SimB");disabled.settings=null;
+        test(!disabled.TrySwitch(w),"new instance requires configuration");
+        Leave();var gain=Make("SimB");gain.settings.o.gain++;
+        test(!gain.TrySwitch(w),"higher gain cancels handoff");
+        Leave();var changing=Make("SimB");changing.TrySwitch(w);changing.PluginManager.GameProcessDetected=false;
+        test(!changing.TrySwitch(w),"process loss during countdown cancels");
+        var late=new GameHandoff("SimA",0,30,false,100);
+        GameHandoff.Offer(late);
+        test(GameHandoff.Take(6101)==null&&late.Wait(15100,"SimB",true,0,30,false)<0,"expired instance and process windows");
+        test(late.Wait(200,"SimB",true,0,30,true)<0&&late.Wait(200,"SimB",true,1,30,false)<0,"keys and layout must match");
+    }
+    static void ModeTests(Action<bool,string> test){
+        const string action="ShiftLab.ToggleSequential";
+        Host Make(int layout,bool active){
+            var h=new Host();
+            h.RegisterActions();h.Listen();h.readOnly=!active;
+            h.lastSample=new Snap{sample=new Sample{gear=4,phase=0}};
+            h.modeReleaseConfirmed=true;
+            h.selectPattern=id=>{
+                if(id!=Layout.Seq)h.lastHPattern=id;
+                h.settings=new Setup{o=new Options{layout=id,mode=2,gain=id==Layout.Seq?14:28}};
+            };
+            h.selectPattern(layout);
+            return h;
+        }
+        for(int i=0;i<Layout.Seq;i++){
+            var a=Make(i,false);
+            a.actions[action]();
+            test(a.settings.o.layout==Layout.Seq&&a.readOnly&&a.starts==0,"monitor only to sequential "+i);
+            a.clock.ElapsedMilliseconds+=600;a.actions[action]();
+            test(a.settings.o.layout==i&&a.starts==0&&a.settings.o.gain==28,"restore previous H while off "+i);
+            var b=Make(i,true);
+            b.actions[action]();
+            test(b.generation==1&&b.starts==1&&b.reopened&&b.assist==1&&b.settings.o.layout==Layout.Seq&&b.settings.o.gain==14,"active from seated gear to guided sequential "+i);
+            b.reopened=false;b.clock.ElapsedMilliseconds+=600;b.actions[action]();
+            test(b.generation==2&&b.starts==2&&b.reopened&&b.assist==1&&b.settings.o.layout==i,"active return guided H "+i);
+        }
+        var fresh=Make(Layout.Seq,false);fresh.actions[action]();
+        test(fresh.settings.o.layout==Layout.SixR,"sequential with no history returns to 6+R");
+        foreach(var reason in new[]{"release","fault","guide","recovery","claim","visibility","pending","shutdown"}){
+            var h=Make(0,true);
+            h.modeReleaseConfirmed=reason!="release";
+            h.resetNeeded=reason=="fault";h.autoPending=reason=="recovery";
+            h.visibilityBusy=reason=="visibility";h.ended=reason=="shutdown";
+            if(reason=="guide")h.lastSample.sample.phase=1;
+            if(reason=="claim")h.claimed=1;
+            if(reason=="pending")h.queued=new Request();
+            h.actions[action]();
+            test(h.starts==0&&h.settings.o.layout==0&&!h.changingMode,"blocked toggle "+reason);
+        }
+        var ui=Application.Current;
+        ui.defer=true;
+        foreach(var reason in new[]{"DisableForces","ToggleForces","expired","settings","overlap","end"}){
+            var h=Make(0,true);h.actions[action]();
+            test(h.cancel&&h.changingMode&&h.starts==0,"stop precedes mode selection "+reason);
+            if(reason=="expired")h.clock.ElapsedMilliseconds+=501;
+            else if(reason=="settings")h.settings=new Setup();
+            else if(reason=="overlap")h.actions[action]();
+            else if(reason=="end")h.ended=true;
+            else h.actions["ShiftLab."+reason]();
+            ui.Drain();
+            test(!h.changingMode&&h.starts==(reason=="overlap"?1:0),"mode restart interlock "+reason);
+        }
+        ui.defer=false;
+    }
+    internal static void CheckActions(Action<bool,string> test){
+        SwitchTests(test);
+        ModeTests(test);
+        var busy=new Host();busy.RegisterActions();busy.interruptions=10;busy.readOnly=false;
+        busy.Run(new IntPtr(1),busy.settings.o,false,16);
+        test(busy.starts==4&&busy.resetNeeded&&!busy.autoPending&&busy.claimed==0,"repeated interruptions disarm after three retries");
+        var sim=new Host();sim.RegisterActions();
+        sim.settings.o.mode=2;sim.interruptions=2;sim.readOnly=false;
+        sim.Run(new IntPtr(1),sim.settings.o,false,16);
+        test(sim.starts==3&&sim.assist==1&&!sim.autoPending&&sim.clock.ElapsedMilliseconds==3500&&!sim.releasedKeys,"retry worker survives transient reopen failure and forces guided start");
+        foreach(var cmd in new[]{"ToggleForces","DisableForces"}){
+            var r=new Host();r.RegisterActions();r.interruptions=1;r.readOnly=false;
+            r.waitHook=()=>r.actions["ShiftLab."+cmd]();
+            r.Run(new IntPtr(1),r.settings.o,false,16);
+            test(r.starts==1&&r.cancel&&!r.autoPending&&r.interruption.Contains("cancelled"),cmd+" during countdown prevents actual worker reopen");
+        }
+        var cold=new Host();
+        cold.RegisterActions();
+        cold.Busy=false;cold.readOnly=false;
+        var press=cold.actions["ShiftLab.ToggleForces"];
+        for(int i=0;i<5;i++){cold.clock.ElapsedMilliseconds+=5000;press();}
+        test(cold.queued==null&&cold.starts==0&&cold.buttonNotice.Contains("Wait for input monitoring"),"five early presses discarded before monitor");
+        cold.visibilityBusy=true;press();cold.visibilityBusy=false;
+        cold.Listen();
+        test(cold.queued==null&&cold.starts==0,"monitor readiness never replays early commands");
+        press();cold.Complete();
+        test(cold.starts==1&&!cold.panelLoaded,"first fresh toggle works without opening panel");
+        var h=new Host();h.lockSettings=_=>{};h.RegisterActions();h.Listen();
+        var toggle=h.actions["ShiftLab.ToggleForces"];
+        h.visibilityBusy=true;toggle();test(h.queued==null&&h.starts==0,"visibility blocks engagement");h.visibilityBusy=false;
+        var off=h.actions["ShiftLab.DisableForces"];
+        var on=h.actions["ShiftLab.AutoCentreAndEngage"];
+        test(h.actions.Count==4,"exactly four mapped actions");
+        h.Listen();toggle();
+        test(!h.panelLoaded&&h.queued!=null&&h.starts==0,"hidden settings panel queues only");
+        var app=Application.Current;Application.Current=null;
+        h.Complete();
+        test(h.starts==1&&h.guideNotice==""&&h.assist==1&&h.monitorWanted&&h.nextProbe==0,"toggle requests guide from monitoring");
+        toggle();test(h.cancel&&!h.Busy,"toggle cancels guide immediately");
+        h.panelLoaded=true;h.Listen();h.assist=0;on();h.Complete();Application.Current=app;
+        test(h.starts==2&&h.assist==1,"explicit mapped start requests guide");
+        off();test(h.cancel&&!h.Busy,"mapped off cancels active session");
+        h.Listen();toggle();h.clock.ElapsedMilliseconds+=501;h.Complete();
+        test(h.starts==2&&h.buttonNotice.Contains("expired"),"expired background activation rejected");
+        h.Listen();toggle();off();h.Complete();
+        test(h.starts==2,"STOP cancels pending button");
+        h.Listen();toggle();h.settings=new Setup();h.Complete();
+        test(h.starts==2,"settings changed during handover prevent activation");
+        h.Listen();toggle();h.blocked=true;h.Complete();h.blocked=false;
+        test(h.starts==2,"late shutdown interlock prevents activation");
+        h.Listen();toggle();toggle();h.Complete();
+        test(h.starts==2,"second toggle cancels queued activation");
+        h.Listen();h.resetNeeded=true;toggle();
+        test(h.verifications==1&&h.starts==2,"faulted toggle requests verification only");
+        h.Listen();h.resetNeeded=false;h.autoPending=true;toggle();
+        test(h.cancel&&h.starts==2,"toggle cancels pending retry");
+        h.Listen();off();test(h.cancel&&h.starts==2,"DisableForces cancels pending retry");
+        h.autoPending=false;h.Listen();h.readOnly=false;h.recovering=true;toggle();
+        test(h.cancel&&h.verifications==1,"toggle cancels during stop verification");
+        h.recovering=false;h.Listen();h.resetNeeded=false;h.blocked=true;toggle();
+        test(h.starts==2&&h.verifications==1,"blocked toggle cannot restart");
+    }
+ }
+}

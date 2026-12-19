@@ -1,0 +1,78 @@
+# ShiftLab AB9 · First drive
+
+**0.49 · Windows x86 plugin · MOZA AB9 only**
+
+## Before power or movement
+
+- Secure the base and lever. Check the full sweep for fingers, cables, the seat and nearby controls. Keep other people clear. Follow the base manufacturer's mounting and power instructions.
+- Keep a physical way to cut power within reach. STOP OUTPUT is a software request and can be delayed by a blocked driver. **If movement is unexpected or shutdown is unconfirmed, cut device power. Do not fight the lever or retry repeatedly.**
+- Connect one AB9 in **Flight Simulation mode**. If the base has its own centring force, remove that effect before tuning. Avoid running two controllers against the same base. Disable other AB9 force plugins and close tools that write AB9 profiles. Installed DLLs need not be deleted. Other peripherals can keep their own software if it leaves the AB9 alone.
+- Use 32-bit SimHub on 64-bit Windows with .NET Framework 4.8. Install SimHub separately. The game must accept keyboard bindings for the selected shift mode. No vJoy, SimHub Control Mapper or serial port configuration is required.
+
+## Install or update
+
+1. If upgrading, stop output and confirm release. Exit games and fully exit SimHub, including its tray icon. Back up the two old DLLs and the AB9Visibility folder outside SimHub. Back up `%LOCALAPPDATA%\ShiftLab`. Preserve `%LOCALAPPDATA%\ShiftLab-AB9-Visibility` in place.
+2. Extract the complete Windows ZIP locally. Check its SHA-256 against the release digest before running files. Run `CHECK_WINDOWS.cmd` from the extracted folder. Look for the matching x86 plugin and **ABI 148**. If any check fails, stop. The check loads the native DLL to read its version without opening the device. It does not authenticate the publisher.
+3. Copy the **contents** of `Install-x86` beside `SimHubWPF.exe`. Replace both DLLs together. Keep the subfolder intact. The install directory should contain these items.
+
+```text
+SimHubWPF.exe
+ShiftLab.dll
+ShiftLabNative.dll
+AB9Visibility/
+    AB9-Visibility.exe
+    Probe32.exe
+    Probe64.exe
+```
+
+4. Start SimHub and enable **ShiftLab AB9** if prompted. Open the page. Check for **0.49** and **Monitoring**. If upgrading, previous settings can include high gain. Check the gain even if the profile list says Default.
+5. Leave DirectInput visibility as it is for a normal installation. Hiding is optional and can persist across applications. Read the relevant section of START-HERE.md first if you need it.
+
+## Check the lever before driving
+
+1. With forces off, move the lever gently and check that the monitor follows it. The map shows physical travel. The simulator may report a different gear.
+2. Select **6+R**, **Angled Wide** and **5% full gain**. Leave the active delay at **5 ms**. Stop output before loading a profile, changing layout or configuring keys.
+3. Clear the lever path. Select **Auto-centre & engage** and read the prompt. The lever may leave a gear and move towards centre. Wait for full pattern. Do not hold the lever against the guide.
+4. Press **STOP OUTPUT**. Confirm forces cease and monitoring returns. If release is uncertain, cut power. Only proceed after a clean stop.
+5. Re-engage at low gain. Check neutral and the six forward slots before increasing force in small increments. Test in practice, away from competitive sessions. Stop on oscillation or unexplained force loss.
+
+## Bind the game
+
+Use the game's control settings to assign the **top-row** digits. Typing the keys directly during setup avoids relying on active telemetry or a running motor.
+
+| Game action | Default key |
+|---|---|
+| Gears 1 through 8, where available | Matching digit 1 through 8 |
+| Neutral, if required | 0 |
+| Reverse | 9 |
+| Sequential downshift, push | 1 |
+| Sequential upshift, pull | 2 |
+
+H gears hold the key while selected. Leaving gear releases it immediately. After a mapped gear, 50 ms continuously in neutral triggers one 70 ms neutral pulse while driving. The pulse ends early on exit. Clear a row to disable its output. Sequential strokes tap a key. These modes share 1 and 2 by design. If the game accepts both types at once, use separate in-game presets or change the keys. Use **Configure keys** while stopped. Bindings are global across ShiftLab AB9 car profiles.
+
+- **AC Rally** — Bind neutral to 0 and reverse to 9. Try 50 ms gearshift debounce as a starting point. Check a rapid 4→3→2, then deliberately pause in neutral and select second. Confirm the game accepts the next gear in both cases.
+- **AC EVO** — If releasing a gear already selects neutral, leave 0 unbound to all actions in the game. Keep the ShiftLab mapping for Rally. Check that reverse is on 9 and test a fast 4→3 and a slow shift through neutral. ShiftLab still sends 0 on a long neutral stop unless you clear it globally.
+
+In practice, confirm that SimHub sees the game and that the pedal bars move in the expected direction. Press the clutch past the threshold and try first, neutral and second. Check the game display as well as the monitor. If either disagrees, see the relevant section of START-HERE.md.
+
+## Bind a button box
+
+## Switching between H-pattern and Sequential
+
+In SimHub **Controls and events**, bind a spare button to `ShiftLab.ToggleSequential` on a single press with repeat disabled. Press once for Sequential and again to return to the last H-pattern selected. If there is no previous H-pattern, the fallback is 6+R. This changes only the layout. Check the gain and game bindings for both modes.
+
+Test while stationary at low gain with the lever path clear. With forces active, the button releases the held key and stops output, then changes layout and waits for 500 ms of stillness on the same AB9 before automatically centring and engaging without a prompt. Keep the lever clear during the pause. If movement continues for five seconds, output stays off. The lever can move even if you started in gear. Wait for centring to finish. In monitoring, the same button changes layout with forces off.
+
+Stop Output cancels a pending restart. A late request or unconfirmed release prevents the restart. Check the status before trying again. Never retry through a stop warning.
+
+## Force controls
+
+In SimHub **Controls and events**, assign a single press, with repeat disabled, to `ShiftLab.ToggleForces`. The first press can move the lever immediately through the guided start without a confirmation dialog. A second press stops output or cancels pending recovery. Test both while stationary.
+
+Separate actions are `ShiftLab.DisableForces` and `ShiftLab.AutoCentreAndEngage`. Avoid assigning multiple actions to the same press. Stop output explicitly before leaving the rig. Changing tabs, losing focus and pausing a game are not stop commands.
+
+## Roll back or uninstall
+
+1. Stop output and verify release. Close all games. If auto-hide is pending, cancel it. If hidden, **restore AB9 visibility before removing the tools** and verify Visible. See the relevant section of START-HERE.md if this fails.
+2. Exit SimHub fully. Remove only the two ShiftLab DLLs and the dedicated AB9Visibility folder. For rollback, restore the previous matched pair, its helper folder and settings backup together.
+3. Remove obsolete SimHub button bindings if uninstalling. Retain the visibility backup until normal discovery is verified. Keep your settings folder if you want your profiles later.

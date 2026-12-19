@@ -1,0 +1,15 @@
+bin/
+obj/
+Plugin/refs/
+Install-x86/
+Rebuilt-x86/
+.vs/
+*.user
+*.log
+SHA256SUMS.txt
+
+Visibility/*.exe
+*.dmp
+*.pdb
+*.dll
+*.exe

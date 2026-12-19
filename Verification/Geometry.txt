@@ -1,0 +1,72 @@
+PASS ownership classification and stop verification including stale second sample
+PASS shared 6+R and 7+R neutral wall, all shapes, nine geometries, seventh and reverse with lock request ignored
+PASS 5-6-5 outer X rail continuity including locked and unlocked, four rightward offsets, 250-count steps
+PASS guide and neutral X share third column, trim, clipping, width and alignment across 16 patterns
+PASS full lateral spring through neutral, half midway to detent and zero while seated
+PASS Angled Wide mirrors 2/3 relief and preserves divider
+PASS 2 and 3 facing edges eased in both directions, deep rails and reverse wall preserved
+PASS 5+R / 6+R 5->4, 4->5, 3->2, 2->3 paths: facing lips, 33/38 neutral, 45 X, deep capture
+PASS all 16 H layouts: consecutive forward neighbours only, walls, reverse, blank and outside edges preserved
+PASS matched gear, grind, retention and fore/aft coefficient traces for all shapes, layouts, clutch extremes, neutral 30 and 45
+PASS native bounds for channel, trim and shape
+PASS direct 3-4-3 shifts, 5+R and 6+R, all shapes, neutral 30/45, X drift +/-1500, full X in neutral
+PASS grind onset and stop at wider of neutral and grind zone, including 45 percent both ways
+PASS same 1.3 wall and taper at both speeds across 909 samples
+PASS 6+R overshoot 4 to 5, 6, wall range, seated R, pending inhibit and low-speed R at nine geometries
+PASS lateral, depth and combined rebound, immediate entry, genuine withdrawal and adjacent rail rejection
+PASS payload, Y clear, gain, RPM, counters and renewal spread (10 channels, 4-8 ms ticks, peak 1 after startup)
+PASS stationary simulated slot spring, 1000 requests, 1 parameter write
+PASS sequential direction, detent, centre Y, one stroke and neutral rearm
+PASS sequential limit wall, allowed opposite direction and telemetry loss
+PASS guide abort never masks uncertain cleanup or ownership loss
+PASS sequential guide settles at recorded X 32766 Y 29570
+PASS partial return restores the detent in both directions without chatter
+PASS all 221616 sequential geometry combinations and reset bounds
+PASS both directions: locked exit, neutral, rising entry cap, grind through 89%, capture, hold, abort, clutch and bypass
+PASS 5+R and 6+R grind retries, both directions, 5/100 ms, torque on/off, sideways slips, jitter, pedal and neutral reset
+PASS guide settles with recorded Y 29225 at standard neutral width
+PASS gate 1 centering, rail, entry, pushback direction, clutch, detent, exit, RPM
+PASS gate 2 centering, rail, entry, pushback direction, clutch, detent, exit, RPM
+PASS gate 3 centering, rail, entry, pushback direction, clutch, detent, exit, RPM
+PASS gate 4 centering, rail, entry, pushback direction, clutch, detent, exit, RPM
+PASS gate 5 centering, rail, entry, pushback direction, clutch, detent, exit, RPM
+PASS gate 6 centering, rail, entry, pushback direction, clutch, detent, exit, RPM
+PASS gate 1 settle, Y spring, unchanged friction, clutch, independent gear and detent, no exit grind, fallback
+PASS gate 2 settle, Y spring, unchanged friction, clutch, independent gear and detent, no exit grind, fallback
+PASS gate 3 settle, Y spring, unchanged friction, clutch, independent gear and detent, no exit grind, fallback
+PASS gate 4 settle, Y spring, unchanged friction, clutch, independent gear and detent, no exit grind, fallback
+PASS gate 5 settle, Y spring, unchanged friction, clutch, independent gear and detent, no exit grind, fallback
+PASS gate 6 settle, Y spring, unchanged friction, clutch, independent gear and detent, no exit grind, fallback
+PASS 6+R 589824 withdrawal samples, expected loaded exit, monotonic spring and unchanged rails
+PASS 7776 depth, size, neutral width and direction combinations, normal entry, clearance, clutch release, no relatch
+PASS 250ms settle, stationary cap updates, clutch contraction, throttle lift, fallback and rearm
+PASS cross-slot rejection clears previous detent and holds off until neutral
+PASS continuous 3 to 4 and 4 to 3, quiet exit, neutral and conditional opposite entry grind
+PASS sequential has no retention channel
+PASS neutral Y across rails, gate fade and live disable
+PASS reduced slot depth, widest channel, boost saturation and neutral release
+PASS monitoring detects gear without torque lock or grind
+PASS channel range and startup tolerance
+PASS direct neutral-to-entry update and cross-slot rejection
+PASS 5+R open/closed positions, wall flags, guide path at 60% and 100% width
+PASS R+4 open/closed positions, wall flags, guide path at 60% and 100% width
+PASS R+5 open/closed positions, wall flags, guide path at 60% and 100% width
+PASS R+6 open/closed positions, wall flags, guide path at 60% and 100% width
+PASS R+7 open/closed positions, wall flags, guide path at 60% and 100% width
+PASS R+8 open/closed positions, wall flags, guide path at 60% and 100% width
+PASS R over 1+3 open/closed positions, wall flags, guide path at 60% and 100% width
+PASS R over 1+4 open/closed positions, wall flags, guide path at 60% and 100% width
+PASS R over 1+5 open/closed positions, wall flags, guide path at 60% and 100% width
+PASS R over 1+6 open/closed positions, wall flags, guide path at 60% and 100% width
+PASS R over 1+7 open/closed positions, wall flags, guide path at 60% and 100% width
+PASS R over 1+8 open/closed positions, wall flags, guide path at 60% and 100% width
+PASS 4+R open/closed positions, wall flags, guide path at 60% and 100% width
+PASS 6+R open/closed positions, wall flags, guide path at 60% and 100% width
+PASS 7+R open/closed positions, wall flags, guide path at 60% and 100% width
+PASS 8+R open/closed positions, wall flags, guide path at 60% and 100% width
+218 enabled and 26 closed position cases
+PASS no false detent on an off-rail cold start
+PASS target lead bound, stalled, overspeed, late, timeout, wrong direction and layout bounds
+PASS centring, settle, divergence, timeout, gain ramp and bounds
+PASS live detent resize, grind enable, 1500 RPM and cancellation
+PASS 65536 position samples with telemetry effects absent

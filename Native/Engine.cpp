@@ -1,0 +1,647 @@
+// GPL-3.0-or-later. DirectInput acquisition and effect handling adapted from
+// Ken Monteith's BonusFFB DeviceInfo.cpp. See PORT.md for differences.
+#include "Core.h"
+#include "ReleasePolicy.h"
+#include <cwctype>
+#include <cstdio>
+#include <chrono>
+static Traffic traffic;
+// Read-only diagnostics on the existing single worker. No extra device calls.
+static long long stepDiUs=0,priorDiUs=0;
+static long long positionTimeUs(){
+#ifdef SIMULATE_DRIVER
+ return (long long)GetTickCount64()*1000+fineUs;
+#else
+ static const long long frequency=[](){
+    LARGE_INTEGER f{};
+    return QueryPerformanceFrequency(&f)?f.QuadPart:0LL;
+ }();
+ LARGE_INTEGER t{};
+ if(frequency<=0||!QueryPerformanceCounter(&t)||t.QuadPart<0)return -1;
+ return t.QuadPart/frequency*1000000LL+(t.QuadPart%frequency)*1000000LL/frequency;
+#endif
+}
+// 1 poll, 2 state, 3 parameters, 4 start, 5 device status, 6 effect status.
+template<class F> static HRESULT timed(int op,F call){
+ using namespace std::chrono;
+ auto t=steady_clock::now();
+ HRESULT result=call();
+ auto us=duration_cast<microseconds>(steady_clock::now()-t).count();
+ stepDiUs+=us;
+ traffic.latency(op,int(std::min<long long>(us,2147483647)));
+ if(op==5||op==6)++traffic.checks;
+ if(op==3)++traffic.writes;
+ if(op==4)++traffic.starts;
+ return result;
+}
+#define API extern "C" __declspec(dllexport) int __cdecl
+struct Sample { int x,y,gear,grind,flags,updates,playing,total,phase,gain,buzz,rumble,wall,mask,unavailable,setupMs,peakMs,lockPercent,neutral,ready,limit,exitTenths,exitCap,pollRate,writeRate,startRate,skipRate,callUs,callKind,missing,statusError,refreshes,checkRate,explicitPoll; };
+static_assert(sizeof(Options)==100 && sizeof(Sample)==136,"interop");
+static IDirectInput8W* di=nullptr;
+static IDirectInputDevice8W* dev=nullptr;
+static Core* core=nullptr;
+static GUID selected{};
+static int matches=0;
+static bool active=false,precision=false,uncertain=false;
+static ULONGLONG epoch=0,nextRpm=0;
+static int priorClutch=-1,priorState=-1;
+static unsigned phaseIndex(int bit){
+ switch(bit){
+ case 128:return 0;case 256:return 1;case 512:return 2;
+ case 8:return 3;case 16:return 4;case 32:return 5;case 64:return 6;
+ case 1:return 7;case 2:return 8;default:return 9;
+ }
+}
+static ULONGLONG previous=0,renew=0,report=0,nextGuide=0;
+static Options opt{};
+static bool guideAbort=false;
+static Sample sample{};
+static std::string stage;
+static HRESULT code=S_OK;
+static StallGate gate;
+struct Recheck {};
+static bool steady=false;
+static std::string delayed;
+static void leases(ULONGLONG now){
+ for(auto& kv:core->output.effects){
+    auto& e=kv.second;
+    if(e.effect && !StallGate::alive(now,e.tx.expires)){
+        stage="expired or near expiry "+kv.first;code=E_ABORT;throw 1;
+    }
+ }
+}
+// No stale snapshot is published. Return to the host for fresh telemetry
+// before calculating any further commands. Never retry a failed driver call.
+static void boundary(const char* operation,const std::string* effect=nullptr){
+ auto now=GetTickCount64();
+ if(gate.pending && !gate.eligible(now,steady)){
+    stage="recheck timeout";code=E_ABORT;throw 1;
+ }
+ if(now-previous<=50)return;
+ delayed=std::string(operation)+(effect?" "+*effect:"")+" "+std::to_string(now-previous)+" ms";
+ if(!steady||gate.pending||now-previous>=1000){
+    stage="late "+delayed;code=E_ABORT;throw 1;
+ }
+ gate.pending=true;gate.since=previous;
+ leases(now);
+ throw Recheck{};
+}
+static ULONGLONG started=0,slowMs=0;
+static std::string slowCall;
+static void measured(ULONGLONG before,const std::string& name){
+ auto dt=GetTickCount64()-before;
+ if(dt>=slowMs){slowMs=dt;slowCall=name;}
+}
+static void timing(const std::string& why,ULONGLONG from,int limit){
+ auto dt=GetTickCount64()-from;
+ if(dt>ULONGLONG(limit)){
+    code=E_ABORT;
+    stage=why+" "+std::to_string(dt)+" ms (limit "+std::to_string(limit)+" ms)";
+    throw 1;
+ }
+}
+static void check(HRESULT hr,const std::string& context){
+ if(FAILED(hr)||hr==DI_DOWNLOADSKIPPED){stage=context;code=hr;throw 1;}
+}
+static BOOL CALLBACK findBase(const DIDEVICEINSTANCEW* d,void*){
+ std::wstring name=std::wstring(d->tszProductName)+L" "+d->tszInstanceName;
+ for(auto& ch:name)ch=(wchar_t)towupper(ch);
+ if(name.find(L"AB9")!=std::wstring::npos){
+    ++matches; selected=d->guidInstance;
+ }
+ return DIENUM_CONTINUE;
+}
+static int visibility=-1;
+static int inspectBase(IDirectInputDevice8W* device){
+ DIDEVCAPS caps{};caps.dwSize=sizeof caps;
+ check(device->GetCapabilities(&caps),"AB9 capabilities");
+ const bool hidden=(caps.dwFlags&DIDC_HIDDEN)!=0;
+ DIPROPDWORD prop{};prop.diph={sizeof prop,sizeof prop.diph,0,DIPH_DEVICE};
+ check(device->GetProperty(DIPROP_VIDPID,&prop.diph),"AB9 identity");
+ if(prop.dwData!=0x1000346eu)check(E_FAIL,"unrecognised AB9 model");
+ return hidden?1:0;
+}
+API SlHidden(){return visibility;}
+static Startup startup;
+static bool waitingForRest=false;
+static ULONGLONG restingSince=0;
+static bool seenNeutral=false;
+static GainRamp ramp;
+static IDirectInputEffect* assist=nullptr;
+struct Passive {
+ DIEFFECT desc{};
+ DICONDITION axes[2]{};
+ void configure(int strength){
+   desc.dwSize=sizeof desc;desc.dwFlags=DIEFF_CARTESIAN|DIEFF_OBJECTOFFSETS;
+   desc.dwDuration=StallGate::durationUs;if(!desc.dwGain)desc.dwGain=300;desc.dwTriggerButton=DIEB_NOTRIGGER;
+   desc.cAxes=2;desc.rgdwAxes=AXES;desc.rglDirection=FORWARDBACK;
+   desc.cbTypeSpecificParams=sizeof axes;desc.lpvTypeSpecificParams=axes;
+   for(auto& a:axes)a={0,strength*100,strength*100,10000,10000,0};
+ }
+};
+static Passive passive[4];
+static void resistance(int i,const char* name,const GUID& type,int n){
+ auto& d=passive[i];d.configure(n);
+ core->output.addEffect(name,{type,&d.desc});
+}
+static int flag(const std::string& key){
+ if(key=="engineVibration")return 1;
+ if(key=="rumble")return 2;
+ if(key=="rumblePushback")return 4;
+ if(key=="damper")return 8;
+ if(key=="friction")return 16;
+ if(key=="inertia")return 32;
+ if(key=="torqueSpring")return 64;
+ return 0;
+}
+static bool wanted(int bit){
+ switch(bit){
+ case 1:return opt.rpm>0;
+ case 2:return opt.grind>0;
+ case 4:return opt.grind>0;
+ case 8:return opt.damper>0;
+ case 16:return opt.friction>0;
+ case 64:return opt.layout!=SeqLayout&&opt.retention>0;
+ case 32:return opt.inertia>0;
+ default:return true;
+ }
+}
+static std::string cleanup;
+static bool ownership=false,hardFailure=false,invalidStop=false;
+static std::string proof;
+static void checkChannel(HRESULT hr,const std::string& name){
+ // Even a successful subsequent individual Stop does not prove a stale
+ // effect reference was valid. Require independent device verification.
+ if(hr==E_HANDLE){invalidStop=ownership=uncertain=true;}
+ check(hr,name);
+}
+static int effectBit(const std::string& name){
+ if(name=="slotSpring")return 128;
+ if(name=="neutralSpring")return 256;
+ if(name=="detentSpring")return 512;
+ return flag(name);
+}
+static GUID lostId{};
+static bool lostAccess(HRESULT hr){
+ return hr==DIERR_NOTEXCLUSIVEACQUIRED||hr==DIERR_NOTACQUIRED||hr==DIERR_INPUTLOST;
+}
+static void stopped(HRESULT hr,const std::string& operation,bool regularEffect=false){
+ if(FAILED(hr)){
+   uncertain=true;
+   if(regularEffect && hr==E_HANDLE){invalidStop=true;ownership=true;}
+   else if(lostAccess(hr))ownership=true;
+   else if(hr!=DIERR_NOTDOWNLOADED)hardFailure=true;
+   char number[16];std::snprintf(number,sizeof number,"0x%08X",(unsigned)hr);
+   cleanup+=" | "+operation+" "+number;
+ }
+}
+static void releaseAssist(){
+ if(assist){stopped(assist->Stop(),"stop assist");assist->Release();assist=nullptr;}
+}
+static void createChannels(bool reserveGuide=false){
+ // Reserve the three mechanical channels first on devices with limited memory.
+ for(int group=0;group<2;group++)for(auto& item:core->output.effects){
+    auto& e=item.second;
+    int bit=flag(item.first);
+    if((bit!=0)!=(group!=0))continue;
+    if(reserveGuide&&bit==64)continue;
+    if(e.effect||!wanted(bit)||(bit&sample.unavailable))continue;
+    e.params->dwGain=std::min(3,opt.gain)*100;
+    auto createAt=GetTickCount64();
+    HRESULT hr=dev->CreateEffect(e.type,e.params,&e.effect,nullptr);
+    measured(createAt,"create "+item.first);
+    if(FAILED(hr)&&bit && (hr==DIERR_UNSUPPORTED || hr==DIERR_DEVICEFULL || hr==DIERR_INVALIDPARAM)){
+        sample.unavailable|=bit;
+        if(e.effect){e.effect->Release();e.effect=nullptr;}
+        continue;
+    }
+    check(hr,"create "+item.first);
+    if(!e.effect)check(E_FAIL,"missing "+item.first);
+    ++sample.total;e.dirty=true;e.tx={};
+ }
+}
+static void refresh(const Options& next){
+ if(!acceptable(next)||next.mode!=opt.mode)check(E_INVALIDARG,"live settings");
+ if(!memcmp(&opt,&next,sizeof opt))return;
+ if(next.layout!=opt.layout){
+   if(opt.mode)check(E_INVALIDARG,"stop before layout change");
+   auto replacement=new Core(next);delete core;core=replacement;
+ }
+ if(next.assist!=opt.assist)check(E_INVALIDARG,"startup method changed");
+ opt=next;core->tune(opt);
+ if(!opt.mode)return;
+ passive[0].configure(opt.damper);passive[1].configure(opt.friction);passive[2].configure(opt.inertia);
+ for(auto& item:core->output.effects)item.second.dirty=true;
+}
+
+static void poll(){
+ ++traffic.polls;if(sample.explicitPoll)check(timed(1,[]{return dev->Poll();}),"Poll");
+ DIJOYSTATE2 js{};
+ check(timed(2,[&]{return dev->GetDeviceState(sizeof js,&js);}),"GetDeviceState");
+ if(!valid(js.lX,0,65535)||!valid(js.lY,0,65535))check(E_FAIL,"axis range");
+ sample.x=js.lX; sample.y=js.lY;
+}
+static void deviceHealth(){
+ DWORD flags=0;check(timed(5,[&]{return dev->GetForceFeedbackState(&flags);}),"GetForceFeedbackState");
+ sample.flags=flags;
+ if(flags&(DIGFFS_DEVICELOST|DIGFFS_POWEROFF|DIGFFS_SAFETYSWITCHOFF|DIGFFS_USERFFSWITCHOFF|DIGFFS_ACTUATORSOFF|DIGFFS_PAUSED))
+    check(E_ABORT,"power, actuator, safety or pause flag");
+}
+// One staggered startup sample per created effect. A stall still requires
+// fresh synchronous checks of every channel before accepting the next shift.
+static void effectHealth(ULONGLONG now,bool full){
+ for(auto& item:core->output.effects){
+    auto& e=item.second;
+    if(!e.effect||(!full&&(!e.tx.statusDue||now<e.tx.statusDue)))continue;
+    DWORD state=0;int bit=effectBit(item.first);
+    HRESULT hr=timed(6,[&]{return e.effect->GetEffectStatus(&state);});
+    if(sample.mask&bit)--sample.playing;
+    sample.mask&=~bit;sample.missing&=~bit;sample.statusError&=~bit;
+    if(FAILED(hr))sample.statusError|=bit;
+    else if(state&DIEGES_PLAYING){++sample.playing;sample.mask|=bit;}
+    else sample.missing|=bit;
+    e.tx.statusDue=0;
+    if(!full)break;
+ }
+}
+static void health(){deviceHealth();effectHealth(GetTickCount64(),true);}
+static void closeDevice(){
+ releaseAssist();
+ if(core){
+   for(auto& item:core->output.effects){
+     auto e=item.second.effect;
+     if(e){if(active)stopped(e->Stop(),"stop "+item.first,true);e->Release();}
+   }
+   delete core;core=nullptr;
+ }
+ if(dev){
+   if(active){
+      HRESULT all=dev->SendForceFeedbackCommand(DISFFC_STOPALL);
+      stopped(all,"stop all");
+      if(invalidStop){
+         if(all!=DI_OK)hardFailure=true;
+         else cleanup+=" | STOPALL accepted";
+      }
+   }
+   auto release=dev->Unacquire();
+   if(FAILED(release)||(invalidStop&&release!=DI_OK))hardFailure=true;
+   if(invalidStop&&release==DI_OK)cleanup+=" | unacquired";
+   stopped(release,"unacquire");
+   dev->Release();dev=nullptr;
+ }
+ if(di){di->Release();di=nullptr;}
+ if(active&&uncertain&&!hardFailure&&(ownership||lostAccess(code))){
+   lostId=selected;ownership=true;
+ }
+ active=false;
+ if(precision){timeEndPeriod(1);precision=false;}
+}
+// 2 = ownership loss pending proof, 0 = hard interlock, 3 = clean loss.
+API SlClose(){
+ closeDevice();
+ return releaseResult(uncertain,hardFailure,ownership,lostAccess(code),guideAbort);
+}
+// Recovery has no path to Start, CreateEffect or actuator enable.
+API SlRecover(HWND window){
+ if(!uncertain||!ownership||hardFailure||di||dev||core||!IsWindow(window))return 0;
+ IDirectInput8W* local=nullptr;IDirectInputDevice8W* base=nullptr;
+ bool acquired=false,confirmed=false;
+ proof=" | fresh stop verification";
+ try{
+   check(DirectInput8Create(GetModuleHandleW(nullptr),DIRECTINPUT_VERSION,IID_IDirectInput8W,(void**)&local,nullptr),"recovery interface");
+   matches=0;
+   check(local->EnumDevices(DI8DEVCLASS_GAMECTRL,findBase,nullptr,DIEDFL_ATTACHEDONLY|DIEDFL_FORCEFEEDBACK|DIEDFL_INCLUDEHIDDEN),"recovery enumeration");
+   if(matches!=1||!IsEqualGUID(selected,lostId))check(E_FAIL,"same AB9 required");
+   proof+=" | same AB9";
+   check(local->CreateDevice(lostId,&base,nullptr),"recovery device");
+   inspectBase(base);
+   check(base->SetDataFormat(&c_dfDIJoystick2),"recovery format");
+   check(base->SetCooperativeLevel(window,DISCL_BACKGROUND|DISCL_EXCLUSIVE),"recovery cooperation");
+   check(base->Acquire(),"recovery acquire");acquired=true;
+   proof+=" | acquired";
+   confirmed=verifyQuiet(IsEqualGUID(selected,lostId),[&](){
+      auto hr=base->SendForceFeedbackCommand(DISFFC_STOPALL);
+      if(hr!=DI_OK){hardFailure=true;check(FAILED(hr)?hr:E_FAIL,"recovery stop all");}
+      proof+=" | STOPALL accepted";
+      return true;
+   },[&](){
+      Sleep(35);DWORD flags=0;
+      check(base->GetForceFeedbackState(&flags),"recovery state");
+      if(!(flags&DIGFFS_STOPPED)||(flags&(DIGFFS_DEVICELOST|DIGFFS_POWEROFF|DIGFFS_PAUSED)))check(E_FAIL,"driver stop unverified");
+      proof+=" | stopped";
+      return true;
+   });
+ }catch(...){}
+ if(base){
+   if(acquired){
+      auto hr=base->Unacquire();
+      if(hr!=DI_OK){hardFailure=true;confirmed=false;code=FAILED(hr)?hr:E_FAIL;stage="verification unacquire failed";}
+      else proof+=" | unacquired";
+   }
+   base->Release();
+ }
+ if(local)local->Release();
+ if(confirmed){uncertain=ownership=invalidStop=false;stage="stop verified";code=S_OK;return 1;}
+ return hardFailure?0:2;
+}
+API SlAbi(){return 148;}
+API SlStepDiUs(int* prior){
+ if(prior)*prior=int(std::min<long long>(2147483647,priorDiUs));
+ return int(std::min<long long>(2147483647,stepDiUs));
+}
+// Only known transient errors permit a new *guided* session, after release.
+static GUID pinned{};
+static bool havePin=false,missingBase=false;
+API SlRetryKind(){
+ if(hardFailure||guideAbort)return 0;
+ if(lostAccess(code)||code==DIERR_OTHERAPPHASPRIO||code==E_HANDLE)return 1;
+ if(missingBase)return 2;
+ if(code==E_ABORT&&(stage=="lever moved during stall"||stage=="shift or status change during stall"||
+    stage=="effect not playing after stall"||stage=="settings changed during stall"||
+    stage=="recheck timeout"||stage.find("expired or near expiry ")==0||
+    stage.find("late ")==0||stage.find("poll interval ")==0||stage.find("driver tick ")==0))return 3;
+ return 0;
+}
+API SlError(wchar_t* out,int length){
+ if(!out||length<16)return 0;
+ auto msg=(gate.pending && code==S_OK?delayed:stage)+" | setup "+std::to_string(sample.setupMs)+" ms";
+ if(!slowCall.empty())msg+=" | slowest "+slowCall+" "+std::to_string(slowMs)+" ms";
+ msg+=cleanup+proof;
+ swprintf(out,length,L"%ls (0x%08X)%ls",std::wstring(msg.begin(),msg.end()).c_str(),(unsigned)code,uncertain?L" - stop uncertain":L"");
+ return 1;
+}
+static int openBase(HWND window,Options* config,bool retry){
+ missingBase=false;
+ if(!retry)havePin=false;
+ if(uncertain||di||!config)return 0;
+ try {
+   guideAbort=ownership=hardFailure=invalidStop=false;cleanup.clear();proof.clear();opt=*config;sample={};gate={};steady=false;delayed.clear();stage="opening";code=S_OK;
+   if(!IsWindow(window)||!acceptable(opt))check(E_INVALIDARG,"settings");
+   startup={};waitingForRest=false;ramp={};started=GetTickCount64();slowMs=0;slowCall.clear();active=false;
+   if(opt.mode!=2)opt.rpm=opt.grind=0;
+   check(DirectInput8Create(GetModuleHandleW(nullptr),DIRECTINPUT_VERSION,IID_IDirectInput8W,(void**)&di,nullptr),"DirectInput");
+   matches=0;
+   check(di->EnumDevices(DI8DEVCLASS_GAMECTRL,findBase,nullptr,DIEDFL_ATTACHEDONLY|DIEDFL_FORCEFEEDBACK|DIEDFL_INCLUDEHIDDEN),"enumerate");
+   missingBase=matches==0;
+   if(matches!=1)check(E_FAIL,matches?"multiple AB9 devices":"no AB9 FFB device");
+   if(retry&&(!havePin||!IsEqualGUID(pinned,selected)||opt.mode!=2||!opt.assist))
+      check(E_FAIL,"guided recovery requires original AB9");
+   check(di->CreateDevice(selected,&dev,nullptr),"open AB9");
+   check(dev->SetDataFormat(&c_dfDIJoystick2),"format");
+   visibility=inspectBase(dev);
+   DIDEVCAPS formatCaps{};formatCaps.dwSize=sizeof formatCaps;
+   check(dev->GetCapabilities(&formatCaps),"format capabilities");
+   sample.explicitPoll=(formatCaps.dwFlags&DIDC_POLLEDDATAFORMAT)?1:0;
+   epoch=nextRpm=0;priorClutch=priorState=-1;
+   check(dev->SetCooperativeLevel(window,DISCL_BACKGROUND|(opt.mode?DISCL_EXCLUSIVE:DISCL_NONEXCLUSIVE)),"cooperative level");
+   if(opt.mode){
+     DIPROPDWORD p{};p.diph={sizeof p,sizeof p.diph,0,DIPH_DEVICE};p.dwData=DIPROPAUTOCENTER_OFF;
+     auto hr=dev->SetProperty(DIPROP_AUTOCENTER,&p.diph);
+     if(hr!=DIERR_UNSUPPORTED)check(hr,"autocentre");
+   }
+   check(dev->Acquire(),"acquire");
+   core=new Core(opt);
+   if(opt.mode)health();
+   if(opt.mode==2){
+     resistance(0,"damper",GUID_Damper,opt.damper);
+     resistance(1,"friction",GUID_Friction,opt.friction);
+     resistance(2,"inertia",GUID_Inertia,opt.inertia);
+   }
+   // Prepare all requested effects unstarted, before the live watchdog begins.
+   if(opt.mode)createChannels(opt.assist!=0);
+   for(int i=0;i<3;i++){poll();Sleep(3);}
+   seenNeutral=false;nextGuide=0;
+   if(opt.mode==2 && opt.assist){
+      // The initial reference is the actual lever, never the final centre.
+      passive[3].configure(100);
+      auto& guide=passive[3];guide.desc.dwDuration=250000; // short, non-recoverable guide
+      guide.desc.dwGain=std::min(2,opt.gain)*100;
+      guide.axes[0].lOffset=joystickPositionToFFBOffset(sample.x);
+      guide.axes[1].lOffset=joystickPositionToFFBOffset(sample.y);
+      auto prep=GetTickCount64();
+      check(dev->CreateEffect(GUID_Spring,&guide.desc,&assist,nullptr),"startup spring");
+      measured(prep,"startup spring");
+      int goal=core->homeX();
+      // Device setup may have blocked while the lever moved.
+      poll();
+      waitingForRest=retry;
+      restingSince=GetTickCount64();
+      auto posUs=positionTimeUs();
+      check(posUs<0?E_ABORT:S_OK,"guide clock unavailable");
+      startup.begin(sample.x,sample.y,opt.layout==SeqLayout?32767:goal,GetTickCount64(),posUs);
+   }
+   sample.setupMs=int(GetTickCount64()-started);
+   timing("device setup",started,3000);
+
+   if(!retry&&opt.mode==2){pinned=selected;havePin=true;}
+   precision=timeBeginPeriod(1)==TIMERR_NOERROR;
+   stepDiUs=priorDiUs=0;previous=GetTickCount64();renew=report=0;traffic={};traffic.since=previous;
+   return 1;
+ }catch(...){closeDevice();return 0;}
+}
+API SlOpen(HWND window,Options* config){return openBase(window,config,false);}
+API SlReopen(HWND window,Options* config){return openBase(window,config,true);}
+API SlStep(Options* live,int clutch,int throttle,int limit,int magnitude,int period,Sample* data){
+ priorDiUs=stepDiUs;stepDiUs=0;
+ if(!core||!dev||!data)return 0;
+ try{
+   auto now=GetTickCount64();
+
+   if(gate.pending){
+       if(!gate.eligible(now,steady))check(E_ABORT,"recheck timeout");
+       leases(now);
+   }else if(now-previous>100 && now-previous<1000 && steady && active && !assist && opt.mode==2){
+       delayed="poll interval "+std::to_string(now-previous)+" ms";
+       gate.pending=true;gate.interval=true;gate.since=previous;
+       leases(now);
+       throw Recheck{};
+   }else timing("poll interval",previous,100);
+   previous=now;poll();
+   const auto posUs=assist?positionTimeUs():0LL;
+   if(posUs<0){guideAbort=true;check(E_ABORT,"guide clock unavailable");}
+   measured(now,"poll");
+   if(!live)check(E_INVALIDARG,"settings pointer");
+   bool changed=memcmp(live,&opt,sizeof opt)!=0;
+   if(gate.pending && changed)check(E_ABORT,"settings changed during stall");
+   if(changed)steady=false;
+   if(steady)boundary("poll");
+   refresh(*live);
+   bool refreshAll=false;
+   if(gate.pending){
+       health();
+       boundary("recheck status");
+       leases(GetTickCount64());
+       if(sample.playing!=sample.total)check(E_ABORT,"effect not playing after stall");
+       // A driver can retain playback flags while losing spring parameters.
+       // Keep original lease deadlines. Never extend an unverified channel.
+       auto gap=GetTickCount64()-gate.since;
+       refreshAll=!gate.interval||gap>=250;
+       if(refreshAll)for(auto& item:core->output.effects){
+           item.second.dirty=true;
+           item.second.tx.size=0;
+       }
+       if(!gate.interval||gap>=500)ramp={}; // restore via the same limited gain ramp as activation
+       report=now+150;
+   }
+   if(!valid(limit,-1,1)||!valid(throttle,0,100)||!valid(clutch,0,100)||!valid(magnitude,0,opt.rpm*100)||!valid(period,5000,100000))check(E_INVALIDARG,"telemetry");
+   if(opt.mode==2){
+     if(waitingForRest){
+        if(now-startup.began>=5000){guideAbort=true;check(E_ABORT,"recovery lever still moving");}
+        if(std::abs(sample.x-startup.watchX)>250||std::abs(sample.y-startup.watchY)>250){
+           restingSince=now;startup.watchX=sample.x;startup.watchY=sample.y;
+        }
+        if(now-restingSince<500){
+           if(now>=report){deviceHealth();report=now+120;}
+           sample.phase=4;traffic.publish(GetTickCount64(),sample);++sample.updates;*data=sample;return 1;
+        }
+        timing("recovery sample",now,50);
+        startup.begin(sample.x,sample.y,startup.goal,now,posUs);
+        waitingForRest=false;
+     }
+     int phase=opt.assist?startup.sample(sample.x,sample.y,now,windowY(opt),posUs):0;
+     if(phase==-3){
+        guideAbort=true;
+        check(E_ABORT,"guide overspeed dx "+std::to_string(sample.x-startup.watchX)+
+          " dy "+std::to_string(sample.y-startup.watchY)+" in "+std::to_string(posUs-startup.watchUs)+" us");
+     }
+     if(phase<0){guideAbort=true;check(E_ABORT,phase==-1?"guide timeout":phase==-2?"late guide sample":phase==-4?
+        std::string("guide deviated - ")+startup.deviation+" phase "+std::to_string(startup.phase)+
+        " xy "+std::to_string(sample.x)+","+std::to_string(sample.y)+
+        " target "+std::to_string(startup.tx)+","+std::to_string(startup.ty)+
+        " originX "+std::to_string(startup.origin)+" best "+std::to_string(startup.best):"guide stalled");}
+     sample.phase=phase;
+     if(phase){
+        if(now>=report){deviceHealth();report=now+120;}
+        if(!assist)check(E_ABORT,"missing guide effect");
+        if(now>=nextGuide){
+           timing("guide position",now,50);
+           auto& g=passive[3];
+           g.axes[0].lOffset=joystickPositionToFFBOffset(startup.tx);
+           g.axes[1].lOffset=joystickPositionToFFBOffset(startup.ty);
+           DWORD desired=startup.gain(now,opt.gain)*100;
+           DWORD change=g.desc.dwGain!=desired?DIEP_GAIN:0;
+           g.desc.dwGain=desired;
+           check(timed(3,[&]{return assist->SetParameters(&g.desc,DIEP_TYPESPECIFICPARAMS|DIEP_NORESTART|change);}),"guide update");
+           nextGuide=now+16;
+        }
+        if(now>=renew){
+           timing("guide renewal",now,50);
+           active=true;check(timed(4,[]{return assist->Start(1,0);}),"guide start");renew=now+125;
+        }
+        traffic.publish(GetTickCount64(),sample);++sample.updates;*data=sample;return 1;
+     }
+     if(assist){releaseAssist();renew=report=0;if(uncertain)check(E_ABORT,"guide stop");}
+     if(changed||!sample.gain)createChannels();
+     if(!sample.gain||changed){
+        // Recheck the lever after resource work. Never carry a stale pre-arm position.
+        timing("resource update",previous,100);
+        auto fresh=GetTickCount64();poll();measured(fresh,"refresh axes");now=fresh;
+        if(!sample.gain&&opt.assist&&(std::abs(sample.y-32767)>windowY(opt)||std::abs(sample.x-startup.goal)>2300))
+          check(E_ABORT,"lever moved while arming");
+     }
+   }
+   if(opt.mode==2 && !sample.gain && sample.total<3)check(E_FAIL,"mechanical effects missing");
+   sample.gain=opt.mode==2?ramp.next(opt.gain,now):opt.gain;
+   const Sample before=sample;
+   JoystickValues pos{sample.x,sample.y,0,0};
+   sample.neutral=opt.layout==SeqLayout?Sequential::neutral(sample.y,opt):core->pattern.isInNeutral(pos);
+   // Only widen fore/aft tolerance for two deep samples on the same side.
+   // Core must independently confirm the same gear before any output.
+   const int deep=32767*opt.depth*(100-opt.size)/10000;
+   bool seated=opt.layout!=SeqLayout && ((gate.y<32767-deep && sample.y<32767-deep)||
+                                        (gate.y>32767+deep && sample.y>32767+deep));
+   if(gate.pending && !gate.unchanged(sample.x,sample.y,gate.gear,sample.neutral,seated))
+       check(E_ABORT,"lever moved during stall");
+   if(sample.neutral)seenNeutral=true;
+   // An already-engaged gear is a starting position, not a new shift.
+   core->lockAvailable=opt.mode==2&&opt.layout!=SeqLayout&&opt.retention>0&&
+      !(sample.unavailable&64)&&core->output.effects.at("torqueSpring").effect!=nullptr;
+   // Coalesce steady engine parameter changes, never delay silence or onset.
+   if(opt.mode==2 && magnitude>0 && core->lastMag>0 && now<nextRpm&&!changed&&!gate.pending){
+      magnitude=core->lastMag;period=core->lastPeriod;
+   }
+   if(magnitude!=core->lastMag||period!=core->lastPeriod)nextRpm=now+20;
+   sample.gear=core->tick(sample.x,sample.y,seenNeutral?clutch:100,magnitude,period,throttle,limit,now);
+   if(gate.pending && !gate.accept(GetTickCount64(),sample.x,sample.y,sample.gear,sample.neutral,sample.playing,sample.total,seated))
+       check(E_ABORT,"shift or status change during stall");
+   sample.ready=core->sequential.armed;sample.limit=opt.layout==Core::SixR?core->reverseStatus:core->sequential.blocked;
+   sample.lockPercent=core->lockPercent;
+   sample.exitTenths=core->exitTenths;sample.exitCap=core->exitCap;
+   sample.grind=core->grinding;
+   sample.buzz=opt.rpm?magnitude:0;sample.rumble=0;sample.wall=0;
+   if(opt.mode==2){
+     auto& m=core->output.effects;
+     sample.rumble=((DIPERIODIC*)m.at("rumble").params->lpvTypeSpecificParams)->dwMagnitude;
+     sample.wall=((DICONSTANTFORCE*)m.at("rumblePushback").params->lpvTypeSpecificParams)->lMagnitude;
+   }
+   if(opt.mode){
+     if(now>=report){deviceHealth();report=now+150;}
+     if(!gate.pending)effectHealth(now,false);
+     const int state=int(core->manager.state());
+     const bool smooth=steady&&!changed&&!gate.pending&&opt.layout!=SeqLayout&&
+        state==priorState&&priorClutch==clutch&&before.neutral==sample.neutral&&before.gear==sample.gear&&
+        before.grind==sample.grind&&before.wall==sample.wall&&before.rumble==sample.rumble&&
+        before.limit==sample.limit&&before.lockPercent==sample.lockPercent&&before.exitTenths==sample.exitTenths;
+     priorClutch=clutch;priorState=state;
+     boundary("status");
+     if(gate.pending)leases(GetTickCount64());
+     for(auto& item:core->output.effects){
+       auto& e=item.second;
+       if(!e.effect)continue;
+       bool gainChanged=refreshAll||e.params->dwGain!=DWORD(sample.gain*100);
+       if(!e.dirty&&!gainChanged)continue;
+       boundary("before set",&item.first);
+       e.params->dwGain=sample.gain*100;
+
+       DIEFFECT params=*e.params;DICONDITION physical[2]{};
+       if(IsEqualGUID(e.type,GUID_Spring)){
+          auto* a=physical;
+          std::memcpy(a,e.params->lpvTypeSpecificParams,e.params->cbTypeSpecificParams);
+          params.lpvTypeSpecificParams=a;
+          for(DWORD i=0;i<e.params->cAxes;i++){
+
+            a[i].lOffset=std::clamp(a[i].lOffset,-10000L,10000L);
+            a[i].lPositiveCoefficient=std::clamp(a[i].lPositiveCoefficient,-10000L,10000L);
+            a[i].lNegativeCoefficient=std::clamp(a[i].lNegativeCoefficient,-10000L,10000L);
+          }
+       }
+       if(e.tx.same(params)||(smooth&&!gainChanged&&(item.first=="slotSpring"||item.first=="neutralSpring")&&e.tx.nearSpring(params))){++traffic.skipped;e.dirty=false;continue;}
+
+       DWORD flags=e.flags|(gainChanged?DIEP_GAIN:0);
+       auto stamp=GetTickCount64();
+       HRESULT hr=timed(3,[&]{return e.effect->SetParameters(&params,flags);});
+       if(FAILED(hr)&&(flags&DIEP_NORESTART)&&GetTickCount64()-previous<=50&&!lostAccess(hr)&&hr!=E_HANDLE)hr=timed(3,[&]{return e.effect->SetParameters(&params,flags&~DIEP_NORESTART);});
+       measured(stamp,"update "+item.first);
+       checkChannel(hr,"update "+item.first);e.tx.commit(params);e.dirty=false;
+       boundary("set",&item.first);
+     }
+     if(!epoch)epoch=now;
+     for(auto& item:core->output.effects){
+        auto& e=item.second;
+        if(!e.effect)continue;
+        unsigned index=phaseIndex(effectBit(item.first));
+        if(now<e.tx.due)continue;
+        boundary("before start",&item.first);
+        if(gate.pending)leases(GetTickCount64());
+        auto stamp=GetTickCount64();
+        active=true;
+        checkChannel(timed(4,[&]{return e.effect->Start(1,0);}),"start "+item.first);
+        e.tx.started(now,index,epoch);
+        measured(stamp,"start "+item.first);
+        boundary("start",&item.first);
+     }
+   }
+   if(opt.mode){
+      boundary("completion");
+      if(gate.pending)leases(GetTickCount64());
+      if(refreshAll)++sample.refreshes;
+      gate={false,0,sample.x,sample.y,sample.gear,sample.neutral};
+      steady=sample.gain==opt.gain && active && !assist;
+   }
+   timing("driver tick",previous,100);
+   sample.peakMs=std::max(sample.peakMs,int(GetTickCount64()-previous));
+   traffic.publish(GetTickCount64(),sample);++sample.updates;*data=sample;return 1;
+ }catch(const Recheck&){
+    *data=sample;return 2; // discard all gear and force output from this tick
+ }catch(...){closeDevice();return 0;}
+}

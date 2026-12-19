@@ -1,0 +1,94 @@
+using System;
+using System.IO;
+using System.Linq;
+using ShiftLab;
+internal static class ProfilesTest {
+    internal static void Run(Action<bool,string> test){
+        var temp=Directory.CreateTempSubdirectory();
+        try{
+            string path=Path.Combine(temp.FullName,"settings.txt");
+            var prefs=new Preferences(path);
+            var profiles=prefs.Cars;
+            var initial=Profiles.Snapshot(prefs);
+            test(initial.Count==41&&initial["gain"]==5&&initial["seqGain"]==5&&
+                initial["grindRpm"]==1500&&initial["bite"]==70&&initial["rpm"]==6&&initial["hz"]==150&&
+                initial["push"]==1&&initial["layout"]==Layout.SixR&&initial["seqThrow"]==86&&initial["seqDetent"]==41,
+                "clean installation and preset defaults");
+            Profiles.Validate(initial);
+            test(initial["channel"]==38&&initial["zone"]==39&&initial["size"]==35&&initial["centre"]==45&&
+                initial["longitudinal"]==30&&initial["detent"]==75&&initial["resistance"]==20&&
+                initial["friction"]==15&&initial["damper"]==25&&initial["retention"]==50&&initial["load"]==40,
+                "Nordschleife defaults");
+            test(profiles.Names().SequenceEqual(new[]{"Default"}),"clean profile directory");
+            test(initial["reverseLock"]==1&&initial["reverseSpeed"]==16&&Layout.All[Layout.SixR].Name=="6+R","6+R defaults");
+            bool Lock(double speed,bool prior=false,bool fresh=true)=>Layout.ReverseRequest(13,true,prior,speed,fresh,16);
+            test(!Lock(15.99)&&Lock(16)&&Lock(12,true)&&!Lock(11.99,true),"reverse threshold and release hysteresis");
+            test(Lock(0,true,false)&&Lock(double.NaN,true)&&!Lock(120,false,false)&&Lock(-30),"stale speed holds state and signed speed supported");
+            test(!Layout.ReverseRequest(13,false,true,120,true,16)&&!Layout.ReverseRequest(0,true,true,120,true,16),"reverse lock opt out and 5+R isolation");
+            var values=Profiles.Fields.ToDictionary(p=>p.Key,p=>p.Value.Initial==p.Value.Min?p.Value.Max:p.Value.Min);
+            values["seqDown"]=21;values["seqUp"]=9;values["layout"]=Layout.Seq;
+            profiles.Save("Car – 6+R",values,false);
+            var loaded=profiles.Load("Car – 6+R");
+            prefs.Set("diagnosticsOpen",1);prefs.Set("pollMs",7);prefs.Set("keys",0);prefs.Set("properties",1);prefs.Set("invert",1);prefs.Set("monitorY",-100);
+            prefs.Apply(loaded);prefs.Finish();
+            prefs=new Preferences(path);
+            foreach(var p in Profiles.Snapshot(prefs))test(p.Value==values[p.Key],"manual profile and settings restart "+p.Key);
+            test(prefs.PollMs()==7&&prefs.Flag("diagnosticsOpen")&&!prefs.Flag("keys",true)&&!prefs.Flag("properties")&&!prefs.Flag("invert")&&prefs.Get("monitorY",0,-1000,1000)==-100,"global controls survive profile load");
+            prefs.Set("seqGain",23);
+            test(profiles.Load("Car – 6+R")["seqGain"]!=23,"edits do not overwrite a saved profile");
+            profiles.Save("Car – 6+R",Profiles.Snapshot(prefs),true);
+            test(profiles.Load("Car – 6+R")["seqGain"]==23,"explicit overwrite");
+            bool Rejected(Action action){
+                try{action();return false;}catch(Exception e)when(e is IOException||e is InvalidDataException||e is ArgumentException){return true;}
+            }
+            test(Rejected(()=>profiles.Save("Default",initial,true))&&Rejected(()=>profiles.Delete("Default")),"default immutable");
+            test(Rejected(()=>profiles.Save("../bad",initial,false))&&Rejected(()=>profiles.Save("CAR – 6+R",initial,false)),"invalid and duplicate names rejected");
+            loaded["gain"]=101;
+            test(Rejected(()=>prefs.Apply(loaded))&&Profiles.Snapshot(prefs)["seqGain"]==23,"no partial application of bad settings");
+            loaded["gain"]=3;loaded["seqUp"]=loaded["seqDown"];
+            test(Rejected(()=>profiles.Save("Bad",loaded,false)),"duplicate sequential bindings rejected");
+            var file=Directory.GetFiles(Path.Combine(temp.FullName,"Profiles")).Single();
+            var v4=File.ReadAllLines(file);
+            test(v4[0]=="ShiftLab profile 4"&&v4.Length==42,"save common 41-field profile");
+            foreach(int choice in new[]{0,1,2,3,4}){
+                var v5=v4.Concat(new[]{"sound="+choice,"volume=100"}).ToArray();
+                v5[0]="ShiftLab profile 5";File.WriteAllLines(file,v5);
+                var imported=profiles.Load("Car – 6+R");
+                test(imported.Count==41&&imported.All(pair=>v4.Contains(pair.Key+"="+pair.Value)),"format 5 preserves every active setting "+choice);
+            }
+            File.WriteAllLines(file,v4);
+            test(profiles.Load("Car – 6+R")["seqGain"]==23,"0.33 profile retained");
+            var v3=v4.Concat(new[]{"invert=1"}).ToArray();
+            v3[0]="ShiftLab profile 3";File.WriteAllLines(file,v3);
+            test(!profiles.Load("Car – 6+R").ContainsKey("invert"),"0.31 profile drops obsolete inversion");
+            var v2=v3.Select(l=>l.StartsWith("shape=")?"bias=-34":l).ToArray();
+            v2[0]="ShiftLab profile 2";File.WriteAllLines(file,v2);
+            prefs.Set("xTrim",3);prefs.Apply(profiles.Load("Car – 6+R"));
+            test(Profiles.Snapshot(prefs)["shape"]==0&&prefs.Get("xTrim",0,-15,15)==3,"legacy bias ignored, global trim preserved");
+            test(Profiles.MaxChannel(100,40)==45&&Profiles.MaxChannel(65,40)==34,"channel reserves detent margin");
+            var wide=Profiles.Snapshot();wide["channel"]=45;wide["zone"]=45;wide["shape"]=3;
+            profiles.Save("Wide",wide,false);
+            var saved=profiles.Load("Wide");
+            test(saved["zone"]==45&&saved["shape"]==3&&initial["shape"]==3,"Angled Wide and 45 percent grind round trip, Standard default");
+            profiles.Delete("Wide");
+            wide["zone"]=46;test(Rejected(()=>Profiles.Validate(wide)),"grind above 45 rejected");wide["zone"]=45;
+            wide["shape"]=4;test(Rejected(()=>Profiles.Validate(wide)),"unknown gate shape rejected");wide["shape"]=3;
+            wide["depth"]=65;wide["size"]=40;
+            test(Rejected(()=>Profiles.Validate(wide)),"oversized neutral rejected");
+            var old=v2.Where(x=>!x.StartsWith("reverse")).ToArray();
+            old[0]="ShiftLab profile 1";File.WriteAllLines(file,old);
+            var legacy=profiles.Load("Car – 6+R");
+            test(legacy["seqGain"]==23&&legacy["reverseLock"]==1&&legacy["reverseSpeed"]==16,"0.20 profiles migrate");
+            File.WriteAllText(file,"ShiftLab profile 1\ngain=90");
+            test(Rejected(()=>profiles.Load("Car – 6+R")),"truncated file rejected");
+            profiles.Delete("Car – 6+R");
+            test(profiles.Names().Length==1&&Profiles.Snapshot(prefs)["seqGain"]==23,"delete preserves working settings");
+            prefs.Apply(profiles.Load("Default"));prefs.Finish();
+            test(Profiles.Snapshot(new Preferences(path)).All(p=>initial[p.Key]==p.Value),"built-in default restores all tuning");
+            File.WriteAllText(path,"pollChoice=1\nsound=4\nvolume=100\nremote=0\ngain=44\nbreakaway=15\nmarkers=1\nunknown=5");
+            var migrated=new Preferences(path);migrated.Finish();
+            test(migrated.PollMs()==2&&File.ReadAllLines(path).SequenceEqual(new[]{"gain=44","pollMs=2","unknown=5"}),"obsolete keys retired without discarding unrelated settings");
+            for(int n=0;n<16;n++)test(Profiles.CanLoad((n&1)>0,(n&2)>0,(n&4)>0,(n&8)>0)==(n==0),"load interlock "+n);
+        }finally{temp.Delete(true);}
+    }
+}

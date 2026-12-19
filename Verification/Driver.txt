@@ -1,0 +1,22 @@
+PASS visible and hidden AB9 identity checks and rejection of mismatched hardware IDs
+PASS state-only axes and RPM 20 ms coalescing, immediate silence and mixed expiry durations
+PASS SlStep retains 5 through lateral and depth rebound and accepts 6 after one neutral sample
+PASS SlStep 6+R high-speed 4 to 5 and 6, raw coordinates, unchanged channel count, reverse restored
+PASS seated Y tolerance, strict lateral, gear, neutral and unseated checks
+PASS same identity guided reopen, refusal of wrong identity or direct start
+PASS one staggered startup read per effect
+PASS zero steady-state effect checks and 26 device checks in 4 seconds, no routine effect batches
+PASS 9 channels, 54 renewal starts in 4000 simulated ms
+PASS interval 141/249/250/297/499/500/550/1000 ms, movement, playback loss, device loss and expiry
+PASS step diagnostics expose both counters without resetting them
+PASS 207/917 replay same coarse tick, 0/309 us trip, 310/1000/5000 us accepted
+PASS motion resets quiet window, no early Start, fresh guide reference and overspeed trip
+PASS settled assisted switch into layout 16 through full pattern
+PASS settled assisted switch into layout 13 through full pattern
+PASS continuous motion cancels after five seconds with no force starts
+PASS ordinary engage has no extra wait and reports guide deviation reason
+PASS 531 ms recovery without unacquiring, abort on movement, lost playback, device loss, repeated delay, expiry, 1000 ms, STOP and lost access
+PASS 533 ms stall, nine forced writes, gain capped at 3%, ramp restoration, cache and per-effect diagnostics
+PASS invalid effect, reject changed identity and missing second stop, verified release with no motor start
+PASS invalid start still requires independent proof when individual stop succeeds
+PASS failed device-wide stop or release blocks reactivation in both shutdown and verification

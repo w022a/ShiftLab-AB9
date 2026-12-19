@@ -1,0 +1,3 @@
+PASS tooltip coverage for 41 settings, profile, keyboard and visibility help, toolbar order and single visibility control. Source inspection only.
+PASS toolbar, section ordering, status and diagnostics wiring. Static checks only.
+PASS shared toolbar availability, active-session popup removed and post-confirmation recheck. Static checks only.
