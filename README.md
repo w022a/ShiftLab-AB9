@@ -2,7 +2,7 @@
 
 A SimHub plugin that turns a MOZA AB9 flight base into a force-feedback H-pattern or sequential shifter. Choose from 16 H-patterns, feel the gate and detent, and use clutch and throttle telemetry to change how the lever resists a shift. Game input uses configurable keyboard bindings.
 
-[Installation and first drive](COMMUNITY-SETUP.md) · [Compatibility](#compatibility) · [Research findings](docs/Research.md)
+[Installation and first drive](COMMUNITY-SETUP.md) · [Compatibility](#compatibility) · [Acknowledgements](#acknowledgements) · [Research findings](docs/Research.md)
 
 ## Design philosophy
 
@@ -60,6 +60,26 @@ The aim of ShiftLab AB9 is to transform the MOZA AB9 into a convincing, high-qua
 - Encouragement of further community research and development.
 
 Throughout development, features have been deliberately removed, experiments abandoned and unnecessary configuration avoided where they haven't materially improved the experience behind the wheel.
+
+---
+
+## Acknowledgements
+
+### [Bonus FFB](https://github.com/kgmonteith/BonusFFB) · Ken Monteith
+
+**Bonus FFB is the foundation of ShiftLab AB9’s gearbox simulation.** I adapted Ken’s work on gate layouts, slot guidance, detents, synchronisation, sequential shifting and parts of the DirectInput implementation. I’m especially grateful to Ken for making that work available to the community.
+
+### [AB9 Active Shifter](https://github.com/Gugic/ab9-shifter-simhub-plugin) · Gugic and contributors
+
+**I recommend trying Gugic’s AB9 Active Shifter first.** It’s the most configurable AB9 shifter plugin I’ve tried. I consider it at the forefront of community research into active shifting on the AB9. You can tune individual aspects of the gearbox feel, from the shape of the slot entrances and gate walls to the detents and neutral centring. Gugic’s published research helped me explore how to control the base.
+
+I’d choose ShiftLab AB9 if you prefer a simpler, single-page setup or if you experience oscillation with AB9 Active Shifter on your rig, as I did on mine. If you try both, disable one plugin before letting the other control the AB9.
+
+### [AZOM](https://github.com/giantorth/AZOM) · giantorth and contributors
+
+My early work on keyboard output and RPM-dependent vibration began in an experimental branch of AZOM. Thank you to giantorth and the contributors for sharing the project. ShiftLab AB9 runs independently of AZOM.
+
+See the [full credits and licence notices](THIRD_PARTY_NOTICES.md) for source revisions and attribution details.
 
 ---
 
