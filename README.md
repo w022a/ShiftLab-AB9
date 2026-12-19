@@ -73,9 +73,13 @@ Throughout development, features have been deliberately removed, experiments aba
 
 ### [AB9 Active Shifter](https://github.com/Gugic/ab9-shifter-simhub-plugin) · Gugic and contributors
 
-**I recommend trying Gugic’s AB9 Active Shifter first.** It’s the most configurable AB9 shifter plugin I’ve tried. I consider it at the forefront of community research into active shifting on the AB9. You can tune individual aspects of the gearbox feel, from the shape of the slot entrances and gate walls to the detents and neutral centring. Gugic’s published research helped me explore how to control the base.
+**I recommend trying Gugic’s AB9 Active Shifter first.** It’s the most configurable AB9 shifter implementation I’ve tried and, in my view, represents the forefront of community research into active shifting on the AB9.
 
-I’d choose ShiftLab AB9 if you prefer a simpler, single-page setup or if you experience oscillation with AB9 Active Shifter on your rig, as I did on mine. If you try both, disable one plugin before letting the other control the AB9.
+Gugic’s innovative use of dynamically calculated constant forces to simulate physical gate walls allows for an impressive degree of control over gearbox geometry, resistance and mechanical behaviour. His extensive research and willingness to share both successful and unsuccessful experiments have been particularly valuable to this project.
+
+During my own testing, I experienced latency and oscillation on my particular rig. This led me to explore an alternative approach using device-side DirectInput spring effects to simulate gate boundaries, drawing on the foundations established by Bonus FFB.
+
+ShiftLab AB9 may be more suited to those looking for a simpler, more out-of-the-box experience, or anyone experiencing similar oscillation issues on their own hardware.
 
 ### [AZOM](https://github.com/giantorth/AZOM) · giantorth and contributors
 
