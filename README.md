@@ -2,6 +2,67 @@
 
 A SimHub plugin that turns a MOZA AB9 flight base into a force-feedback H-pattern or sequential shifter. Choose from 16 H-patterns, feel the gate and detent, and use clutch and throttle telemetry to change how the lever resists a shift. Game input uses configurable keyboard bindings.
 
+[Installation and first drive](COMMUNITY-SETUP.md) · [Compatibility](#compatibility) · [Research findings](docs/Research.md)
+
+## Design philosophy
+
+> **Every feature should earn its place by improving the driving experience.**
+
+The aim of ShiftLab AB9 is to transform the MOZA AB9 into a convincing, high-quality active gearbox, offering a compelling alternative to significantly more expensive dedicated active shifters.
+
+### 1. Exceptional out-of-the-box experience
+
+- Carefully tuned defaults based on extensive driving tests.
+- No manual calibration or complex initial configuration.
+- A usable gearbox from the first engagement.
+- A single-page interface.
+- Meaningful settings without overwhelming the user.
+- Easily save and load profiles for different cars and gearbox characteristics.
+
+### 2. Mechanical authenticity
+
+- Convincing physical gates, detents and gear engagement.
+- Natural resistance when shifting under load.
+- Clutch-dependent gear entry, grinding and torque lock.
+- Progressive, tactile feedback that feels mechanical.
+
+### 3. Shift quality above feature quantity
+
+- Particular emphasis on 5+R, 6+R and 7+R H-pattern gearboxes.
+- Forgiving, natural gear entrances without compromising the distinction between gears.
+- Reliable shifting under aggressive racing conditions.
+- Continual refinement through actual driving experience.
+
+### 4. Stability and performance
+
+- Avoid oscillation and maintain predictable force behaviour.
+- Low processing overhead and minimal DirectInput traffic.
+- Consistent frame pacing.
+- Resilient operation across game launches, interruptions and transitions.
+
+### 5. Simplicity
+
+- No unnecessary dependencies, background applications or virtual controllers.
+- Simple button-box integration.
+
+### 6. Game independence
+
+- No hardcoded game-specific behaviour.
+- Standard keyboard output for broad compatibility.
+- Standardised SimHub telemetry wherever available.
+- Useful mechanical behaviour even without game telemetry.
+
+### 7. Accessibility and openness
+
+- Freely available to the community.
+- Open source, with appropriate upstream attribution.
+- Transparent documentation of successful and unsuccessful experiments.
+- Encouragement of further community research and development.
+
+Throughout development, features have been deliberately removed, experiments abandoned and unnecessary configuration avoided where they haven't materially improved the experience behind the wheel.
+
+---
+
 ## First drive
 
 Use the 0.49 Windows x86 release ZIP for 32-bit SimHub on 64-bit Windows. Read the [installation and first-drive guide](COMMUNITY-SETUP.md) before enabling output. SimHub is installed separately. Use one AB9 in Flight Simulation mode and disable other controllers that drive its forces.
