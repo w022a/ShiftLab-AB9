@@ -15,9 +15,6 @@ A SimHub plugin that turns a MOZA AB9 flight base into a force-feedback H-patter
 >
 > Secure the base and lever, keep everyone clear of the full travel path during startup and keep a physical power cutoff within reach. Check the gain before every test, especially after loading a saved profile. Start at **5% gain**. If the lever oscillates, moves unexpectedly or fails to stop, **cut power to the base immediately**. Do not try to restrain the lever. A stalled driver can delay the software stop.
 
-> [!IMPORTANT]
-> **Before you engage forces, record your AB9 settings.** ShiftLab clears the base’s own spring, damper, inertia and friction so the plugin can control those effects. They stay at zero after you stop, uninstall or roll back. Restore them in MOZA Cockpit if you use the base for other purposes. An interrupted setup can leave the torque limit at zero. [Read the setup and recovery steps](COMMUNITY-SETUP.md) before trying again.
-
 **Independent community project.** ShiftLab AB9 is not affiliated with, authorised by, endorsed by or supported by MOZA Racing. MOZA and AB9 are used solely to identify compatible hardware.
 
 **Warranty and liability.** This software is provided as is, without warranty, to the fullest extent permitted by applicable law. To that same extent, the authors and contributors accept no responsibility for personal injury, damage to equipment or other property, or other loss arising from installation or use. Nothing in this notice excludes or limits liability that cannot legally be excluded or limited.
