@@ -6,7 +6,7 @@
 
 **[Report a bug](https://github.com/w022a/ShiftLab-AB9/issues/new?template=bug.md)** · **[Request a feature](https://github.com/w022a/ShiftLab-AB9/issues/new?template=feature.md)** · [View existing issues](https://github.com/w022a/ShiftLab-AB9/issues) · **[Research findings](docs/Research.md)**
 
-A SimHub plugin that turns a MOZA AB9 flight base into a force-feedback H-pattern or sequential shifter. Choose from 17 H-patterns, feel the gate and detent, and use clutch and throttle telemetry to change how the lever resists a shift. Game input uses configurable keyboard bindings.
+A SimHub plugin that turns a MOZA AB9 flight base into an H-pattern or sequential shifter that actually works well. Choose from 17 H-patterns, with the most popular racing layouts fine-tuned for a precise shift. Feel the gate and detent, and use clutch and throttle telemetry to change how the lever resists a shift. Game input uses configurable keyboard bindings.
 
 > [!WARNING]
 > **Risk of injury and equipment damage. Use ShiftLab AB9 at your own risk.**
