@@ -13,6 +13,7 @@ PASS direct 3-4-3 shifts, 5+R and 6+R, all shapes, neutral 30/45, X drift +/-150
 PASS grind onset and stop at wider of neutral and grind zone, including 45 percent both ways
 PASS same 1.3 wall and taper at both speeds across 909 samples
 PASS 6+R overshoot 4 to 5, 6, wall range, seated R, pending inhibit and low-speed R at nine geometries
+PASS 4/6/8+R both outer gears across 1296 right sweeps, opposing offsets, detent, torque lock, withdrawal and reverse
 PASS lateral, depth and combined rebound, immediate entry, genuine withdrawal and adjacent rail rejection
 PASS payload, Y clear, gain, RPM, counters and renewal spread (10 channels, 4-8 ms ticks, peak 1 after startup)
 PASS stationary simulated slot spring, 1000 requests, 1 parameter write
@@ -66,7 +67,10 @@ PASS 7+R open/closed positions, wall flags, guide path at 60% and 100% width
 PASS 8+R open/closed positions, wall flags, guide path at 60% and 100% width
 218 enabled and 26 closed position cases
 PASS no false detent on an off-rail cold start
+PASS classic 5+R blocks reverse with physical spring, preserves fifth and seated reverse, reopens in neutral
+PASS dedicated reverse lock, occupied and pending behaviour across 4/6/8+R
 PASS target lead bound, stalled, overspeed, late, timeout, wrong direction and layout bounds
+PASS guided handover across 1-10 ms intervals, delay bound and live edits
 PASS centring, settle, divergence, timeout, gain ramp and bounds
 PASS live detent resize, grind enable, 1500 RPM and cancellation
 PASS 65536 position samples with telemetry effects absent

@@ -6,13 +6,13 @@ using System.Windows.Documents;
 namespace ShiftLab {
  internal static class SettingHelp {
     static readonly Dictionary<string,string> Copy=new Dictionary<string,string>{
-        {"layout","On 7+R, push right through the wall in neutral for seventh or reverse. Both remain available at any speed. Only 6+R has a speed lock. Stop forces before switching. Sequential mode uses push and pull strokes."},
+        {"layout","On 7+R, push right through the wall in neutral for seventh or reverse. Both remain available at any speed. 4+R, 5+R, 6+R and 8+R support reverse speed lockout. Stop forces before switching. Sequential mode uses push and pull strokes."},
         {"gain","Scales the H-pattern forces together. Start at 5% and increase gradually. Changes apply while driving."},
         {"seqGain","Scales the sequential forces together. Start low and check both directions before increasing."},
         {"pollMs","Delay between active input and force updates. The default is 5 ms. Shorter delays can improve response. Longer delays reduce calls and may improve frame pacing, but very brief movements may be missed."},
-        {"reverseLock","On 6+R, prevent a new reverse selection above the speed threshold. The physical wall stays the same. Return through neutral for the lock to take effect."},
-        {"reverseSpeed","Speed at which 6+R locks reverse. The lock releases below the threshold with a small margin to avoid rapid switching."},
-        {"speed","On 5+R the bottom-right slot selects reverse below this speed and sixth at or above it. The choice stays latched until neutral. New selections need a valid speed."},
+        {"reverseLock","Block new reverse selections at speed. On 5+R the lower gate below fifth closes. On 4+R, 6+R and 8+R the outer forward gears stay available. An occupied reverse gear stays engaged until withdrawal."},
+        {"reverseSpeed","Speed at which reverse locks. The lock releases below the threshold with a small margin to avoid rapid switching."},
+        {"speed","On 5+R/6 the bottom-right slot selects reverse below this speed and sixth at or above it. The choice stays latched until neutral. New selections need a valid speed."},
         {"bite","Pedal travel needed to remove clutch pushback, grinding and extra gear retention. Lower values require less pedal travel. Partial pedal travel reduces resistance."},
         {"push","With live clutch data and a nonzero grind setting, resistance builds on entry and grinding continues deeper into the slot. A forced shift sends its key only once the gear seats."},
         {"grind","Controls the vibration felt during a clutchless entry. Zero also disables clutch pushback and the deeper engagement point."},
@@ -54,8 +54,8 @@ namespace ShiftLab {
         {"Enable auto-hide on next startup","Schedule hiding for the next full SimHub start. Close games before restarting. The visibility change can persist after SimHub exits."},
         {"Cancel auto-hide","Cancel the scheduled change and keep automatic hiding off."},
         {"Restore AB9 visibility","Close all games first. This stops output, disables automatic hiding and attempts to restore the saved DirectInput settings."},
-        {"mapping","Select the button and press a letter, number, function key or numpad digit. Each mode needs unique keys, but the two modes can share them."},
-        {"Restore defaults","Set neutral to 0, reverse to 9, gears to 1–8, downshift to 1 and upshift to 2. Choose Save to apply across profiles."}
+        {"mapping","Press one key without modifiers. Letters, digits, F1–F24, punctuation, navigation, Space, Tab, Enter, Backspace and numpad digits and operators are supported. Each mode needs unique keys, but the two modes can share them."},
+        {"Restore defaults","Set neutral to 0, reverse to 9, gears to 1–8, downshift to [ and upshift to ]. Choose Save to apply across profiles."}
     };
     internal static void Attach(FrameworkElement control,string id){
         if(id=="seqDamper"||id=="seqFriction"||id=="seqInertia")id=id.Substring(3).ToLowerInvariant();

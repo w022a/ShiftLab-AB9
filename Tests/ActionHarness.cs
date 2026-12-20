@@ -134,7 +134,8 @@ namespace ShiftLab {
             h.selectPattern(layout);
             return h;
         }
-        for(int i=0;i<Layout.Seq;i++){
+        for(int i=0;i<Layout.All.Length;i++){
+            if(i==Layout.Seq)continue;
             var a=Make(i,false);
             a.actions[action]();
             test(a.settings.o.layout==Layout.Seq&&a.readOnly&&a.starts==0,"monitor only to sequential "+i);

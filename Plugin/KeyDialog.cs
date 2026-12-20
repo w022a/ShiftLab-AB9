@@ -4,6 +4,15 @@ using System.Windows.Controls;
 using System.Windows.Input;
 namespace ShiftLab {
  public sealed partial class Host {
+    [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="MapVirtualKeyW",ExactSpelling=true)]
+    static extern uint LabelForKey(uint code,uint mode);
+    static string BindingLabel(int code){
+        if(code>=186){
+            char symbol=(char)(LabelForKey((uint)code,2)&0xffff);
+            if(!char.IsControl(symbol)&&!char.IsWhiteSpace(symbol))return symbol.ToString();
+        }
+        return KeyMap.Name(code);
+    }
     KeyMap EditKeys(Window owner,KeyMap current){
         var c=(int[])current.Codes.Clone();
         var panel=new StackPanel{Margin=new Thickness(16)};
@@ -17,7 +26,7 @@ namespace ShiftLab {
         var save=new Button{Content="Save",MinWidth=70,Padding=new Thickness(7)};
         int listening=-1;
         void Refresh(){
-            for(int i=0;i<c.Length;i++)buttons[i].Content=i==listening?"Press a key…":KeyMap.Name(c[i]);
+            for(int i=0;i<c.Length;i++)buttons[i].Content=i==listening?"Press a key…":BindingLabel(c[i]);
             note.Text=KeyMap.Error(c);
             save.IsEnabled=listening<0&&note.Text=="";
         }
@@ -41,7 +50,7 @@ namespace ShiftLab {
             if(e.Key!=Key.Escape){
                 int n=KeyInterop.VirtualKeyFromKey(e.Key==Key.System?e.SystemKey:e.Key);
                 if(Keyboard.Modifiers!=ModifierKeys.None||!KeyMap.Valid(n)){
-                    note.Text="Use a single letter, digit, F1–F24 or numpad digit with Num Lock on.";return;
+                    note.Text="Press one key without Shift, Ctrl, Alt or Windows. Punctuation, arrows, navigation and numpad operators are supported.";return;
                 }
                 c[listening]=n;
             }

@@ -50,7 +50,7 @@ namespace MozaPlugin.Devices.Ab9Flight
 
     }
 
-    // Logical gear is deliberately independent of the physical slot. In 5+R,
+    // Logical gear is deliberately independent of the physical slot. In 5+R/6,
     // the physical reverse position can map to sixth or reverse based on speed.
     // Only the active force session can enable output.
     internal sealed class BonusGearKeyboardRouter

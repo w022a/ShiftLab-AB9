@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-<PropertyGroup><SimHubDir Condition="'$(SimHubDir)'==''">$(MSBuildProjectDirectory)/refs</SimHubDir><TargetFramework>net48</TargetFramework><PlatformTarget>x86</PlatformTarget><UseWPF>true</UseWPF><LangVersion>latest</LangVersion><Version>0.49.0</Version><AssemblyName>ShiftLab</AssemblyName><EnableWindowsTargeting>true</EnableWindowsTargeting><NuGetAudit>false</NuGetAudit></PropertyGroup>
+<PropertyGroup><SimHubDir Condition="'$(SimHubDir)'==''">$(MSBuildProjectDirectory)/refs</SimHubDir><TargetFramework>net48</TargetFramework><PlatformTarget>x86</PlatformTarget><UseWPF>true</UseWPF><LangVersion>latest</LangVersion><Version>0.62.0</Version><AssemblyName>ShiftLab</AssemblyName><EnableWindowsTargeting>true</EnableWindowsTargeting><NuGetAudit>false</NuGetAudit></PropertyGroup>
 <ItemGroup>
 <Reference Include="GameReaderCommon"><HintPath>$(SimHubDir)/GameReaderCommon.dll</HintPath><Private>false</Private></Reference>
 <Reference Include="SimHub.Plugins"><HintPath>$(SimHubDir)/SimHub.Plugins.dll</HintPath><Private>false</Private></Reference>

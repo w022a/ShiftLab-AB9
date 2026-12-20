@@ -24,7 +24,15 @@ internal static class ProfilesTest {
             bool Lock(double speed,bool prior=false,bool fresh=true)=>Layout.ReverseRequest(13,true,prior,speed,fresh,16);
             test(!Lock(15.99)&&Lock(16)&&Lock(12,true)&&!Lock(11.99,true),"reverse threshold and release hysteresis");
             test(Lock(0,true,false)&&Lock(double.NaN,true)&&!Lock(120,false,false)&&Lock(-30),"stale speed holds state and signed speed supported");
-            test(!Layout.ReverseRequest(13,false,true,120,true,16)&&!Layout.ReverseRequest(0,true,true,120,true,16),"reverse lock opt out and 5+R isolation");
+            test(!Layout.ReverseRequest(13,false,true,120,true,16)&&!Layout.ReverseRequest(0,true,true,120,true,16),"reverse lock opt out and 5+R/6 isolation");
+            foreach(int id in new[]{0,16,17}){
+                var profile=Profiles.Snapshot(prefs);profile["layout"]=id;
+                string name="Pattern "+id;
+                profiles.Save(name,profile,false);
+                int savedLayout=profiles.Load(name)["layout"];
+                test(savedLayout==id&&Layout.All[savedLayout].Name==(id==0?"5+R/6":id==16?"Sequential":"5+R"),"savedLayout pattern "+id);
+                profiles.Delete(name);
+            }
             var values=Profiles.Fields.ToDictionary(p=>p.Key,p=>p.Value.Initial==p.Value.Min?p.Value.Max:p.Value.Min);
             values["seqDown"]=21;values["seqUp"]=9;values["layout"]=Layout.Seq;
             profiles.Save("Car – 6+R",values,false);

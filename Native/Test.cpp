@@ -256,6 +256,48 @@ int main(){
     std::cout<<"PASS 6+R overshoot 4 to 5, 6, wall range, seated R, pending inhibit and low-speed R at nine geometries\n";
  }
  {
+   for(int id:{12,13,15})for(int direction:{-1,1})
+   for(int width:{60,85,100})for(int position:{0,50,100})for(int shape=0;shape<4;shape++)
+   for(int lock:{0,1,2})for(int clutch:{0,100}){
+      Options a=o;a.layout=id;a.width=width;a.position=position;a.depth=100;a.size=35;
+      a.channel=38;a.zone=39;a.detent=75;a.shape=shape;a.retention=50;
+      Core c(a);c.lockAvailable=true;
+      int count=int(c.pattern.slot_list.size())-2;
+      int gear=direction<0?count-1:count;
+      int edge=int(std::lround(c.pattern.slotPositionAsJoystick(c.pattern.slot_list.at(count-2))));
+      int reverse=int(std::lround(c.pattern.slotPositionAsJoystick(c.pattern.slot_list.back())));
+      auto step=[&](int x,int y,int limit,int now){return c.tick(x,y,clutch,0,20000,50,limit,now);};
+      assert(!step(edge,32767,lock==1,0));
+      assert(step(edge,32767+direction*30767,lock==1,10)==gear);
+      auto slot=static_cast<DICONDITION*>(c.output.effects.at("slotSpring").params->lpvTypeSpecificParams);
+      auto det=static_cast<DICONDITION*>(c.output.effects.at("detentSpring").params->lpvTypeSpecificParams);
+      const long target=det->lOffset;
+      long last=1;
+      for(int i=0;i<=100;i++){
+         int x=edge+(65535-edge)*i/100;
+         assert(step(x,32767+direction*30767,lock!=0,500+5*i)==gear);
+         assert(c.reverseStatus==lock&&c.outerRail);
+         assert(det->lOffset==target&&det->lPositiveCoefficient==-7500);
+         assert(slot[0].lPositiveCoefficient==10000&&!slot[1].lPositiveCoefficient);
+         long centre=joystickPositionToFFBOffset(edge),actual=joystickPositionToFFBOffset(x);
+         assert(std::abs(slot[0].lOffset-(centre-1.3*(actual-centre)))<6);
+         long pressure=std::clamp(slot[0].lOffset,-10000L,10000L)-actual;
+         assert(pressure<=last+2);last=pressure;
+      }
+      assert(step(65535,32767+direction*27967,lock!=0,1010)==gear);
+      if(!clutch)assert(c.lockPercent>0);
+      assert(!step(65535,32767+direction*14767,lock!=0,1020));
+      assert(!step(edge,32767,0,1030)&&!c.outerRail);
+      assert(step(edge,64000,0,1040)==count);
+      assert(!step(edge,32767,0,1050));
+      assert(!step(reverse,32767,0,1060));
+      assert(step(reverse,64000,0,1070)==-1);
+      assert(!step(reverse,32767,0,1080));
+      assert(!step(reverse,2000,0,1090)&&!c.outerRail);
+   }
+   std::cout<<"PASS 4/6/8+R both outer gears across 1296 right sweeps, opposing offsets, detent, torque lock, withdrawal and reverse\n";
+ }
+ {
     for(int retention:{0,60})for(int sign:{-1,1}){
        Options a=o;a.layout=13;a.size=30;a.depth=100;a.channel=25;a.retention=retention;
        Core c(a);int gear=sign<0?5:6;
@@ -741,7 +783,34 @@ int main(){
     assert(!d->lPositiveCoefficient);
  }
  std::cout<<"PASS no false detent on an off-rail cold start\n";
- Options bad=o;bad.layout=17;assert(!acceptable(bad));bad.layout=-1;assert(!acceptable(bad));
+ for(int width:{60,100})for(int shape=0;shape<4;shape++){
+    Options a=o;a.layout=ClassicFiveR;a.width=width;a.depth=100;a.shape=shape;
+    assert(acceptable(a));Core c(a);
+    int x=int(std::lround(c.pattern.slotPositionAsJoystick(c.pattern.slot_list.back())));
+    auto step=[&](int y,int lock){return c.tick(x,y,100,0,20000,0,lock);};
+    assert(!step(32767,1)&&c.reverseStatus==1);
+    assert(step(2000,1)==5&&!step(32767,1));
+    assert(!step(64000,1));
+    auto axes=static_cast<DICONDITION*>(c.output.effects.at("slotSpring").params->lpvTypeSpecificParams);
+    assert(axes[1].lPositiveCoefficient>0&&axes[1].lOffset==0);
+    assert(!step(64000,0)&&!step(32767,0)&&step(64000,0)==-1);
+    assert(step(64000,1)==-1&&c.reverseStatus==2);
+    assert(!step(32767,1)&&c.reverseStatus==1&&!step(64000,1));
+    assert(!step(32767,0)&&step(64000,0)==-1);
+ }
+ std::cout<<"PASS classic 5+R blocks reverse with physical spring, preserves fifth and seated reverse, reopens in neutral\n";
+ for(int id:{12,13,15}){
+    Options a=o;a.layout=id;a.depth=100;Core c(a);
+    int outer=int(c.pattern.slot_list.size())-2;
+    int edge=int(std::lround(c.pattern.slotPositionAsJoystick(*c.pattern.getWallSlot(SLOT_WALL_RIGHT))));
+    auto step=[&](int x,int y,int lock){return c.tick(x,y,100,0,20000,0,lock);};
+    assert(!step(edge,32767,1)&&step(65535,64000,1)==outer);
+    assert(!step(edge,32767,0)&&!step(65535,32767,0)&&step(65535,64000,0)==-1);
+    assert(step(65535,64000,1)==-1&&c.reverseStatus==2);
+    assert(!step(65535,32767,1)&&!step(65535,64000,1));
+ }
+ std::cout<<"PASS dedicated reverse lock, occupied and pending behaviour across 4/6/8+R\n";
+ Options bad=o;bad.layout=18;assert(!acceptable(bad));bad.layout=-1;assert(!acceptable(bad));
  Startup stall;stall.begin(100,100,32767,0);
  int phase=1;
  for(int ms=0;ms<3000&&phase>0;ms+=10){phase=stall.sample(100,100,ms,2600);assert(stall.ty<=4100);}
@@ -753,6 +822,14 @@ int main(){
  for(int ms=0;ms<=100;ms+=10)phase=away.sample(20000,10000-20*ms,ms,2600);
  assert(phase==-4);
  std::cout<<"PASS target lead bound, stalled, overspeed, late, timeout, wrong direction and layout bounds\n";
+ for(int dt=1;dt<=10;dt++)for(int goal:{1,3,5,25,50,100}){
+    GainRamp h;h.handoverTarget=goal;
+    for(int t=0;t<=500;t+=dt)assert(h.next(goal,t)==std::min(goal,3+t/5));
+ }
+ GainRamp delayed;delayed.handoverTarget=100;
+ assert(delayed.next(100,0)==3&&delayed.next(100,90)==5&&delayed.next(100,91)==5);
+ assert(delayed.next(1,92)==1&&delayed.next(100,102)==1);
+ std::cout<<"PASS guided handover across 1-10 ms intervals, delay bound and live edits\n";
  GainRamp r;assert(r.next(100,1)==3);for(int i=1;i<=97;++i)r.next(100,1+i*50);
  assert(r.value==100 && r.next(5,4852)==5);
  assert(acceptable(o));o.gain=100;assert(acceptable(o));o.gain=101;assert(!acceptable(o));o.gain=5;

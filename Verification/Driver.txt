@@ -1,6 +1,14 @@
+PASS scaled asymmetric spring, saturation, vibration and pushback preserve geometry and timing
+PASS original guide gain timing, master limit and progress reset
+PASS live H-pattern gain 1/100/1/50/100/5 reaches all allocated channels via software scaling
+PASS live sequential gain 1/100/1/50/100/5 reaches all allocated channels via software scaling
 PASS visible and hidden AB9 identity checks and rejection of mismatched hardware IDs
+PASS monitoring skips reset and onboard configuration
+PASS AB9 input only vs absent or different controller, no acquisition or motor start
 PASS state-only axes and RPM 20 ms coalescing, immediate silence and mixed expiry durations
 PASS SlStep retains 5 through lateral and depth rebound and accepts 6 after one neutral sample
+PASS SlStep seated fifth through full sweep with lock off, raw X and normal 5 to 6
+PASS 4/5/6/8+R lock signals, gear results and raw axes through SlStep
 PASS SlStep 6+R high-speed 4 to 5 and 6, raw coordinates, unchanged channel count, reverse restored
 PASS seated Y tolerance, strict lateral, gear, neutral and unseated checks
 PASS same identity guided reopen, refusal of wrong identity or direct start
@@ -11,10 +19,17 @@ PASS interval 141/249/250/297/499/500/550/1000 ms, movement, playback loss, devi
 PASS step diagnostics expose both counters without resetting them
 PASS 207/917 replay same coarse tick, 0/309 us trip, 310/1000/5000 us accepted
 PASS motion resets quiet window, no early Start, fresh guide reference and overspeed trip
+PASS continuous support through the 400 ms settle and normal live gain in layout 16
 PASS settled assisted switch into layout 16 through full pattern
+PASS continuous support through the 400 ms settle and normal live gain in layout 13
 PASS settled assisted switch into layout 13 through full pattern
+PASS failed support start releases guide and aborts before engagement
+PASS handover rejects drift, status error and silent spring, accepts explicit Stop
 PASS continuous motion cancels after five seconds with no force starts
+PASS original guide spring and initial DirectInput gain
 PASS ordinary engage has no extra wait and reports guide deviation reason
+PASS stationary guide at gain 1 caps and aborts with position diagnostics
+PASS stationary guide at gain 100 caps and aborts with position diagnostics
 PASS 531 ms recovery without unacquiring, abort on movement, lost playback, device loss, repeated delay, expiry, 1000 ms, STOP and lost access
 PASS 533 ms stall, nine forced writes, gain capped at 3%, ramp restoration, cache and per-effect diagnostics
 PASS invalid effect, reject changed identity and missing second stop, verified release with no motor start

@@ -115,7 +115,7 @@ std::pair<long, long> SlotGuard::getCornerStrength(double slot_pos_x) {
     return std::pair<long, long>(yStrength, xStrength);
 }
 
-void SlotGuard::updateSlotGuardEffects(int physicalX) {
+void SlotGuard::updateSlotGuardEffects(int physicalX,bool outerRail) {
     joyValues = devices->getJoystickValues();
 
     const Slot* nearest_slot = slotPattern->getNearestSlot(joyValues);
@@ -141,10 +141,10 @@ void SlotGuard::updateSlotGuardEffects(int physicalX) {
     last_nearest_slot = nearest_slot;
 
     // Use the same X target through a slot and its adjoining push-through wall.
-    // Only the locked 6+R logical sample can differ from the physical X.
+    // For a seated outer gear, use all outward travel to load the original spring.
     auto railTarget=[&](double centre){
         double delta=joystickPositionToFFBOffset(physicalX)-centre;
-        if(physicalX>joyValues.lr){
+        if(!outerRail&&physicalX>joyValues.lr){
             // Beyond normal rail travel, fade the extra offset back to the
             // original locked target. Never amplify a full reverse-column throw.
             double gap=slotPattern->getSlotSpacingAsJoystick();

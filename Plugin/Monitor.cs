@@ -60,7 +60,7 @@ namespace ShiftLab {
                 Line(start,far,start+width,far,Brushes.Goldenrod);
             }
             var pattern=Layout.All[o.layout];
-            int lockState=o.layout==Layout.SixR&&active&&s.sample.phase==0?s.sample.limit:0;
+            int lockState=Layout.HasLock(o.layout)&&active&&s.sample.phase==0?s.sample.limit:0;
             if(lockState!=0)Label(lockState==1?"R LOCKED":"R PENDING",349,155,lockState==1?red:Brushes.Orange,13);
             Label("H  /  "+pattern.Name,84,18,soft,13);
             Label(active?"LIVE":"LAST / IDLE",350,20,active?aqua:soft);
@@ -72,7 +72,7 @@ namespace ShiftLab {
                 double x=start+(i/2)*spacing;
                 bool forward=i%2==0;
                 Line(x,mid,x,forward?top:bottom,slot=='R'&&lockState==1?red:rail,5);
-                Label(slot=='R'&&o.layout==0?"6 / R":slot.ToString(),x,forward?top-16:bottom+16,
+                Label(slot=='R'&&o.layout==Layout.Shared?"R/6":slot.ToString(),x,forward?top-16:bottom+16,
                     slot=='R'?(lockState==1?red:Brushes.Orange):rail,15);
             }
             Line(start,mid,start+width,mid,rail,5);
@@ -108,7 +108,7 @@ namespace ShiftLab {
             if(!seq){
             Label("GEAR",349,56,soft);
             int gear=s?.mapped??0;
-            Label(s==null?"—":s.sample.phase!=0?"…":gear==-1?"R":gear==0?(s.sample.gear==-1?"6/R":s.sample.neutral!=0?"N":"·"):gear.ToString(),349,112,
+            Label(s==null?"—":s.sample.phase!=0?"…":gear==-1?"R":gear==0?(s.sample.gear==-1&&o.layout==Layout.Shared?"R/6":s.sample.neutral!=0?"N":"·"):gear.ToString(),349,112,
                 active?aqua:soft,gear==0&&s?.sample.gear==-1?38:66);
             }
             void Meter(double x,string name,double raw,bool clutch){

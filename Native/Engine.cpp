@@ -111,6 +111,11 @@ static BOOL CALLBACK findBase(const DIDEVICEINSTANCEW* d,void*){
  }
  return DIENUM_CONTINUE;
 }
+// Diagnostic only. Never acquire an input-only device or send mode commands.
+static BOOL CALLBACK findInputOnlyBase(const DIDEVICEINSTANCEW* d,void* context){
+ if(d->guidProduct.Data1==0x1000346eu)*static_cast<bool*>(context)=true;
+ return DIENUM_CONTINUE;
+}
 static int visibility=-1;
 static int inspectBase(IDirectInputDevice8W* device){
  DIDEVCAPS caps{};caps.dwSize=sizeof caps;
@@ -126,14 +131,18 @@ static Startup startup;
 static bool waitingForRest=false;
 static ULONGLONG restingSince=0;
 static bool seenNeutral=false;
-static GainRamp ramp;
+static GainRamp ramp,drivingRamp;
+// Only these preallocated effects may play before the guide is released.
+static bool support(const std::string& key){
+ return key=="slotSpring"||key=="neutralSpring"||key=="damper";
+}
 static IDirectInputEffect* assist=nullptr;
 struct Passive {
  DIEFFECT desc{};
  DICONDITION axes[2]{};
  void configure(int strength){
    desc.dwSize=sizeof desc;desc.dwFlags=DIEFF_CARTESIAN|DIEFF_OBJECTOFFSETS;
-   desc.dwDuration=StallGate::durationUs;if(!desc.dwGain)desc.dwGain=300;desc.dwTriggerButton=DIEB_NOTRIGGER;
+   desc.dwDuration=StallGate::durationUs;desc.dwGain=10000;desc.dwTriggerButton=DIEB_NOTRIGGER;
    desc.cAxes=2;desc.rgdwAxes=AXES;desc.rglDirection=FORWARDBACK;
    desc.cbTypeSpecificParams=sizeof axes;desc.lpvTypeSpecificParams=axes;
    for(auto& a:axes)a={0,strength*100,strength*100,10000,10000,0};
@@ -198,6 +207,41 @@ static void stopped(HRESULT hr,const std::string& operation,bool regularEffect=f
 static void releaseAssist(){
  if(assist){stopped(assist->Stop(),"stop assist");assist->Release();assist=nullptr;}
 }
+// Scale copies only. Offsets, dead bands, durations and directions are geometry/timing.
+struct OutputFrame {
+ DIEFFECT params;
+ DICONDITION axes[2]{};
+ DIPERIODIC wave{};
+ DICONSTANTFORCE push{};
+ OutputFrame(const GUID& type,const DIEFFECT& raw,int percent):params(raw){
+   if(percent<1||percent>100||!raw.lpvTypeSpecificParams)check(E_INVALIDARG,"gain payload");
+   params.dwGain=10000;
+   auto scale=[percent](long v){return std::clamp(v,-10000L,10000L)*percent/100;};
+   auto cap=[percent](DWORD v){return (std::min<DWORD>(v,10000)*percent+50)/100;};
+   if(IsEqualGUID(type,GUID_Triangle)){
+     if(raw.cbTypeSpecificParams!=sizeof wave)check(E_INVALIDARG,"periodic payload");
+     wave=*static_cast<DIPERIODIC*>(raw.lpvTypeSpecificParams);
+     wave.dwMagnitude=cap(wave.dwMagnitude);wave.lOffset=scale(wave.lOffset);
+     params.lpvTypeSpecificParams=&wave;
+   }else if(IsEqualGUID(type,GUID_ConstantForce)){
+     if(raw.cbTypeSpecificParams!=sizeof push)check(E_INVALIDARG,"push payload");
+     push.lMagnitude=scale(static_cast<DICONSTANTFORCE*>(raw.lpvTypeSpecificParams)->lMagnitude);
+     params.lpvTypeSpecificParams=&push;
+   }else{
+     if(!raw.cAxes||raw.cAxes>2||raw.cbTypeSpecificParams!=sizeof(DICONDITION)*raw.cAxes)check(E_INVALIDARG,"condition payload");
+     std::memcpy(axes,raw.lpvTypeSpecificParams,raw.cbTypeSpecificParams);
+     params.lpvTypeSpecificParams=axes;
+     for(DWORD i=0;i<raw.cAxes;i++){
+       auto& a=axes[i];
+       a.lOffset=std::clamp(a.lOffset,-10000L,10000L);
+       a.lPositiveCoefficient=scale(a.lPositiveCoefficient);
+       a.lNegativeCoefficient=scale(a.lNegativeCoefficient);
+       a.dwPositiveSaturation=cap(a.dwPositiveSaturation);
+       a.dwNegativeSaturation=cap(a.dwNegativeSaturation);
+     }
+   }
+ }
+};
 static void createChannels(bool reserveGuide=false){
  // Reserve the three mechanical channels first on devices with limited memory.
  for(int group=0;group<2;group++)for(auto& item:core->output.effects){
@@ -206,9 +250,9 @@ static void createChannels(bool reserveGuide=false){
     if((bit!=0)!=(group!=0))continue;
     if(reserveGuide&&bit==64)continue;
     if(e.effect||!wanted(bit)||(bit&sample.unavailable))continue;
-    e.params->dwGain=std::min(3,opt.gain)*100;
+    OutputFrame initial(e.type,*e.params,std::min(3,opt.gain));
     auto createAt=GetTickCount64();
-    HRESULT hr=dev->CreateEffect(e.type,e.params,&e.effect,nullptr);
+    HRESULT hr=dev->CreateEffect(e.type,&initial.params,&e.effect,nullptr);
     measured(createAt,"create "+item.first);
     if(FAILED(hr)&&bit && (hr==DIERR_UNSUPPORTED || hr==DIERR_DEVICEFULL || hr==DIERR_INVALIDPARAM)){
         sample.unavailable|=bit;
@@ -344,7 +388,7 @@ API SlRecover(HWND window){
  if(confirmed){uncertain=ownership=invalidStop=false;stage="stop verified";code=S_OK;return 1;}
  return hardFailure?0:2;
 }
-API SlAbi(){return 148;}
+API SlAbi(){return 162;}
 API SlStepDiUs(int* prior){
  if(prior)*prior=int(std::min<long long>(2147483647,priorDiUs));
  return int(std::min<long long>(2147483647,stepDiUs));
@@ -370,19 +414,25 @@ API SlError(wchar_t* out,int length){
  swprintf(out,length,L"%ls (0x%08X)%ls",std::wstring(msg.begin(),msg.end()).c_str(),(unsigned)code,uncertain?L" - stop uncertain":L"");
  return 1;
 }
-static int openBase(HWND window,Options* config,bool retry){
+using Prepare=int (__cdecl*)();
+static int openBase(HWND window,Options* config,bool retry,Prepare prepare){
  missingBase=false;
  if(!retry)havePin=false;
  if(uncertain||di||!config)return 0;
  try {
    guideAbort=ownership=hardFailure=invalidStop=false;cleanup.clear();proof.clear();opt=*config;sample={};gate={};steady=false;delayed.clear();stage="opening";code=S_OK;
    if(!IsWindow(window)||!acceptable(opt))check(E_INVALIDARG,"settings");
-   startup={};waitingForRest=false;ramp={};started=GetTickCount64();slowMs=0;slowCall.clear();active=false;
+   startup={};waitingForRest=false;ramp=drivingRamp={};started=GetTickCount64();slowMs=0;slowCall.clear();active=false;
    if(opt.mode!=2)opt.rpm=opt.grind=0;
    check(DirectInput8Create(GetModuleHandleW(nullptr),DIRECTINPUT_VERSION,IID_IDirectInput8W,(void**)&di,nullptr),"DirectInput");
    matches=0;
    check(di->EnumDevices(DI8DEVCLASS_GAMECTRL,findBase,nullptr,DIEDFL_ATTACHEDONLY|DIEDFL_FORCEFEEDBACK|DIEDFL_INCLUDEHIDDEN),"enumerate");
    missingBase=matches==0;
+   if(missingBase){
+      bool present=false;
+      if(SUCCEEDED(di->EnumDevices(DI8DEVCLASS_GAMECTRL,findInputOnlyBase,&present,DIEDFL_ATTACHEDONLY|DIEDFL_INCLUDEHIDDEN))&&present)
+         check(E_FAIL,"no AB9 FFB device (AB9 input only) - switch to Flight Base mode in Pit House");
+   }
    if(matches!=1)check(E_FAIL,matches?"multiple AB9 devices":"no AB9 FFB device");
    if(retry&&(!havePin||!IsEqualGUID(pinned,selected)||opt.mode!=2||!opt.assist))
       check(E_FAIL,"guided recovery requires original AB9");
@@ -400,6 +450,10 @@ static int openBase(HWND window,Options* config,bool retry){
      if(hr!=DIERR_UNSUPPORTED)check(hr,"autocentre");
    }
    check(dev->Acquire(),"acquire");
+   if(opt.mode){
+     check(dev->SendForceFeedbackCommand(DISFFC_RESET),"reset effects");
+     if(!prepare||prepare()!=1)check(E_ABORT,"base preparation failed");
+   }
    core=new Core(opt);
    if(opt.mode)health();
    if(opt.mode==2){
@@ -439,8 +493,14 @@ static int openBase(HWND window,Options* config,bool retry){
    return 1;
  }catch(...){closeDevice();return 0;}
 }
-API SlOpen(HWND window,Options* config){return openBase(window,config,false);}
-API SlReopen(HWND window,Options* config){return openBase(window,config,true);}
+#ifdef SIMULATE_DRIVER
+static int fakePrepare(){return 1;}
+#define DEFAULT_PREP =fakePrepare
+#else
+#define DEFAULT_PREP
+#endif
+API SlOpen(HWND window,Options* config,Prepare prepare DEFAULT_PREP){return openBase(window,config,false,prepare);}
+API SlReopen(HWND window,Options* config,Prepare prepare DEFAULT_PREP){return openBase(window,config,true,prepare);}
 API SlStep(Options* live,int clutch,int throttle,int limit,int magnitude,int period,Sample* data){
  priorDiUs=stepDiUs;stepDiUs=0;
  if(!core||!dev||!data)return 0;
@@ -480,7 +540,7 @@ API SlStep(Options* live,int clutch,int throttle,int limit,int magnitude,int per
            item.second.dirty=true;
            item.second.tx.size=0;
        }
-       if(!gate.interval||gap>=500)ramp={}; // restore via the same limited gain ramp as activation
+       if(!gate.interval||gap>=500)ramp=drivingRamp={}; // keep the slower post-stall ramp
        report=now+150;
    }
    if(!valid(limit,-1,1)||!valid(throttle,0,100)||!valid(clutch,0,100)||!valid(magnitude,0,opt.rpm*100)||!valid(period,5000,100000))check(E_INVALIDARG,"telemetry");
@@ -508,7 +568,13 @@ API SlStep(Options* live,int clutch,int throttle,int limit,int magnitude,int per
         std::string("guide deviated - ")+startup.deviation+" phase "+std::to_string(startup.phase)+
         " xy "+std::to_string(sample.x)+","+std::to_string(sample.y)+
         " target "+std::to_string(startup.tx)+","+std::to_string(startup.ty)+
-        " originX "+std::to_string(startup.origin)+" best "+std::to_string(startup.best):"guide stalled");}
+        " originX "+std::to_string(startup.origin)+" best "+std::to_string(startup.best):"guide stalled phase "+std::to_string(startup.phase)+
+        " xy "+std::to_string(sample.x)+","+std::to_string(sample.y)+
+        " target "+std::to_string(startup.tx)+","+std::to_string(startup.ty)+
+        " requested gain "+std::to_string(passive[3].desc.dwGain/100)+"%");}
+     if(assist&&sample.phase==3&&phase!=3&&phase!=0){
+        guideAbort=true;check(E_ABORT,"lever left centre during handover");
+     }
      sample.phase=phase;
      if(phase){
         if(now>=report){deviceHealth();report=now+120;}
@@ -518,6 +584,10 @@ API SlStep(Options* live,int clutch,int throttle,int limit,int magnitude,int per
            auto& g=passive[3];
            g.axes[0].lOffset=joystickPositionToFFBOffset(startup.tx);
            g.axes[1].lOffset=joystickPositionToFFBOffset(startup.ty);
+           // Reduce the guide stiffness as the real springs take the load.
+           // Use the previous successful output, never a future gain request.
+           if(phase==3)for(auto& a:g.axes)
+              a.lPositiveCoefficient=a.lNegativeCoefficient=100*(100-sample.gain);
            DWORD desired=startup.gain(now,opt.gain)*100;
            DWORD change=g.desc.dwGain!=desired?DIEP_GAIN:0;
            g.desc.dwGain=desired;
@@ -528,23 +598,44 @@ API SlStep(Options* live,int clutch,int throttle,int limit,int magnitude,int per
            timing("guide renewal",now,50);
            active=true;check(timed(4,[]{return assist->Start(1,0);}),"guide start");renew=now+125;
         }
-        traffic.publish(GetTickCount64(),sample);++sample.updates;*data=sample;return 1;
+        if(phase!=3){
+           traffic.publish(GetTickCount64(),sample);++sample.updates;*data=sample;return 1;
+        }
+        if(!sample.gain)ramp.handoverTarget=opt.gain;
      }
-     if(assist){releaseAssist();renew=report=0;if(uncertain)check(E_ABORT,"guide stop");}
-     if(changed||!sample.gain)createChannels();
-     if(!sample.gain||changed){
+     const bool handingOff=assist&&phase==0;
+     if(handingOff){
+        // Verify the two spring channels before giving up the guide slot.
+        for(auto name:{"slotSpring","neutralSpring"}){
+           auto& e=core->output.effects.at(name);
+           DWORD state=0;
+           if(!e.effect||!e.tx.due||FAILED(timed(6,[&]{return e.effect->GetEffectStatus(&state);}))||!(state&DIEGES_PLAYING)){
+              guideAbort=true;check(E_ABORT,std::string("handover spring unavailable ")+name);
+           }
+        }
+        releaseAssist();renew=report=0;if(uncertain)check(E_ABORT,"guide stop");
+        drivingRamp.handoverTarget=opt.gain;
+     }
+     if(!phase&&(handingOff||changed||!sample.gain)){
+        createChannels();
         // Recheck the lever after resource work. Never carry a stale pre-arm position.
         timing("resource update",previous,100);
         auto fresh=GetTickCount64();poll();measured(fresh,"refresh axes");now=fresh;
-        if(!sample.gain&&opt.assist&&(std::abs(sample.y-32767)>windowY(opt)||std::abs(sample.x-startup.goal)>2300))
+        if(handingOff&&(std::abs(sample.y-32767)>windowY(opt)||std::abs(sample.x-startup.goal)>2300))
           check(E_ABORT,"lever moved while arming");
      }
    }
    if(opt.mode==2 && !sample.gain && sample.total<3)check(E_FAIL,"mechanical effects missing");
    sample.gain=opt.mode==2?ramp.next(opt.gain,now):opt.gain;
+   // Preserve the existing soft start of detents, vibration and clutch effects.
+   const int drivingGain=opt.mode==2&&!assist?drivingRamp.next(opt.gain,now):0;
    const Sample before=sample;
    JoystickValues pos{sample.x,sample.y,0,0};
    sample.neutral=opt.layout==SeqLayout?Sequential::neutral(sample.y,opt):core->pattern.isInNeutral(pos);
+   if(assist){
+      if(!sample.neutral){guideAbort=true;check(E_ABORT,"outside neutral during handover");}
+      clutch=100;throttle=magnitude=0;
+   }
    // Only widen fore/aft tolerance for two deep samples on the same side.
    // Core must independently confirm the same gear before any output.
    const int deep=32767*opt.depth*(100-opt.size)/10000;
@@ -564,7 +655,7 @@ API SlStep(Options* live,int clutch,int throttle,int limit,int magnitude,int per
    sample.gear=core->tick(sample.x,sample.y,seenNeutral?clutch:100,magnitude,period,throttle,limit,now);
    if(gate.pending && !gate.accept(GetTickCount64(),sample.x,sample.y,sample.gear,sample.neutral,sample.playing,sample.total,seated))
        check(E_ABORT,"shift or status change during stall");
-   sample.ready=core->sequential.armed;sample.limit=opt.layout==Core::SixR?core->reverseStatus:core->sequential.blocked;
+   sample.ready=core->sequential.armed;sample.limit=opt.layout==SeqLayout?core->sequential.blocked:core->reverseStatus;
    sample.lockPercent=core->lockPercent;
    sample.exitTenths=core->exitTenths;sample.exitCap=core->exitCap;
    sample.grind=core->grinding;
@@ -587,27 +678,17 @@ API SlStep(Options* live,int clutch,int throttle,int limit,int magnitude,int per
      if(gate.pending)leases(GetTickCount64());
      for(auto& item:core->output.effects){
        auto& e=item.second;
-       if(!e.effect)continue;
-       bool gainChanged=refreshAll||e.params->dwGain!=DWORD(sample.gain*100);
+       if(!e.effect||(assist&&!support(item.first)))continue;
+       int gain=support(item.first)?sample.gain:drivingGain;
+       bool gainChanged=refreshAll||e.sentPercent!=gain;
        if(!e.dirty&&!gainChanged)continue;
        boundary("before set",&item.first);
-       e.params->dwGain=sample.gain*100;
-
-       DIEFFECT params=*e.params;DICONDITION physical[2]{};
-       if(IsEqualGUID(e.type,GUID_Spring)){
-          auto* a=physical;
-          std::memcpy(a,e.params->lpvTypeSpecificParams,e.params->cbTypeSpecificParams);
-          params.lpvTypeSpecificParams=a;
-          for(DWORD i=0;i<e.params->cAxes;i++){
-
-            a[i].lOffset=std::clamp(a[i].lOffset,-10000L,10000L);
-            a[i].lPositiveCoefficient=std::clamp(a[i].lPositiveCoefficient,-10000L,10000L);
-            a[i].lNegativeCoefficient=std::clamp(a[i].lNegativeCoefficient,-10000L,10000L);
-          }
-       }
+       OutputFrame out(e.type,*e.params,gain);
+       auto& params=out.params;
+       e.sentPercent=gain;
        if(e.tx.same(params)||(smooth&&!gainChanged&&(item.first=="slotSpring"||item.first=="neutralSpring")&&e.tx.nearSpring(params))){++traffic.skipped;e.dirty=false;continue;}
 
-       DWORD flags=e.flags|(gainChanged?DIEP_GAIN:0);
+       DWORD flags=e.flags|DIEP_TYPESPECIFICPARAMS|(refreshAll?DIEP_GAIN:0);
        auto stamp=GetTickCount64();
        HRESULT hr=timed(3,[&]{return e.effect->SetParameters(&params,flags);});
        if(FAILED(hr)&&(flags&DIEP_NORESTART)&&GetTickCount64()-previous<=50&&!lostAccess(hr)&&hr!=E_HANDLE)hr=timed(3,[&]{return e.effect->SetParameters(&params,flags&~DIEP_NORESTART);});
@@ -618,7 +699,7 @@ API SlStep(Options* live,int clutch,int throttle,int limit,int magnitude,int per
      if(!epoch)epoch=now;
      for(auto& item:core->output.effects){
         auto& e=item.second;
-        if(!e.effect)continue;
+        if(!e.effect||(assist&&!support(item.first)))continue;
         unsigned index=phaseIndex(effectBit(item.first));
         if(now<e.tx.due)continue;
         boundary("before start",&item.first);
@@ -636,7 +717,7 @@ API SlStep(Options* live,int clutch,int throttle,int limit,int magnitude,int per
       if(gate.pending)leases(GetTickCount64());
       if(refreshAll)++sample.refreshes;
       gate={false,0,sample.x,sample.y,sample.gear,sample.neutral};
-      steady=sample.gain==opt.gain && active && !assist;
+      steady=sample.gain==opt.gain && drivingGain==opt.gain && active && !assist;
    }
    timing("driver tick",previous,100);
    sample.peakMs=std::max(sample.peakMs,int(GetTickCount64()-previous));

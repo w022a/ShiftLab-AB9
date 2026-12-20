@@ -22,18 +22,22 @@ namespace MozaPlugin.Devices.StalksTruckSim {
     internal readonly ShiftLab.Foreground Target=new ShiftLab.Foreground();
     internal bool Rejected;
     byte held;
+    void Emit(bool release){
+        uint flags=ShiftLab.KeyMap.Extended(held)?1u:0u;
+        keybd_event(held,0,flags|(release?2u:0u),UIntPtr.Zero);
+    }
     internal void GearKey(string key,bool down){
         byte code=(byte)ShiftLab.KeyMap.Code(key);
         lock(this){
             if(down){
                 Flush();recipient=GetForegroundWindow();
                 if(!Target.Current()){Rejected=true;return;}
-                held=code;keybd_event(held,0,0,UIntPtr.Zero);
+                held=code;Emit(false);
             }
             else Flush();
         }
     }
-    internal void Flush(){lock(this){if(held!=0){keybd_event(held,0,2,UIntPtr.Zero);held=0;}}}
+    internal void Flush(){lock(this){if(held!=0){Emit(true);held=0;}}}
  }
 }
 namespace ShiftLab {
@@ -46,14 +50,15 @@ namespace ShiftLab {
  [PluginDescription("Experimental native H-pattern shifter for the MOZA AB9")]
  public sealed partial class Host : IPlugin,IDataPlugin,IWPFSettingsV2 {
     [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern int SlHidden();
-    volatile string deviceVisibility="";
-    [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern int SlReopen(IntPtr window,ref Options config);
+    volatile string deviceVisibility="", baseStatus="";
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int PrepareBase();
+    [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern int SlReopen(IntPtr window,ref Options config,PrepareBase prepare);
     [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern int SlRetryKind();
     volatile string interruption="";
     volatile bool autoPending;
     const string Lib="ShiftLabNative.dll";
     [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern int SlAbi();
-    [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern int SlOpen(IntPtr window,ref Options config);
+    [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern int SlOpen(IntPtr window,ref Options config,PrepareBase prepare);
     [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern int SlStep(ref Options live,int clutch,int throttle,int limit,int magnitude,int period,out Sample data);
     [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern int SlStepDiUs(out int previousUs);
     [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern int SlClose();
@@ -121,7 +126,7 @@ namespace ShiftLab {
     volatile string guideNotice="";
     string Diagnostic(){
         string notice=clock.ElapsedMilliseconds<Interlocked.Read(ref noticeUntil)?buttonNotice+"\n":"";
-        return notice+guideNotice+SessionStatus()+"\nKeyboard targets • "+keyTargets.Summary+"\nDirectInput • "+(connected?deviceVisibility:"")+visibilityText+(interruption==""?"":"\nLast interruption • "+interruption);
+        return notice+guideNotice+SessionStatus()+"\nKeyboard targets • "+keyTargets.Summary+"\nDirectInput • "+(connected?deviceVisibility:"")+visibilityText+(baseStatus==""?"":"\nLast preparation • "+baseStatus)+(interruption==""?"":"\nLast interruption • "+interruption);
     }
     string SessionStatus(){
         if(recovering)return "Ownership lost • stop unconfirmed. Cut power if forces persist.\n"+status;
@@ -189,11 +194,26 @@ namespace ShiftLab {
 
         Timer timeout=null;
         try{
-            if(IntPtr.Size!=4||SlAbi()!=148)throw new InvalidOperationException("Requires 32-bit SimHub and the matching ShiftLabNative DLL.");
+            if(IntPtr.Size!=4||SlAbi()!=162)throw new InvalidOperationException("Requires 32-bit SimHub and the matching ShiftLabNative DLL.");
             if(cancel||blocked||ended)return;
             close=true;
             DriverEvents.Record(readOnly?"opening monitor":"opening exclusive");
-            if((reopen?SlReopen(hwnd,ref o):SlOpen(hwnd,ref o))!=1){nativeFailure=true;throw new InvalidOperationException(Error());}
+            string prepError=null;
+            PrepareBase prepare=()=>{
+                try{
+                    baseStatus="Checking AB9";
+                    baseStatus=BaseSetup.Prepare(()=>cancel||blocked||ended);
+                    DriverEvents.Record(baseStatus);
+                    return cancel||blocked||ended?0:1;
+                }catch(Exception ex){
+                    prepError=baseStatus="AB9 setup • "+ex.Message;
+                    return 0;
+                }
+            };
+            if((reopen?SlReopen(hwnd,ref o,prepare):SlOpen(hwnd,ref o,prepare))!=1){
+                nativeFailure=prepError==null;
+                throw new InvalidOperationException(prepError??Error());
+            }
             if(cancel||ended||(automatic&&(settings==null)))return;
             bool hidden=SlHidden()==1;
             visibilityState=hidden?11:10;
@@ -236,7 +256,7 @@ namespace ShiftLab {
                     o.bias=setup.o.bias;o.shape=setup.o.shape;o.channel=setup.o.channel;o.width=setup.o.width;
                     o.reset=setup.o.reset;o.depth=setup.o.depth;o.position=setup.o.position;o.size=setup.o.size;o.zone=setup.o.zone;
                 }
-                router.SharedSixthReverse=o.layout==0;
+                router.SharedSixthReverse=o.layout==Layout.Shared;
                 router.ReverseSpeedThresholdKph=setup.threshold;
                 bool fresh=f!=null && f.Fresh(now);
                 int clutch=BonusTelemetryVibration.Pedal(fresh?f.clutch:0,setup.bite,fresh);
@@ -298,7 +318,7 @@ namespace ShiftLab {
                 if(s.grind!=0&&!wasGrinding)hits++;
                 wasGrinding=s.grind!=0;
                 if(s.gear==0)latched=0;
-                else if(latched==0)latched=s.gear!=-1||o.layout!=0?s.gear:!speedOK?-2:f.speed>=setup.threshold?6:-1;
+                else if(latched==0)latched=s.gear!=-1||o.layout!=Layout.Shared?s.gear:!speedOK?-2:f.speed>=setup.threshold?6:-1;
                 int mapped=latched==-2?0:latched;
                 if(keys&&s.phase==0){
                     lock(sender){
@@ -328,7 +348,7 @@ namespace ShiftLab {
                     string key=keys&&s.phase==0?$"Game keys • {route.Status} • sent {router.Presses}":"Keys off";
 
                     string engine=o.rpm==0?"off":(s.unavailable&1)!=0?"unavailable":s.buzz==0?"waiting":$"{1000000.0/v.PeriodMicroseconds:F0} Hz at {s.buzz/100.0:F1}%";
-                    string power=s.phase==0?$"gain {s.gain}/{o.gain}%":$"guide ≤ {Math.Min(3,o.gain)}%";
+                    string power=s.phase==3?$"centring springs {s.gain}/{o.gain}%":s.phase==0?$"gain {s.gain}/{o.gain}%":$"guide • requested gain ≤ {Math.Min(3,o.gain)}%";
                     last=$"{mode}   •   {power}   •   X {s.x}   Y {s.y}   •   {key}\n"+
                          $"DI 0x{s.flags:X}   •   {s.total} effects   •   {s.updates} reads   •   setup {s.setupMs} ms   •   peak tick {s.peakMs} ms\n"+
                          $"DI/s • {s.pollRate} reads • Poll {(s.explicitPoll!=0?"required":"skipped")} • {s.checkRate} status calls ({(readOnly?8:s.phase!=0?1:setup.delay)} ms delay) • {s.writeRate} sets • {s.startRate} starts • {s.skipRate} skipped • peak {callNames[s.callKind]} {s.callUs} µs\n"+
@@ -384,7 +404,9 @@ namespace ShiftLab {
                             resetNeeded=true;
                             lastFault=finish+"\n"+last;
                             if(!blocked)finish+="\nReleased • correct cause and use Reset DirectInput or Toggle.";
-                        }else finish="No AB9 found • waiting for connection";
+                        }else finish=finish.Contains("AB9 input only")
+                            ?"AB9 detected without force feedback • Please switch to Flight Base mode in Pit House."
+                            :"Waiting for AB9 • Check the connection. If in Shifter mode, switch to Flight Base mode in Pit House.";
                     }
                     status=finish+(last.Length==0?"":"\nLast running sample\n"+last);
                 }

@@ -1,6 +1,6 @@
 #pragma once
 // Wire layout mirrored in Plugin/Feed.cs. All values are integers.
-constexpr int SeqLayout=16;
+constexpr int SeqLayout=16, ClassicFiveR=17;
 struct Options {
  int mode,gain,width,depth,position,centre,resistance,detent,zone,grind,rpm;
  int size=25,bias=0,damper=0,inertia=0,friction=0,grindRpm=1500,assist=0;
@@ -8,7 +8,7 @@ struct Options {
 };
 inline bool valid(int n,int lo,int hi){return n>=lo&&n<=hi;}
 inline bool acceptable(const Options& o){
- return (o.mode==0||o.mode==2)&&valid(o.reset,10,85)&&valid(o.layout,0,SeqLayout)&&valid(o.gain,0,100)&&(o.mode==0)==(o.gain==0)&&
+ return (o.mode==0||o.mode==2)&&valid(o.reset,10,85)&&valid(o.layout,0,ClassicFiveR)&&valid(o.gain,0,100)&&(o.mode==0)==(o.gain==0)&&
  valid(o.width,60,100)&&valid(o.depth,o.layout==SeqLayout?20:65,100)&&valid(o.position,0,100)&&
  valid(o.centre,0,100)&&valid(o.resistance,0,100)&&valid(o.detent,0,100)&&valid(o.zone,10,45)&&
  valid(o.grind,0,100)&&valid(o.rpm,0,100)&&valid(o.size,5,40)&&valid(o.bias,-15,15)&&valid(o.shape,0,3)&&
@@ -79,9 +79,21 @@ struct Startup {
 };
 struct GainRamp {
  int value=0;long long last=0;
+ int handoverTarget=0;
  int next(int target,long long now){
    if(!value){value=std::min(3,target);last=now;}
-   if(target<=value){value=target;last=now;}
+   // Only the initial target after a completed guide gets the faster ramp.
+   if(target!=handoverTarget)handoverTarget=0;
+   if(target<=value){value=target;last=now;handoverTarget=0;}
+   else if(handoverTarget){
+      // Retain fractional ticks, discard any backlog after a delayed frame.
+      auto elapsed=now-last;
+      if(elapsed>=5){
+         value=std::min(target,value+int(std::min(2LL,elapsed/5)));
+         last=now-elapsed%5;
+         if(value==target)handoverTarget=0;
+      }
+   }
    else if(now-last>=50){++value;last=now;}
    return value;
  }

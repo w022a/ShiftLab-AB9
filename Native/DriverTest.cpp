@@ -16,9 +16,9 @@ struct IDirectInputEffect;
 using ULONGLONG=unsigned long long;using HWND=int;using BOOL=int;
 enum { S_OK=0, E_FAIL=-1,E_ABORT=-2,DIERR_OTHERAPPHASPRIO=-15,E_HANDLE=-11,E_INVALIDARG=-3,DI_DOWNLOADSKIPPED=2,
 DIERR_UNSUPPORTED=-4,DIERR_DEVICEFULL=-5,DIERR_INVALIDPARAM=-6,DIERR_NOTEXCLUSIVEACQUIRED=-7,DIERR_NOTACQUIRED=-8,
-DIERR_INPUTLOST=-9,DIERR_NOTDOWNLOADED=-10, DIENUM_CONTINUE=1, DIEP_GAIN=4,DIEGES_PLAYING=1,DISFFC_STOPALL=1,
+DIERR_INPUTLOST=-9,DIERR_NOTDOWNLOADED=-10, DIENUM_CONTINUE=1, DIEP_GAIN=4,DIEGES_PLAYING=1,DISFFC_STOPALL=1,DISFFC_RESET=2,
 DIGFFS_DEVICELOST=1,DIGFFS_POWEROFF=2,DIGFFS_SAFETYSWITCHOFF=4,DIGFFS_USERFFSWITCHOFF=8,DIGFFS_ACTUATORSOFF=16,DIGFFS_PAUSED=32,DIGFFS_STOPPED=64,
-DIRECTINPUT_VERSION=1,IID_IDirectInput8W,DI8DEVCLASS_GAMECTRL,DIEDFL_ATTACHEDONLY,DIEDFL_FORCEFEEDBACK,
+DIRECTINPUT_VERSION=1,IID_IDirectInput8W,DI8DEVCLASS_GAMECTRL,DIEDFL_ATTACHEDONLY=1,DIEDFL_FORCEFEEDBACK=256,
 DISCL_BACKGROUND,DISCL_EXCLUSIVE,DISCL_NONEXCLUSIVE,DIPH_DEVICE,DIPROPAUTOCENTER_OFF,DIPROP_AUTOCENTER,
 GUID_Damper,GUID_Friction,GUID_Inertia,TIMERR_NOERROR=0 };
 static int c_dfDIJoystick2;
@@ -27,13 +27,13 @@ static long long fineUs=0;
 static int delayStart,delayPoll,starts,closed,healthFlags,axisX=32767,axisY=32767,startResult;
 static bool stoppedEffect,needsPoll=true;
 static int polls,states,statusCalls;
-static int stopAllResult,unacquireResult,identity=7,reads,failRead,delayStatus;
+static int resetResult,stopAllResult,unacquireResult,identity=7,reads,failRead,delayStatus;
 ULONGLONG GetTickCount64(){return ms;}
 int GetModuleHandleW(void*){return 0;}
 int timeBeginPeriod(int){return 0;}void timeEndPeriod(int){}
 void Sleep(int t){ms+=t;}
 bool IsEqualGUID(int a,int b){return a==b;}bool IsWindow(int a){return a;}
-struct DIDEVICEINSTANCEW{const wchar_t *tszProductName=L"AB9",*tszInstanceName=L"test";int guidInstance=7;};
+struct DIDEVICEINSTANCEW{struct {unsigned Data1=0x1000346e;} guidProduct;const wchar_t *tszProductName=L"AB9",*tszInstanceName=L"test";int guidInstance=7;};
 enum {DIDC_POLLEDDATAFORMAT=8,DIDC_HIDDEN=0x40000,DIPROP_VIDPID=888};
 struct DIDEVCAPS{DWORD dwSize,dwFlags;};
 struct DIJOYSTATE2{int lX=32767,lY=32767;};
@@ -41,10 +41,11 @@ struct DIPROPDWORD{struct Header{DWORD a,b,c,d;} diph;DWORD dwData;};
 struct IDirectInputEffect {
  bool playing=false;
  int setCount=0,stopFailure=0,statusFailure=0;
- DWORD lastGain=0,lastFlags=0;
+ long coeff=-1,sat=-1;
+ DWORD lastGain=0,lastFlags=0,actualGain=0;
  int Start(int,int){++starts;ms+=delayStart;delayStart=0;playing=true;return startResult;}
  int Stop(){playing=false;return stopFailure;}
- int SetParameters(DIEFFECT* d,DWORD f){++setCount;lastGain=d->dwGain;lastFlags=f;return 0;}
+ int SetParameters(DIEFFECT* d,DWORD f){if(d->cbTypeSpecificParams==sizeof(DICONDITION)*2){auto a=(DICONDITION*)d->lpvTypeSpecificParams;coeff=a->lPositiveCoefficient;sat=a->dwPositiveSaturation;}if(f&DIEP_GAIN)actualGain=d->dwGain;++setCount;lastGain=d->dwGain;lastFlags=f;return 0;}
  int GetEffectStatus(DWORD* s){++statusCalls;*s=playing&&!stoppedEffect;return statusFailure;}
  void Release(){delete this;}
 };
@@ -53,22 +54,80 @@ struct IDirectInputDevice8W{
  int Poll(){++polls;ms+=delayPoll;delayPoll=0;return 0;}
  int GetDeviceState(int,DIJOYSTATE2* s){++states;s->lX=axisX;s->lY=axisY;return 0;}
  int GetForceFeedbackState(DWORD* f){ms+=delayStatus;delayStatus=0;*f=(++reads==failRead)?0:healthFlags;return 0;}
- int CreateEffect(GUID,DIEFFECT*,IDirectInputEffect** e,void*){*e=new IDirectInputEffect;return 0;}
+ int CreateEffect(GUID,DIEFFECT* d,IDirectInputEffect** e,void*){*e=new IDirectInputEffect;(*e)->actualGain=d->dwGain;return 0;}
  int SetDataFormat(int*){return 0;}int SetCooperativeLevel(int,int){return 0;}
  int Acquire(){return 0;}int Unacquire(){closed++;return unacquireResult;}
  int GetCapabilities(DIDEVCAPS* c){c->dwFlags=(hiddenBase?DIDC_HIDDEN:0)|(needsPoll?DIDC_POLLEDDATAFORMAT:0);return 0;}
  int GetProperty(int,DIPROPDWORD::Header* p){reinterpret_cast<DIPROPDWORD*>(p)->dwData=mockId;return 0;}
- int SetProperty(int,void*){return 0;}int SendForceFeedbackCommand(int){return stopAllResult;}
+ int SetProperty(int,void*){return 0;}int SendForceFeedbackCommand(int c){return c==DISFFC_RESET?resetResult:stopAllResult;}
  void Release(){delete this;}
 };
+static bool noFFB=false,unplugged=false;
 struct IDirectInput8W{
- int EnumDevices(int,BOOL (*cb)(const DIDEVICEINSTANCEW*,void*),void*,int flags){assert(flags&DIEDFL_INCLUDEHIDDEN);DIDEVICEINSTANCEW d;d.guidInstance=identity;cb(&d,nullptr);return 0;}
+ int EnumDevices(int,BOOL (*cb)(const DIDEVICEINSTANCEW*,void*),void* context,int flags){assert(flags&DIEDFL_INCLUDEHIDDEN);if(unplugged||(noFFB&&(flags&DIEDFL_FORCEFEEDBACK)))return 0;DIDEVICEINSTANCEW d;d.guidProduct.Data1=mockId;d.guidInstance=identity;cb(&d,context);return 0;}
  int CreateDevice(int,IDirectInputDevice8W** p,void*){*p=new IDirectInputDevice8W;return 0;}
  void Release(){delete this;}
 };
 int DirectInput8Create(int,int,int,void** p,void*){*p=new IDirectInput8W;return 0;}
 #include "Engine.cpp"
+static void gainSweep(){
+ for(int layout:{Core::SixR,SeqLayout}){
+   bool seq=layout==SeqLayout;
+   Options options{2,1,100,100,50,45,20,75,39,seq?0:100,6};
+   options.layout=layout;options.retention=seq?0:50;options.damper=25;options.inertia=10;options.friction=15;
+   options.depth=seq?86:100;
+   Sample data{};
+   resetResult=E_FAIL;assert(!SlOpen(1,&options)&&!dev);resetResult=0;
+   assert(!SlOpen(1,&options,[](){return 0;})&&!dev);
+   assert(SlOpen(1,&options)==1);
+   for(int target:{1,100,1,50,100,5}){
+      options.gain=target;
+      int ticks=0;
+      do{
+         ms+=5;
+         assert(SlStep(&options,100,0,0,0,20000,&data)==1);
+         int count=0;
+         for(auto& pair:core->output.effects)if(auto fx=pair.second.effect){
+            assert(fx->actualGain==10000);
+            auto& e=pair.second;
+            assert(e.sentPercent==data.gain);
+            if(pair.first=="damper"){
+               assert(fx->coeff==25*data.gain);
+               assert(fx->sat==100*data.gain);
+            }
+            ++count;
+         }
+         assert(count==data.total&&count>=5);
+         assert(++ticks<1100);
+      }while(data.gain!=target);
+      if(target==1)assert(ticks==1);
+   }
+   assert(SlClose()==1);
+   std::cout<<"PASS live "<<(seq?"sequential":"H-pattern")<<" gain 1/100/1/50/100/5 reaches all allocated channels via software scaling\n";
+ }
+ polls=states=starts=closed=statusCalls=reads=0;
+}
 int main(){
+ {
+   DIEFFECT d{}; DICONDITION c{9000,-10000,4000,6000,10000,99};
+   d.cAxes=1;d.lpvTypeSpecificParams=&c;d.cbTypeSpecificParams=sizeof c;
+   OutputFrame a(GUID_Spring,d,25),b(GUID_Spring,d,100);
+   assert(a.axes[0].lPositiveCoefficient==-2500&&a.axes[0].lNegativeCoefficient==1000);
+   assert(a.axes[0].dwPositiveSaturation==1500&&a.axes[0].dwNegativeSaturation==2500);
+   assert(a.axes[0].lOffset==9000&&a.axes[0].lDeadBand==99&&b.axes[0].lPositiveCoefficient==-10000);
+   DIPERIODIC wave{6000,0,10,20000};d.lpvTypeSpecificParams=&wave;d.cbTypeSpecificParams=sizeof wave;
+   OutputFrame w(GUID_Triangle,d,25);assert(w.wave.dwMagnitude==1500&&w.wave.dwPeriod==20000);
+   DICONSTANTFORCE f{-4000};d.lpvTypeSpecificParams=&f;d.cbTypeSpecificParams=sizeof f;
+   assert(OutputFrame(GUID_ConstantForce,d,25).push.lMagnitude==-1000);
+   std::cout<<"PASS scaled asymmetric spring, saturation, vibration and pushback preserve geometry and timing\n";
+ }
+ {
+   Startup guide;guide.begin(32767,9000,21845,0);
+   assert(guide.gain(650,100)==2&&guide.gain(651,100)==3&&guide.gain(651,1)==1);
+   guide.progress=700;assert(guide.gain(710,100)==2);
+   std::cout<<"PASS original guide gain timing, master limit and progress reset\n";
+ }
+ gainSweep();
  Options o{2,3,100,100,50,40,35,100,25,100,3};o.damper=20;o.friction=10;o.retention=50;
  IDirectInputDevice8W testDevice{};
  for(bool flag:{false,true}){
@@ -81,7 +140,20 @@ int main(){
    mockId=0x1000346e;
  }
  std::cout<<"PASS visible and hidden AB9 identity checks and rejection of mismatched hardware IDs\n";
- assert(SlAbi()==148);
+ assert(SlAbi()==162);
+ Options monitor=o;monitor.mode=monitor.gain=0;noFFB=true;
+ for(int scenario=0;scenario<3;scenario++){
+    unplugged=scenario==1;mockId=scenario==2?0x1002346e:0x1000346e;
+    assert(!SlOpen(1,&monitor)&&missingBase&&!dev&&!starts);
+    assert((stage.find("AB9 input only")!=std::string::npos)==(scenario==0));
+    assert(SlClose()==1);
+ }
+ noFFB=unplugged=false;mockId=0x1000346e;
+ resetResult=E_FAIL;
+ assert(SlOpen(1,&monitor,[](){assert(false);return 0;})==1);
+ assert(SlClose()==1);resetResult=0;
+ std::cout<<"PASS monitoring skips reset and onboard configuration\n";
+ std::cout<<"PASS AB9 input only vs absent or different controller, no acquisition or motor start\n";
  Sample s{};
  auto step=[&](){ms+=4;return SlStep(&o,100,0,0,0,20000,&s);};
  auto open=[&](){
@@ -114,8 +186,24 @@ int main(){
  shift(37000,2000,1,5);shift(44000,9000,1,5);shift(37000,9000,1,5);
  shift(43690,2000,1,5);shift(65535,32767,1,0);shift(65535,65534,1,6);
  std::cout<<"PASS SlStep retains 5 through lateral and depth rebound and accepts 6 after one neutral sample\n";
+ shift(32767,32767,0,0);shift(43690,2000,0,5);
+ for(int x:{51992,54613,65535,54613,43690})shift(x,2000,0,5);
+ shift(43690,32767,0,0);shift(43690,65000,0,6);
+ std::cout<<"PASS SlStep seated fifth through full sweep with lock off, raw X and normal 5 to 6\n";
  shift(32767,32767,0,0);shift(65535,32767,0,0);shift(65535,65534,0,-1);
- assert(SlClose()==1);o.layout=0;axisX=axisY=32767;
+ assert(SlClose()==1);
+ for(int id:{12,13,15,ClassicFiveR}){
+    axisX=axisY=32767;o.layout=id;open();
+    int x=int(std::lround(core->pattern.slotPositionAsJoystick(core->pattern.slot_list[core->pattern.slot_list.size()-3])));
+    shift(x,32767,1,0);
+    int top=id==12?3:id==15?7:5;
+    shift(65535,2000,1,top);shift(x,32767,1,0);
+    shift(65535,64000,1,id==ClassicFiveR?0:top+1);
+    shift(x,32767,0,0);shift(65535,32767,0,0);shift(65535,64000,0,-1);
+    assert(SlClose()==1);
+ }
+ std::cout<<"PASS 4/5/6/8+R lock signals, gear results and raw axes through SlStep\n";
+ o.layout=0;axisX=axisY=32767;
  std::cout<<"PASS SlStep 6+R high-speed 4 to 5 and 6, raw coordinates, unchanged channel count, reverse restored\n";
  StallGate held{true,100,32000,3000,3,0};
  assert(held.accept(300,32000,6072,3,0,9,9,true));
@@ -203,7 +291,7 @@ int main(){
  for(int target:{SeqLayout,13}){
    o.layout=target==SeqLayout?13:SeqLayout;
    assert(SlOpen(1,&o)==1&&step()==1&&s.phase==0);assert(SlClose()==1);
-   o.layout=target;o.assist=1;
+   o.layout=target;o.assist=1;o.gain=100;
    assert(SlReopen(1,&o)==1);
    int baseline=starts;
    for(int i=0;i<15;i++){
@@ -213,14 +301,57 @@ int main(){
    for(int i=0;i<123;i++)assert(step()==1&&s.phase==4&&starts==baseline);
    for(int i=0;i<3;i++)assert(step()==1);
    assert(s.phase==1&&starts>baseline&&startup.watchY==axisY);
+   int overlap=0;
    for(int i=0;i<3000&&s.phase;i++){
      axisY=startup.ty;axisX=startup.tx;
      assert(step()==1);
+     if(s.phase==3){
+        ++overlap;assert(assist&&assist->playing&&s.gear==0);
+        for(auto& kv:core->output.effects)if(auto e=kv.second.effect)
+           assert(e->playing==(kv.first=="slotSpring"||kv.first=="neutralSpring"||kv.first=="damper"));
+     }
    }
-   assert(s.phase==0&&SlClose()==1);
+   assert(overlap>=100&&overlap<115&&s.phase==0&&s.gain==3+overlap*4/5&&!assist);
+   assert(core->output.effects.at("slotSpring").effect->playing&&core->output.effects.at("neutralSpring").effect->playing);
+   assert(core->output.effects.at("detentSpring").sentPercent==3);
+   for(int tick=1;tick<=125;tick++){
+      assert(core->output.effects.at("detentSpring").sentPercent==std::min(100,3+(tick-1)*4/5));
+      assert(step()==1&&s.gain==std::min(100,3+(overlap*4+tick*4)/5));
+   }
+   o.gain=5;assert(step()==1&&s.gain==5);
+   o.gain=100;assert(step()==1&&s.gain==5);
+   o.gain=3;
+   assert(SlClose()==1);
+   std::cout<<"PASS continuous support through the 400 ms settle and normal live gain in layout "<<target<<"\n";
    std::cout<<"PASS settled assisted switch into layout "<<target<<" through full pattern\n";
    o.assist=0;axisX=axisY=32767;
  }
+ {
+   o.layout=SeqLayout;o.assist=1;o.gain=5;axisX=axisY=32767;
+   assert(SlOpen(1,&o)==1);
+   for(int n=0;n<100&&startup.phase!=2;n++)assert(step()==1);
+   assert(assist&&assist->playing&&s.phase==2);
+   startResult=E_FAIL;assert(step()==0&&!dev&&!assist&&stage.find("start ")==0);
+   startResult=0;SlClose();
+   std::cout<<"PASS failed support start releases guide and aborts before engagement\n";
+ }
+ for(int scenario:{0,1,2,3}){
+   o.layout=SeqLayout;o.assist=1;o.gain=5;axisX=axisY=32767;
+   assert(SlOpen(1,&o)==1);
+   for(int n=0;n<100&&startup.phase!=3;n++)assert(step()==1);
+   assert(s.phase==3&&assist);
+   if(scenario==0){for(int k=0;k<18;k++){axisX+=100;assert(step()==1);} axisX+=100;}
+   if(scenario==1)core->output.effects.at("neutralSpring").effect->statusFailure=E_FAIL;
+   if(scenario==2)stoppedEffect=true;
+   if(scenario==3){assert(SlClose()==1&&!assist&&!dev);continue;}
+   int rc=1;for(int n=0;n<120&&rc;n++)rc=step();
+   assert(!rc&&!dev&&!assist&&guideAbort&&SlRetryKind()==0);
+
+   assert(stage.find(scenario?"handover spring unavailable":"guide deviated")!=std::string::npos);
+   stoppedEffect=false;SlClose();
+ }
+ std::cout<<"PASS handover rejects drift, status error and silent spring, accepts explicit Stop\n";
+ o.gain=3;o.assist=0;axisX=axisY=32767;
  o.layout=0;open();assert(SlClose()==1);o.assist=1;
  assert(SlReopen(1,&o)==1);int quietStarts=starts;
  for(int i=0;i<1249;i++){
@@ -232,11 +363,24 @@ int main(){
  std::cout<<"PASS continuous motion cancels after five seconds with no force starts\n";
  open();assert(SlClose()==1);o.assist=1;
  assert(SlOpen(1,&o)==1);assert(step()==1&&s.phase==1);
+ assert(assist&&assist->actualGain==200&&assist->coeff==10000&&assist->sat==10000);
+ std::cout<<"PASS original guide spring and initial DirectInput gain\n";
  int rcGuide=1;
  for(int i=0;i<30&&rcGuide==1;i++){axisY+=100;rcGuide=step();}
  assert(rcGuide==0&&stage.find("moving away from goal")!=std::string::npos);
  SlClose();o.assist=0;
  std::cout<<"PASS ordinary engage has no extra wait and reports guide deviation reason\n";
+ for(int master:{1,100}){
+   o.assist=1;o.gain=master;axisX=32767;axisY=9000;
+   assert(SlOpen(1,&o)==1);
+   for(int k=0;k<200;k++)assert(step()==1);
+   assert(assist&&assist->coeff==10000&&assist->sat==10000&&assist->actualGain==DWORD(std::min(master,3)*100)&&startup.ty==13000);
+   int rc=1;for(int k=0;k<500&&rc==1;k++)rc=step();
+   assert(rc==0&&stage.find("guide stalled phase 1 xy 32767,9000 target 32767,13000 requested gain "+std::to_string(std::min(master,3))+"%")!=std::string::npos);
+   assert(SlClose()==4);
+   std::cout<<"PASS stationary guide at gain "<<master<<" caps and aborts with position diagnostics\n";
+ }
+ o.assist=0;o.gain=3;axisX=axisY=32767;
  for(int test=0;test<9;test++){
    open();int before=closed;int count=starts;
    if(test==8)startResult=DIERR_INPUTLOST;
@@ -277,7 +421,7 @@ int main(){
  assert(step()==2&&delayed=="status 533 ms");
  assert(s.playing==9&&s.flags==DIGFFS_STOPPED);
  int beforeRecheck=statusCalls;assert(step()==1&&s.gain==3&&s.refreshes==1);assert(statusCalls-beforeRecheck==9);
- for(auto& pair:core->output.effects)if(auto e=pair.second.effect)assert(e->lastGain==300);
+ for(auto& pair:core->output.effects)if(auto e=pair.second.effect)assert(e->lastGain==10000);
  for(int i=0;i<150;i++)assert(step()==1);
  assert(s.gain==12);o.gain=3;
  core->output.effects.at("neutralSpring").effect->statusFailure=E_HANDLE;

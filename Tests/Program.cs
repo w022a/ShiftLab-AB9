@@ -16,6 +16,7 @@ class Program {
     Console.WriteLine("PASS "+name);
  }
  static void Main(){
+    BaseTests.Run(Test);
     Host.CheckActions(Test);
     KeyTests.Run(Test);
     ProfilesTest.Run(Test);
@@ -139,7 +140,15 @@ class Program {
     for(int i=1;i<=5;i++){r.OnGear(i,0,false);Thread.Sleep(35);r.Tick();Test(k.Events.EndsWith(i+"+"),"H key held beyond 30 ms "+i);r.OnGear(0,0,false);}
     Test(k.Events.EndsWith("1+1-2+2-3+3-4+4-5+5-"),"hold and release 1 to 5");
     Test(System.Runtime.InteropServices.Marshal.SizeOf<Options>()==100 && System.Runtime.InteropServices.Marshal.SizeOf<Sample>()==136,"native ABI sizes");
-    Test(Layout.All.Length==17 && Layout.All[0].Name=="5+R" && Layout.All[13].Slots=="123456XR","preset count and 6+R positions");
+    Test(Layout.All.Length==18 && Layout.All[0].Name=="5+R/6" && Layout.All[13].Slots=="123456XR","preset count and 6+R positions");
+    Test(Layout.Menu[0]==Layout.All[17]&&Layout.Menu[0].Name=="5+R"&&Layout.Menu[1]==Layout.All[0]&&Layout.Menu[17]==Layout.All[16],"classic and shared adjacent, sequential last");
+    for(int i=0;i<18;i++){
+        bool enabled=i==12||i==13||i==15||i==17;
+        Test(Layout.ReverseRequest(i,true,false,16,true,16)==enabled&&Layout.ReverseRequest(i,true,true,12,true,16)==enabled&&
+            !Layout.ReverseRequest(i,true,true,11,true,16)&&!Layout.ReverseRequest(i,false,true,50,true,16)&&
+            Layout.ReverseRequest(i,true,true,0,false,16)==enabled,"speed lock and stale telemetry "+i);
+        Test(Array.IndexOf(Layout.Menu,Layout.All[i])>=0&&Layout.LastH(i)==(i==16?13:i),"profile to menu and mode toggle "+i);
+    }
     foreach(var layout in Layout.All){
         if(layout.Name=="Sequential"){Test(layout.Slots=="-+","sequential option");continue;}
         Test(layout.Slots.Length%2==0 && layout.Slots.Split('R').Length==2 &&
@@ -148,6 +157,13 @@ class Program {
     Test(Layout.All[Layout.SevenR].Wall==1&&Layout.All[Layout.SevenR].Slots=="1234567R"&&
         !Layout.ReverseRequest(Layout.SevenR,true,true,200,true,16)&&!Layout.ReverseRequest(Layout.SevenR,true,true,0,false,16),
         "7+R shared wall, no speed lock even with stale 6+R request");
+    foreach(int id in new[]{Layout.Shared,Layout.Classic}){
+        var keys55=new KeyboardSender();
+        var r55=new BonusGearKeyboardRouter(new BonusAzomKeySink(keys55,id)){SharedSixthReverse=id==Layout.Shared,ReverseSpeedThresholdKph=16};
+        r55.Enable();r55.OnGear(0,0,true,true);r55.OnGear(-1,40,true,false);
+        r55.OnGear(0,0,true,true);r55.OnGear(-1,0,false,false);
+        Test(keys55.Events==(id==Layout.Classic?"9+9-9+":"6+6-"),"bottom-right output at speed and without telemetry "+id);
+    }
     var dedicated=new KeyboardSender();
     var route=new BonusGearKeyboardRouter(new BonusAzomKeySink(dedicated,13)){SharedSixthReverse=false};
     route.Enable();route.OnGear(3,0,false,false);route.OnGear(0,0,false,false);route.OnGear(3,0,false,false);

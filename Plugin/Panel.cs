@@ -19,7 +19,7 @@ namespace ShiftLab {
             var t=new TextBlock{Text=text,TextWrapping=TextWrapping.Wrap,FontSize=size,Margin=new Thickness(2,4,2,4)};
             p.Children.Add(t);return t;
         }
-        Text(head,"SHIFT LAB    /    AB9     •     0.49",18).FontWeight=FontWeights.Bold;
+        Text(head,"SHIFT LAB    /    AB9     •     0.62",18).FontWeight=FontWeights.Bold;
         var bar=new WrapPanel();head.Children.Add(bar);
         Button Btn(Panel p,string name,Action action,bool stop=false){
             var b=new Button{Content=name,Padding=new Thickness(10,7,10,7),Margin=new Thickness(0,3,6,3)};
@@ -98,15 +98,15 @@ namespace ShiftLab {
         var seqGain=Slide("seqGain","Sequential gain (%)");
         var gain=Slide("gain","Full gain (%)");
         SettingHelp.Label(Text(side,"Shift pattern",14),"layout");
-        var layout=new ComboBox{ItemsSource=Layout.All,SelectedIndex=initial["layout"],
+        var layout=new ComboBox{ItemsSource=Layout.Menu,SelectedItem=Layout.All[initial["layout"]],
             Margin=new Thickness(0,3,0,6),MinHeight=28,MaxDropDownHeight=410};
         SettingHelp.Attach(layout,"layout");
-        side.Children.Add(layout);setters.Add("layout",n=>layout.SelectedIndex=n);
-        lastHPattern=prefs.Get("lastHPattern",Layout.SixR,0,Layout.Seq-1);
-        selectPattern=index=>layout.SelectedIndex=index;
+        side.Children.Add(layout);setters.Add("layout",n=>layout.SelectedItem=Layout.All[n]);
+        lastHPattern=Layout.LastH(prefs.Get("lastHPattern",Layout.SixR,0,Layout.Classic));
+        selectPattern=index=>layout.SelectedItem=Layout.All[index];
         layout.SelectionChanged+=(s,e)=>{
             if(layout.SelectedIndex<0)return;
-            Change("layout",layout.SelectedIndex);
+            Change("layout",Array.IndexOf(Layout.All,layout.SelectedItem as Layout));
         };
         var interval=Slide("pollMs","Active polling delay (ms)");
         var bindings=KeyMap.Load(prefs);
@@ -118,7 +118,7 @@ namespace ShiftLab {
         };
         var reverseLock=Box("reverseLock","Enable reverse speed lockout");
         var reverseSpeed=Slide("reverseSpeed","Lock reverse from (km/h)");
-        var speed=Slide("speed","5+R pattern — sixth from (km/h)");
+        var speed=Slide("speed","5+R/6 — sixth from (km/h)");
         var extra=new WrapPanel();
         var detailStack=new StackPanel();
         detailStack.Children.Add(extra);
@@ -140,8 +140,8 @@ namespace ShiftLab {
         ShowDetails();
         Btn(extra,"Reset DirectInput",MonitorAgain);
         Btn(extra,"Disconnect",Disconnect);
-        Btn(extra,"Copy report",()=>{Clipboard.SetText("ShiftLab 0.49\n"+typeof(Host).Assembly.Location+"\n"+TelemetryText()+"\n"+Diagnostic()+(lastFault==""?"":"\nLast fault\n"+lastFault));});
-        var legend=Text(detailStack,"Amber marks neutral clearance. Red marks grind onset and the clutch threshold. Blue marks the detents. Orange bars mark a push-through gate. Red R indicates the locked 6+R gate.");
+        Btn(extra,"Copy report",()=>{Clipboard.SetText("ShiftLab 0.62\n"+typeof(Host).Assembly.Location+"\n"+TelemetryText()+"\n"+Diagnostic()+(lastFault==""?"":"\nLast fault\n"+lastFault));});
+        var legend=Text(detailStack,"Amber marks neutral clearance. Red marks grind onset and the clutch threshold. Blue marks the detents. Orange bars mark a push-through gate. Red R indicates reverse is locked.");
         Title("DirectInput visibility");
         var visibilityLabel=Text(side,"Current status • Checking…",14);
         visibilityLabel.FontWeight=FontWeights.SemiBold;
@@ -229,7 +229,21 @@ namespace ShiftLab {
             for(int i=first;i<end;i++)settingsPanel.Children[i].Visibility=show?Visibility.Visible:Visibility.Collapsed;
         }
 
+        bar.Children.Add(keyButton);
         var engageButton=Btn(bar,"Auto-centre & engage",Begin);
+        engageButton.ToolTip="Start force feedback and guide the lever to centre. Keep the lever clear.";
+        engageButton.FontWeight=FontWeights.Bold;
+        var startGreen=new SolidColorBrush(Color.FromRgb(18,116,74));
+        void StyleEngage(){
+            if(engageButton.IsEnabled){
+                engageButton.Background=startGreen;engageButton.Foreground=Brushes.White;
+            }else{
+                engageButton.ClearValue(Control.BackgroundProperty);
+                engageButton.ClearValue(Control.ForegroundProperty);
+            }
+        }
+        engageButton.IsEnabledChanged+=(s,e)=>StyleEngage();
+        StyleEngage();
         lockSettings=running=>{
             travel.IsEnabled=snap.IsEnabled=resetPoint.IsEnabled=!running;
             layout.IsEnabled=!running&&!changingMode;
@@ -246,7 +260,8 @@ namespace ShiftLab {
                     channel.Maximum=limit;
                 }finally{loading=false;}
             }
-            int index=Math.Max(0,layout.SelectedIndex);
+            int index=Array.IndexOf(Layout.All,layout.SelectedItem as Layout);
+            if(index<0)return;
             bool seq=index==Layout.Seq;
             if(!seq){lastHPattern=index;prefs.Set("lastHPattern",index);}
             Range(baseFirst,seqBaseFirst,!seq);Range(seqBaseFirst,clutchFirst,seq);
@@ -255,9 +270,9 @@ namespace ShiftLab {
             ((FrameworkElement)gain.Parent).Visibility=seq?Visibility.Collapsed:Visibility.Visible;
             legend.Text=seq?"Push forward for − and pull back for +. Blue marks the shift points. Return inside amber to reset. Higher % needs less return. Stop output to change throw, detent size or reset.":hLegend;
 
-            reverseLock.Visibility=((FrameworkElement)reverseSpeed.Parent).Visibility=index==Layout.SixR?Visibility.Visible:Visibility.Collapsed;
+            reverseLock.Visibility=((FrameworkElement)reverseSpeed.Parent).Visibility=Layout.HasLock(index)?Visibility.Visible:Visibility.Collapsed;
             reverseSpeed.IsEnabled=reverseLock.IsChecked==true;
-            ((FrameworkElement)speed.Parent).Visibility=index==0?Visibility.Visible:Visibility.Collapsed;
+            ((FrameworkElement)speed.Parent).Visibility=index==Layout.Shared?Visibility.Visible:Visibility.Collapsed;
             var next=new Settings{reverseLock=reverseLock.IsChecked==true,reverseSpeed=V(reverseSpeed),delay=V(interval),threshold=V(speed),frequency=V(hz),influence=V(influence),bite=V(bite),
               keys=true,bindings=bindings,
               o=new Options{longitudinal=V(longitudinal),retention=torque.IsChecked==true?V(retention):0,load=V(load),channel=V(channel),mode=2,gain=V(gain),centre=V(centre),width=V(width),depth=V(depth),position=V(position),
@@ -288,7 +303,7 @@ namespace ShiftLab {
             if(win==null)throw new InvalidOperationException("Open the SimHub settings window.");
             var o=settings.o;o.assist=1;
             bool send=settings.keys;
-            string msg=Layout.All[o.layout].Name+" • The lever may move out of gear and across neutral at up to 3% requested guide gain."+
+            string msg=Layout.All[o.layout].Name+" • The lever may move out of gear and across neutral during centring. Keep clear. Actual force may exceed the requested guide gain."+
               "\nAfter a recoverable interruption or game change the lever may re-centre automatically. STOP cancels recovery."+
               $"\nFull pattern ramps to {o.gain}%. Forces continue outside SimHub until STOP.";
             {
@@ -302,7 +317,7 @@ namespace ShiftLab {
             lockSettings(true);
             Start(InputHandle,o,send,settings.threshold);
         }
-        bar.Children.Add(keyButton);
+
         lockSettings(Busy&&!readOnly);
         long nextText=0;
         var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(50)};

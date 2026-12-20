@@ -14,7 +14,7 @@ foreach ($exe in 'AB9-Visibility.exe','Probe32.exe','Probe64.exe') {
     if (!(Test-Path "$folder\AB9Visibility\$exe")) {throw "Missing $exe"}
 }
 $a=[Reflection.AssemblyName]::GetAssemblyName((Resolve-Path "$folder\ShiftLab.dll").Path)
-if ($a.Name -ne 'ShiftLab' -or $a.ProcessorArchitecture.ToString() -ne 'X86' -or $a.Version.ToString() -ne '0.49.0.0') {throw "Wrong plugin $a"}
+if ($a.Name -ne 'ShiftLab' -or $a.ProcessorArchitecture.ToString() -ne 'X86' -or $a.Version.ToString() -ne '0.62.0.0') {throw "Wrong plugin $a"}
 $dll=(Resolve-Path "$folder\ShiftLabNative.dll").Path
 Add-Type -TypeDefinition @"
 using System.Runtime.InteropServices;
@@ -23,5 +23,5 @@ public static class ShiftCheck {
  public static extern int SlAbi();
 }
 "@
-if ([ShiftCheck]::SlAbi() -ne 148) {throw 'Wrong native ABI'}
-Write-Host "Matched $a and ABI 148. Device not opened."
+if ([ShiftCheck]::SlAbi() -ne 162) {throw 'Wrong native ABI'}
+Write-Host "Matched $a and ABI 162. Device not opened."

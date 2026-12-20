@@ -5,8 +5,8 @@ Install-x86/AB9Visibility/Probe32.exe:        PE32 executable for MS Windows 4.0
 Install-x86/AB9Visibility/Probe64.exe:        PE32+ executable for MS Windows 5.02 (console), x86-64 (stripped to external PDB), 9 sections
 	DLL Name: dinput8.dll
 	DLL Name: KERNEL32.dll
-	6b6de	 1118  QueryPerformanceCounter
-	6b6f8	 1119  QueryPerformanceFrequency
+	6d6de	 1118  QueryPerformanceCounter
+	6d6f8	 1119  QueryPerformanceFrequency
 	DLL Name: msvcrt.dll
 	DLL Name: USER32.dll
 	DLL Name: WINMM.DLL

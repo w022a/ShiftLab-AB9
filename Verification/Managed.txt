@@ -1,3 +1,16 @@
+PASS AB9 discovery wire bytes
+PASS spring zero wire bytes
+PASS 100% spring and damper, verified mute then four clears, original torque and gain limits
+PASS already clear and combined mode, no writes
+PASS inhibit engagement • old firmware
+PASS inhibit engagement • checksum
+PASS inhibit engagement • shifter mode
+PASS inhibit engagement • telemetry only
+PASS inhibit engagement • zero torque
+PASS inhibit engagement • invalid gain
+PASS inhibit engagement • mute rejected
+PASS inhibit engagement • spring readback failed
+PASS inhibit engagement • stop during setup
 PASS cold start never engages
 PASS no handoff after uncertain release
 PASS no switch without original configuration
@@ -79,6 +92,10 @@ PASS monitor only to sequential 15
 PASS restore previous H while off 15
 PASS active from seated gear to guided sequential 15
 PASS active return guided H 15
+PASS monitor only to sequential 17
+PASS restore previous H while off 17
+PASS active from seated gear to guided sequential 17
+PASS active return guided H 17
 PASS sequential with no history returns to 6+R
 PASS blocked toggle release
 PASS blocked toggle fault
@@ -148,6 +165,47 @@ PASS reject duplicate keys
 PASS reject Escape
 PASS saved across profile switch and restart
 PASS all supported key names round-trip
+PASS additional binding 8
+PASS additional binding 9
+PASS additional binding 13
+PASS additional binding 32
+PASS additional binding 33
+PASS additional binding 34
+PASS additional binding 35
+PASS additional binding 36
+PASS additional binding 37
+PASS additional binding 38
+PASS additional binding 39
+PASS additional binding 40
+PASS additional binding 45
+PASS additional binding 46
+PASS additional binding 106
+PASS additional binding 107
+PASS additional binding 109
+PASS additional binding 110
+PASS additional binding 111
+PASS additional binding 186
+PASS additional binding 187
+PASS additional binding 188
+PASS additional binding 189
+PASS additional binding 190
+PASS additional binding 191
+PASS additional binding 192
+PASS additional binding 219
+PASS additional binding 220
+PASS additional binding 221
+PASS additional binding 222
+PASS additional binding 223
+PASS additional binding 226
+PASS navigation and keypad extended flags
+PASS reserved key 16
+PASS reserved key 17
+PASS reserved key 18
+PASS reserved key 27
+PASS reserved key 91
+PASS reserved key 92
+PASS reserved key 255
+PASS OEM, mode overlap and numpad plus persist
 PASS cleared keys survive restart
 PASS restore new defaults
 PASS background shifts never replay
@@ -198,7 +256,10 @@ PASS clean profile directory
 PASS 6+R defaults
 PASS reverse threshold and release hysteresis
 PASS stale speed holds state and signed speed supported
-PASS reverse lock opt out and 5+R isolation
+PASS reverse lock opt out and 5+R/6 isolation
+PASS savedLayout pattern 0
+PASS savedLayout pattern 16
+PASS savedLayout pattern 17
 PASS manual profile and settings restart layout
 PASS manual profile and settings restart seqDown
 PASS manual profile and settings restart seqUp
@@ -336,7 +397,7 @@ PASS inhibit monitoring during exit
 PASS inhibit monitoring during uncertain stop
 PASS inhibit monitoring during fault
 PASS inhibit monitoring during active session
-PASS fixed key policy 5+R
+PASS fixed key policy 5+R/6
 PASS fixed key policy R+4
 PASS fixed key policy R+5
 PASS fixed key policy R+6
@@ -353,6 +414,7 @@ PASS fixed key policy 6+R
 PASS fixed key policy 7+R
 PASS fixed key policy 8+R
 PASS fixed key policy Sequential
+PASS fixed key policy 5+R
 PASS detent exit releases held gear before physical neutral
 PASS rebound cannot send another gear
 PASS fresh neutral permits next gate
@@ -376,7 +438,44 @@ PASS H key held beyond 30 ms 5
 PASS hold and release 1 to 5
 PASS native ABI sizes
 PASS preset count and 6+R positions
-PASS 5+R display and reverse wall
+PASS classic and shared adjacent, sequential last
+PASS speed lock and stale telemetry 0
+PASS profile to menu and mode toggle 0
+PASS speed lock and stale telemetry 1
+PASS profile to menu and mode toggle 1
+PASS speed lock and stale telemetry 2
+PASS profile to menu and mode toggle 2
+PASS speed lock and stale telemetry 3
+PASS profile to menu and mode toggle 3
+PASS speed lock and stale telemetry 4
+PASS profile to menu and mode toggle 4
+PASS speed lock and stale telemetry 5
+PASS profile to menu and mode toggle 5
+PASS speed lock and stale telemetry 6
+PASS profile to menu and mode toggle 6
+PASS speed lock and stale telemetry 7
+PASS profile to menu and mode toggle 7
+PASS speed lock and stale telemetry 8
+PASS profile to menu and mode toggle 8
+PASS speed lock and stale telemetry 9
+PASS profile to menu and mode toggle 9
+PASS speed lock and stale telemetry 10
+PASS profile to menu and mode toggle 10
+PASS speed lock and stale telemetry 11
+PASS profile to menu and mode toggle 11
+PASS speed lock and stale telemetry 12
+PASS profile to menu and mode toggle 12
+PASS speed lock and stale telemetry 13
+PASS profile to menu and mode toggle 13
+PASS speed lock and stale telemetry 14
+PASS profile to menu and mode toggle 14
+PASS speed lock and stale telemetry 15
+PASS profile to menu and mode toggle 15
+PASS speed lock and stale telemetry 16
+PASS profile to menu and mode toggle 16
+PASS speed lock and stale telemetry 17
+PASS profile to menu and mode toggle 17
+PASS 5+R/6 display and reverse wall
 PASS R+4 display and reverse wall
 PASS R+5 display and reverse wall
 PASS R+6 display and reverse wall
@@ -393,7 +492,10 @@ PASS 6+R display and reverse wall
 PASS 7+R display and reverse wall
 PASS 8+R display and reverse wall
 PASS sequential option
+PASS 5+R display and reverse wall
 PASS 7+R shared wall, no speed lock even with stale 6+R request
+PASS bottom-right output at speed and without telemetry 0
+PASS bottom-right output at speed and without telemetry 17
 PASS direct start and incomplete withdrawal cannot type
 PASS dedicated reverse with high or missing speed
 PASS 7th and 8th distinct from reverse, release on stop

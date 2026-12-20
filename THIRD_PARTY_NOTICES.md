@@ -10,12 +10,12 @@ Copyright © 2024–2026 Ken Monteith. [Source revision 361c6740](https://github
 **giantorth and contributors · [AZOM](https://github.com/giantorth/AZOM)**  
 GPL version 3. The keyboard routing and RPM vibration work came through our own experimental branch of AZOM. That branch is part of this project's development history. See Plugin/BonusGearKeyboardRouter.cs, BonusTelemetryVibration.cs and Host.cs. No separate AZOM installation is required.
 
-**Changes by the ShiftLab AB9 project, 13–19 December 2026.** Adapted these components for an in-process SimHub plugin with a native DirectInput worker. Added guided engagement and recovery, modified torque retention and clutch entry, shape-dependent assistance, telemetry and keyboard routing, profile handling, monitoring, visibility helpers and offline regression tests. The source package records the development history and release changes.
+**Changes by the ShiftLab AB9 project, 13–20 December 2026.** Adapted these components for an in-process SimHub plugin with a native DirectInput worker. Added guided engagement and recovery, modified torque retention and clutch entry, shape-dependent assistance, telemetry and keyboard routing, profile handling, monitoring, visibility helpers and offline regression tests. The source package records the development history and release changes.
 
 ## Research credit
 
 **Gugic and AB9 Active Shifter contributors · [AB9 Active Shifter](https://github.com/Gugic/ab9-shifter-simhub-plugin)**  
-Thank you for publishing your research and implementation. The project informed our investigation of AB9 control methods. Our review identified no directly copied implementation from this project. This acknowledgement does not imply endorsement.
+Thank you for publishing your research and implementation. The [AB9 configuration notes](https://github.com/Gugic/ab9-shifter-simhub-plugin/blob/main/docs/native-ab9.md) and implementation informed our USB configuration protocol, torque muting and readback checks. The project also informed our approach to software gain scaling. This acknowledgement does not imply endorsement.
 
 ## Tools and dependencies
 

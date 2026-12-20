@@ -1,7 +1,7 @@
 ---
 name: Report a problem
 about: Report an input, force, visibility or setup issue with ShiftLab AB9
-title: "[0.49] "
+title: "[Bug] "
 labels: bug
 ---
 If forces persist or shutdown is uncertain, cut power first. Do not provoke a fault to reproduce it.

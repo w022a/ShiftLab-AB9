@@ -17,7 +17,7 @@ namespace ShiftLab {
         internal bool Accept(int value)=>value>=Min&&value<=Max;
     }
     internal static readonly Dictionary<string,Field> Fields=new Dictionary<string,Field>{
-        {"layout",new Field(0,16,13)},
+        {"layout",new Field(0,Layout.Classic,Layout.SixR)},
         {"seqDown",new Field(0,35,25)},
         {"seqUp",new Field(0,35,0)},
         {"push",new Field(0,1,1)},

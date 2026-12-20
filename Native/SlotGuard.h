@@ -17,7 +17,7 @@ public:
 	HRESULT start(DeviceConfiguration*, SlotPattern*);
 
 public:
-	void updateSlotGuardEffects(int physicalX);
+	void updateSlotGuardEffects(int physicalX,bool outerRail);
 	void updateSlotGuardState(SlotState);
 	void setNeutralSpringStrength(int value) {
 		neutral_spring_strength = value * 100;	

@@ -52,6 +52,7 @@ struct Entry {
  DWORD flags=DIEP_TYPESPECIFICPARAMS;
  bool dirty=true;
  Transmission tx{};
+ int sentPercent=0;
 #if !defined(SIMULATE) || defined(SIMULATE_DRIVER)
  IDirectInputEffect* effect=nullptr;
 #endif
@@ -313,7 +314,7 @@ struct Core {
  }
  bool grindOn=false;
  explicit Core(Options o) {
-   pattern.setPattern(AllPatterns.at(o.layout==SeqLayout?0:o.layout).name);
+   pattern.setPattern(AllPatterns.at(o.layout==SeqLayout||o.layout==ClassicFiveR?0:o.layout).name);
    tune(o);
    manager.start(&devices,&pattern);
    guard.start(&devices,&pattern);
@@ -324,9 +325,12 @@ struct Core {
    if(!o.rpm) output.effects.erase("engineVibration");
    if(!o.grind){output.effects.erase("rumble");output.effects.erase("rumblePushback");}
  }
- // 6+R only. limit is the hysteretic lock request, independent of clutch.
+ // Only a dedicated right reverse column has a closed slot above R.
  static constexpr int SixR=13;
- bool reverseLocked=false, inhibitReverse=false;
+ bool dedicatedReverse() const {
+    return pattern.slot_list.back().number==0 && pattern.slot_list[pattern.slot_list.size()-2].number==-1;
+ }
+ bool reverseLocked=false, inhibitReverse=false, outerRail=false;
  int reverseStatus=0;
  int tick(int x,int y,int clutch,int magnitude,int period,int throttle=0,int limit=0,unsigned long long now=0) {
    if(config.layout==SeqLayout){
@@ -340,7 +344,14 @@ struct Core {
    static_cast<DICONDITION*>(slot.params->lpvTypeSpecificParams)[1]={};
    slot.dirty=true;
    const int physicalX=x;
-   if(config.layout==SixR){
+   if(config.layout==ClassicFiveR){
+      // Use the same closed-slot response as the blank space above a dedicated R.
+      // Keep a seated reverse until normal withdrawal. Reopen only in neutral.
+      const bool neutral=pattern.isInNeutral({x,y,x/65535.,y/65535.});
+      if(neutral || (limit==1 && manager.button()!=1))reverseLocked=limit==1;
+      reverseStatus=reverseLocked?1:(limit==1?2:0);
+      pattern.slot_list.back().number=reverseLocked?-1:0;
+   }else if(dedicatedReverse()){
       const int edge=int(std::lround(pattern.slotPositionAsJoystick(*pattern.getWallSlot(SLOT_WALL_RIGHT))));
       const bool want=limit==1;
       const bool neutral=pattern.isInNeutral({x,y,x/65535.,y/65535.});
@@ -351,9 +362,12 @@ struct Core {
       }
       if(want && !reverseLocked && manager.button()!=1)inhibitReverse=true;
       reverseStatus=reverseLocked?1:(want||inhibitReverse?2:0);
-      // Original SlotGuard always sees the physical sweep across neutral.
-      // On entry, extend the 5/6 rail so the closed half above R cannot eject fifth.
-      if(reverseLocked&&!neutral)x=std::min(x,edge);
+      // Protect either forward gear beside the divider after seating.
+      // Preserve the actual X for the spring and monitor. Release at neutral.
+      const Slot* seated=manager.confirmedSlot();
+      const Slot* outer=&pattern.slot_list[pattern.slot_list.size()-(y<JOY_MIDPOINT?4:3)];
+      outerRail=!neutral && (seated==outer || (outerRail&&x>edge));
+      if((reverseLocked||outerRail)&&!neutral)x=std::min(x,edge);
    }
    devices.joy={x,y,x/65535.,y/65535.};
    prepareExit(clutch,throttle,now);
@@ -383,7 +397,7 @@ struct Core {
       cap+=int(std::lround((100-cap)*t*(100-clutch)/100.));
    }
    guard.setMechanicalResistance(cap);
-   guard.updateSlotGuardEffects(physicalX);
+   guard.updateSlotGuardEffects(physicalX,outerRail);
    guard.setMechanicalResistance(config.resistance);
    straightApproach(now,neutral);
    applyY(clutch,throttle,now);

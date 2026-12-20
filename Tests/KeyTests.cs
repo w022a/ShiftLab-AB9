@@ -12,8 +12,8 @@ static class KeyTests {
             string file=Path.Combine(folder.FullName,"prefs");
             var p=new Preferences(file);
             var m=KeyMap.Load(p);
-            check(m[0]=="9"&&m[11]=="0"&&m[8]=="8"&&m[9]=="1"&&m[10]=="2","new default gear and sequential bindings");
-            check(KeyMap.Error(m.Codes)==""&&m[9]==m[1]&&m[10]==m[2],"cross-mode overlap accepted");
+            check(m[0]=="9"&&m[11]=="0"&&m[8]=="8"&&m.Codes[9]==219&&m.Codes[10]==221,"new default gear and sequential bindings");
+            m.Codes[9]=49;m.Codes[10]=50;check(KeyMap.Error(m.Codes)==""&&m[9]==m[1]&&m[10]==m[2],"cross-mode overlap accepted");
             var duplicate=new KeyMap();duplicate.Codes[10]=duplicate.Codes[9];
             check(KeyMap.Error(duplicate.Codes)!="","duplicate sequential pair refused");
             var old=new[]{56,49,50,51,52,53,54,55,57,90,65};
@@ -32,10 +32,17 @@ static class KeyTests {
             check(m[1]=="F1"&&m[2]=="Num 0"&&m[10]=="K","saved across profile switch and restart");
             for(int i=0;i<256;i++)if(KeyMap.Valid(i)&&KeyMap.Code(KeyMap.Name(i))!=i)throw new Exception("key mismatch");
             check(true,"all supported key names round-trip");
+            foreach(int n in new[]{8,9,13,32,33,34,35,36,37,38,39,40,45,46,106,107,109,110,111,186,187,188,189,190,191,192,219,220,221,222,223,226})
+                check(KeyMap.Valid(n)&&KeyMap.Code(KeyMap.Name(n))==n,"additional binding "+n);
+            check(KeyMap.Extended(37)&&KeyMap.Extended(111)&&KeyMap.Extended(46)&&!KeyMap.Extended(107)&&!KeyMap.Extended(187),"navigation and keypad extended flags");
+            foreach(int n in new[]{16,17,18,27,91,92,255})check(!KeyMap.Valid(n),"reserved key "+n);
+            m.Codes[1]=189;m.Codes[2]=187;m.Codes[9]=189;m.Codes[10]=107;m.Codes[11]=226;
+            p.SaveBindings(m.Codes);p.Finish();p=new Preferences(file);m=KeyMap.Load(p);
+            check(m.Codes[1]==189&&m.Codes[2]==187&&m.Codes[9]==189&&m.Codes[10]==107&&m.Codes[11]==226,"OEM, mode overlap and numpad plus persist");
             m.Codes[11]=m.Codes[0]=0;p.SaveBindings(m.Codes);p.Finish();
             p=new Preferences(file);
             check(KeyMap.Load(p)[11]==""&&KeyMap.Load(p)[0]=="","cleared keys survive restart");
-            p.SaveBindings(KeyMap.Defaults);check(KeyMap.Load(p)[0]=="9"&&KeyMap.Load(p)[9]=="1","restore new defaults");p.Finish();
+            p.SaveBindings(KeyMap.Defaults);check(KeyMap.Load(p)[0]=="9"&&KeyMap.Load(p).Codes[9]==219,"restore new defaults");p.Finish();
         }finally{folder.Delete(true);}
         var output=new KeyboardSender();
         var router=new BonusGearKeyboardRouter(new BonusAzomKeySink(output,0));
@@ -133,7 +140,7 @@ static class KeyTests {
         Seq(50,1,Mode.Drive);Seq(500,1,Mode.Drive);
         check(router.Presses==1,"no sequential replay on resume");
         Seq(501,0,Mode.Drive);Seq(502,-1,Mode.Drive);
-        check(router.Presses==2&&output.Events.EndsWith("1+"),"fresh sequential input accepted");
+        check(router.Presses==2&&output.Events.EndsWith("OEM 4+"),"fresh sequential input accepted");
         Seq(550,0,Mode.Drive);Seq(900,0,Mode.Drive);
         router.Map.Codes[10]=0;Seq(930,1,Mode.Drive);
         check(router.Presses==2,"sequential centre and cleared upshift send nothing");

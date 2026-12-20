@@ -184,3 +184,37 @@ Active mode switches now reopen the original AB9 through the existing guided rec
 ## 0.49 · 19 December 2026
 
 Updated the assembly version, displayed version, package verification and documentation. Force behaviour, native ABI 148, settings and controls are unchanged from 0.48.
+
+## 0.54 · 20 December 2026
+
+Based on 0.49, ABI 148. In 6+R, seated fifth uses the actual lateral displacement for the spring target while keeping gear detection on the fifth rail during rightward overtravel. The neutral push-through and reverse speed rules remain separate. When no force-feedback AB9 is found, a read-only DirectInput controller scan looks for an AB9 and provides a Pit House mode hint. No firmware writes.
+
+## 0.55 · 20 December 2026
+
+The original five-speed layout keeps profile ID 0 under the name 5+R/6. Classic 5+R uses ID 17 and shares its geometry. Sequential retains ID 16. The dedicated reverse-column rule now covers both adjacent forward gears on 4+R, 6+R and 8+R. The optional speed lock applies to those layouts and classic 5+R. Updated monitor, settings and toolbar. Both plugin components require ABI 155.
+
+## 0.57 local experiment · ABI 157
+
+AB9 configuration follows the protocol documented by [Gugic and contributors](https://github.com/Gugic/ab9-shifter-simhub-plugin/blob/main/docs/native-ab9.md). ShiftLab checks the USB serial interface, firmware (1.1.5.2 or newer within 1.x), flight and feedback modes, and output levels. Reads and verified writes occur synchronously after exclusive DirectInput acquisition and effect reset. No serial writes occur during monitoring or the active motion loop. A failed transaction inhibits engagement and can leave changes in place. The brief torque mute is a configuration operation, not a physical safety interlock.
+
+Software gain uses transient copies of condition, pulse and vibration parameters. DirectInput effect gain remains nominal. Startup scaling and the existing gain ramp remain active. Device behaviour requires bench testing.
+
+## 0.58 guide experiment · ABI 158
+
+The startup spring uses a coefficient of 2500 and per-axis saturation of 200 or 300. The moving target, progress timer, overspeed protection and ordinary output are unchanged. Stall reports include phase, position, target and saturation. Driver and geometry tests were rerun. Managed and startup test transcripts are from 0.57.
+
+## 0.59 guide experiment · ABI 159
+
+The guide alone uses a spring coefficient of 5000. Requested per-axis saturation begins at 200. After 300 ms without measured progress, it rises by one unit every 3 ms up to 800. It holds the achieved limit when motion resumes and returns to 200 when lateral centring starts. Actual force depends on position error and hardware response. Target travel and safety checks remain unchanged. Native driver and geometry tests were rerun. Managed and startup transcripts are historical.
+
+## 0.60 guide rollback · ABI 160
+
+Restored the 0.56 guide spring, target motion and DirectInput gain requests. Retained 0.59 onboard preparation, stall position reporting and software scaling after engagement. Native tests cover the commands, not physical torque. Managed and startup test transcripts are historical.
+
+## 0.61 guided handover · ABI 161
+
+After the guide stops successfully, the normal effects start at the lesser of 3% and the selected gain. The handover adds a percentage point every 5 ms, limited to two points per update. At 100% this takes about 485 ms under regular scheduling. Delayed updates discard excess catch-up. Changing the target ends the fast handover. Live gain increases, direct starts and post-stall ramp resets retain their prior timing.
+
+## 0.62 continuous centring · ABI 162
+
+The existing settling interval starts the slot and neutral springs and any configured damper. The guide coefficient decreases with the applied centring gain. DirectInput must report both spring channels playing before guide release. The remaining effects keep their own 0.61 start ramp. Keyboard output is inhibited through settling. Reported playback does not confirm mechanical force. Bench validation is required.
