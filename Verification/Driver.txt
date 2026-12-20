@@ -24,6 +24,19 @@ PASS settled assisted switch into layout 16 through full pattern
 PASS continuous support through the 400 ms settle and normal live gain in layout 13
 PASS settled assisted switch into layout 13 through full pattern
 PASS failed support start releases guide and aborts before engagement
+PASS edge replay layout 13 Y direction -1 full resettle with support
+PASS edge replay layout 13 X direction -1 full resettle with support
+PASS edge replay layout 13 Y direction 1 full resettle with support
+PASS edge replay layout 13 X direction 1 full resettle with support
+PASS edge replay layout 16 Y direction -1 full resettle with support
+PASS edge replay layout 16 X direction -1 full resettle with support
+PASS edge replay layout 16 Y direction 1 full resettle with support
+PASS edge replay layout 16 X direction 1 full resettle with support
+PASS 22441/28290 sustained drift still stalls safely
+PASS 22441/28290 transient waits for full resettle with guide held
+PASS observed boundary abort guide deviated - left neutral band phase 3 xy 21297,28024 target 21845,32767 originX 21297 best 548 support 40/100%
+PASS observed boundary abort guide deviated - left neutral band phase 3 xy 21277,28066 target 21845,32767 originX 21277 best 568 support 40/100%
+PASS excess handover drift and sustained out-of-window position abort
 PASS handover rejects drift, status error and silent spring, accepts explicit Stop
 PASS continuous motion cancels after five seconds with no force starts
 PASS original guide spring and initial DirectInput gain

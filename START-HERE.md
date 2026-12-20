@@ -1,12 +1,12 @@
-# ShiftLab AB9 0.62
+# ShiftLab AB9 0.65
 
-Close SimHub and replace both DLLs from Install-x86 together. Check both gains before engaging. The normal centring springs and configured damper now start during the existing 400 ms neutral settling period. The guide eases off as the springs take over. A reported spring playback failure cancels engagement. Start at 5% with the game closed, the lever clear and the physical power cutoff accessible. Requested gain does not guarantee physical torque.
+Close SimHub and replace both DLLs from Install-x86 together. Check both gains before engaging. The guide holds the lever while the normal springs build and the 400 ms stability check runs. Keep the lever clear until engagement finishes. A reported spring playback failure cancels engagement. Start at 5% with the game closed, the lever clear and the physical power cutoff accessible. Requested gain does not guarantee physical torque.
 
-**0.62 changes your onboard settings.** Engagement, mode changes and recovery check the AB9 configuration port. If any onboard spring, damper, inertia or friction is nonzero, ShiftLab temporarily sets torque to zero, clears those four effects, verifies them and restores the previous torque limit. The four effects stay at zero after Stop or uninstall. Record the original values before testing. Rolling back the DLLs will not restore them.
+**0.65 changes your onboard settings.** Engagement, mode changes and recovery check the AB9 configuration port. If any onboard spring, damper, inertia or friction is nonzero, ShiftLab temporarily sets torque to zero, clears those four effects, verifies them and restores the previous torque limit. The four effects stay at zero after Stop or uninstall. Record the original values before testing. Rolling back the DLLs will not restore them.
 
 Use one AB9 with 1.x firmware from 1.1.5.2 onwards in Flight Base mode with DirectInput enabled. Close other force controllers and port users, including Cockpit and Pit House, before the test. Keep the lever clear with power cutoff accessible. The hardware spring can release abruptly. With the game closed, set both gains to 5% before engaging. Check **Last preparation** in expanded diagnostics. If preparation fails, stop testing. Cut power for unexpected movement or uncertain shutdown. With ShiftLab closed, inspect torque and all four base effects in Cockpit. An interrupted write can leave torque at zero or settings partially changed. Verify the original limits before trying again.
 
-This release scales DirectInput effect parameters in software. Use the matched 0.62 DLLs with ABI 162. The green **Auto-centre & engage** button to the right of **Configure keys** starts force feedback.
+This release scales DirectInput effect parameters in software. Use the matched 0.65 DLLs with ABI 165. The green **Auto-centre & engage** button to the right of **Configure keys** starts force feedback.
 
 ## Installation
 

@@ -14,6 +14,23 @@ int main(){
  assert(verifyQuiet(true,yes,yes)&&calls==6);
  std::cout<<"PASS ownership classification and stop verification including stale second sample\n";
  Options o{2,5,100,90,50,40,40,70,20,8,3};
+ for(int depth=65;depth<=100;depth++)for(int dir:{-1,1}){
+    Options v=o;v.layout=13;v.depth=depth;v.channel=30;v.size=35;v.shape=3;v.gain=100;
+    Core c(v);int x=c.homeX();
+    c.tick(x,32767,100,0,20000,0,1,0);
+    int edge=(32767*depth+99)/100;
+    int time=5;
+    for(int dist:{edge, (edge+32767)/2,32767,edge}){
+       assert(c.tick(x,32767+dir*dist,100,0,20000,0,1,time)==(dir<0?3:4));
+       auto axes=static_cast<DICONDITION*>(c.output.effects.at("slotSpring").params->lpvTypeSpecificParams);
+       assert(axes[1].lOffset==dir*depth*100&&axes[1].lPositiveCoefficient==10000&&axes[1].lNegativeCoefficient==10000);
+       time+=5;
+    }
+    c.tick(x,32767+dir*(edge-10),100,0,20000,0,1,time);
+    auto axes=static_cast<DICONDITION*>(c.output.effects.at("slotSpring").params->lpvTypeSpecificParams);
+    assert(axes[1].lPositiveCoefficient==0&&axes[1].lNegativeCoefficient==0);
+ }
+ std::cout<<"PASS fixed stop through overtravel and return at 65-100 percent on both ends\n";
  {
     auto rail=[](Core& c){return static_cast<DICONDITION*>(c.output.effects.at("slotSpring").params->lpvTypeSpecificParams)[0];};
     for(int shape:{0,1,2,3})for(int width:{60,85,100})for(int position:{0,50,100}){

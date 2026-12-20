@@ -1,7 +1,7 @@
 startup • visibility begin
 PASS visibility runs once with UI callback withheld
 PASS no early start or check after disposal
-startup • monitor dispatch 1 ms
+startup • monitor dispatch 2 ms
 startup • settings dispatcher ready
 startup • private DirectInput window ready
 PASS monitor opens input only with no SimHub window

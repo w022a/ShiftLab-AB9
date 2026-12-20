@@ -259,17 +259,14 @@ void SlotGuard::updateSlotGuardEffects(int physicalX,bool outerRail) {
         }
     }
 
-    if (nearest_slot != SLOT_NONE && nearest_slot->isOrientationFwd() && joyValues.fb <= slotPattern->slotDepthAsJoystick(nearest_slot->orientation)) {
-        slotSpringConditions[1] = keepFBCentered;
-        double depth_pos_ffb = slotPattern->slotDepthAsFFBOffset(nearest_slot->orientation);
-        int offset = depth_pos_ffb + (std::abs(joystickPositionToFFBOffset(joyValues.fb) - depth_pos_ffb) * 2.5);
-        slotSpringConditions[1].lOffset = offset;
-    }
-    else if (nearest_slot != SLOT_NONE && nearest_slot->isOrientationBack() && joyValues.fb >= slotPattern->slotDepthAsJoystick(nearest_slot->orientation)) {
-        slotSpringConditions[1] = keepFBCentered;
-        double depth_pos_ffb = slotPattern->slotDepthAsFFBOffset(nearest_slot->orientation);
-        int offset = depth_pos_ffb - (std::abs(joystickPositionToFFBOffset(joyValues.fb) - depth_pos_ffb) * 2.5);
-        slotSpringConditions[1].lOffset = offset;
+    // Anchor the end stop at the selected depth, independent of overtravel.
+    if (nearest_slot != SLOT_NONE) {
+        const double end = slotPattern->slotDepthAsJoystick(nearest_slot->orientation);
+        if ((nearest_slot->isOrientationFwd() && joyValues.fb <= end) ||
+            (nearest_slot->isOrientationBack() && joyValues.fb >= end)) {
+            slotSpringConditions[1] = keepFBCentered;
+            slotSpringConditions[1].lOffset = slotPattern->slotDepthAsFFBOffset(nearest_slot->orientation);
+        }
     }
     devices->joystick->updateEffect("slotSpring");
 

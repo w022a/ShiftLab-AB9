@@ -1,10 +1,10 @@
 # ShiftLab AB9 · First drive
 
-**0.62 changes your onboard settings.** Engagement, mode changes and recovery check the AB9 configuration port. If any onboard spring, damper, inertia or friction is nonzero, ShiftLab temporarily sets torque to zero, clears those four effects, verifies them and restores the previous torque limit. The four effects stay at zero after Stop or uninstall. Record the original values before testing. Rolling back the DLLs will not restore them.
+**0.65 changes your onboard settings.** Engagement, mode changes and recovery check the AB9 configuration port. If any onboard spring, damper, inertia or friction is nonzero, ShiftLab temporarily sets torque to zero, clears those four effects, verifies them and restores the previous torque limit. The four effects stay at zero after Stop or uninstall. Record the original values before testing. Rolling back the DLLs will not restore them.
 
 Use one AB9 with 1.x firmware from 1.1.5.2 onwards in Flight Base mode with DirectInput enabled. Close other force controllers and port users, including Cockpit and Pit House, before the test. Keep the lever clear with power cutoff accessible. The hardware spring can release abruptly. With the game closed, set both gains to 5% before engaging. Check **Last preparation** in expanded diagnostics. If preparation fails, stop testing. Cut power for unexpected movement or uncertain shutdown. With ShiftLab closed, inspect torque and all four base effects in Cockpit. An interrupted write can leave torque at zero or settings partially changed. Verify the original limits before trying again.
 
-**0.62 · Windows x86 plugin · MOZA AB9 only**
+**0.65 · Windows x86 plugin · MOZA AB9 only**
 
 ## Before power or movement
 
@@ -16,7 +16,7 @@ Use one AB9 with 1.x firmware from 1.1.5.2 onwards in Flight Base mode with Dire
 ## Install or update
 
 1. If upgrading, stop output and confirm release. Exit games and fully exit SimHub, including its tray icon. Back up the two old DLLs and the AB9Visibility folder outside SimHub. Back up `%LOCALAPPDATA%\ShiftLab`. Preserve `%LOCALAPPDATA%\ShiftLab-AB9-Visibility` in place.
-2. Extract the complete Windows ZIP locally. Check its SHA-256 against the release digest before running files. Run `CHECK_WINDOWS.cmd` from the extracted folder. Look for the matching x86 plugin and **ABI 162**. If any check fails, stop. The check loads the native DLL to read its version without opening the device. It does not authenticate the publisher.
+2. Extract the complete Windows ZIP locally. Check its SHA-256 against the release digest before running files. Run `CHECK_WINDOWS.cmd` from the extracted folder. Look for the matching x86 plugin and **ABI 165**. If any check fails, stop. The check loads the native DLL to read its version without opening the device. It does not authenticate the publisher.
 3. Copy the **contents** of `Install-x86` beside `SimHubWPF.exe`. Replace both DLLs together. Keep the subfolder intact. The install directory should contain these items.
 
 ```text
@@ -29,7 +29,7 @@ AB9Visibility/
     Probe64.exe
 ```
 
-4. Start SimHub and enable **ShiftLab AB9** if prompted. Open the page. Check for **0.62** and **Monitoring**. If upgrading, previous settings can include high gain. Check the gain even if the profile list says Default.
+4. Start SimHub and enable **ShiftLab AB9** if prompted. Open the page. Check for **0.65** and **Monitoring**. If upgrading, previous settings can include high gain. Check the gain even if the profile list says Default.
 5. Leave DirectInput visibility as it is for a normal installation. Hiding is optional and can persist across applications. Read the relevant section of START-HERE.md first if you need it.
 
 ## Choosing a pattern

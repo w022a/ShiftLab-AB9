@@ -2,7 +2,7 @@
 
 **[Watch the ShiftLab AB9 introduction on YouTube](https://youtu.be/2bC125jg7LM)**
 
-**[Download ShiftLab AB9 0.62 for Windows x86](https://github.com/w022a/ShiftLab-AB9/releases/tag/v0.62)** · [Installation and first drive](COMMUNITY-SETUP.md) · [Compatibility](#compatibility) · [Acknowledgements](#acknowledgements)
+**[Download ShiftLab AB9 0.65 for Windows x86](https://github.com/w022a/ShiftLab-AB9/releases/tag/v0.65)** · [Installation and first drive](COMMUNITY-SETUP.md) · [Compatibility](#compatibility) · [Acknowledgements](#acknowledgements)
 
 **[Report a bug](https://github.com/w022a/ShiftLab-AB9/issues/new?template=bug.md)** · **[Request a feature](https://github.com/w022a/ShiftLab-AB9/issues/new?template=feature.md)** · [View existing issues](https://github.com/w022a/ShiftLab-AB9/issues) · **[Research findings](docs/Research.md)**
 
@@ -102,16 +102,15 @@ See the [full credits and licence notices](THIRD_PARTY_NOTICES.md) for source re
 
 ---
 
-## Changes in 0.62 since 0.49
+## Changes in 0.65 since 0.62
 
-- Choose a dedicated **5+R** layout or the speed-dependent **5+R/6** layout. Existing shared-slot profiles keep their behaviour.
-- Use punctuation, arrow keys and more in **Configure keys**. The default sequential keys are `[` for downshift and `]` for upshift. Saved mappings take priority.
-- Adjust H-pattern and sequential gain independently. ShiftLab now scales the force commands in software. Check both saved gains before engaging after an upgrade.
-- The gearbox springs take over during the existing centring period to reduce forward movement when the guide releases.
+- Auto-centre keeps the guide active while the gearbox springs build and the lever settles. This addresses startup failures when the lever drifted forward during handover.
+- Shorter H-pattern slots use a fixed spring target at each end to reduce oscillation. Full-depth slots retain their previous behaviour.
+- Startup diagnostics include the lever position and target to help investigate failed engagement.
 
 ## First drive
 
-Use the 0.62 Windows x86 release ZIP for 32-bit SimHub on 64-bit Windows. Read the [installation and first-drive guide](COMMUNITY-SETUP.md) before enabling output. SimHub is installed separately. Use one AB9 in Flight Simulation mode and disable other controllers that drive its forces.
+Use the 0.65 Windows x86 release ZIP for 32-bit SimHub on 64-bit Windows. Read the [installation and first-drive guide](COMMUNITY-SETUP.md) before enabling output. SimHub is installed separately. Use one AB9 in Flight Simulation mode and disable other controllers that drive its forces.
 
 **Keep the lever path clear and the power cutoff accessible.** Guided starts, mode changes and automatic recovery can move the lever. Test at low gain while stationary. If shutdown is unconfirmed, cut power and investigate.
 

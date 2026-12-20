@@ -19,7 +19,7 @@ namespace ShiftLab {
             var t=new TextBlock{Text=text,TextWrapping=TextWrapping.Wrap,FontSize=size,Margin=new Thickness(2,4,2,4)};
             p.Children.Add(t);return t;
         }
-        Text(head,"SHIFT LAB    /    AB9     •     0.62",18).FontWeight=FontWeights.Bold;
+        Text(head,"SHIFT LAB    /    AB9     •     0.65",18).FontWeight=FontWeights.Bold;
         var bar=new WrapPanel();head.Children.Add(bar);
         Button Btn(Panel p,string name,Action action,bool stop=false){
             var b=new Button{Content=name,Padding=new Thickness(10,7,10,7),Margin=new Thickness(0,3,6,3)};
@@ -140,7 +140,7 @@ namespace ShiftLab {
         ShowDetails();
         Btn(extra,"Reset DirectInput",MonitorAgain);
         Btn(extra,"Disconnect",Disconnect);
-        Btn(extra,"Copy report",()=>{Clipboard.SetText("ShiftLab 0.62\n"+typeof(Host).Assembly.Location+"\n"+TelemetryText()+"\n"+Diagnostic()+(lastFault==""?"":"\nLast fault\n"+lastFault));});
+        Btn(extra,"Copy report",()=>{Clipboard.SetText("ShiftLab 0.65\n"+typeof(Host).Assembly.Location+"\n"+TelemetryText()+"\n"+Diagnostic()+(lastFault==""?"":"\nLast fault\n"+lastFault));});
         var legend=Text(detailStack,"Amber marks neutral clearance. Red marks grind onset and the clutch threshold. Blue marks the detents. Orange bars mark a push-through gate. Red R indicates reverse is locked.");
         Title("DirectInput visibility");
         var visibilityLabel=Text(side,"Current status • Checking…",14);

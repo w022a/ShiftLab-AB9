@@ -140,7 +140,7 @@ int main(){
    mockId=0x1000346e;
  }
  std::cout<<"PASS visible and hidden AB9 identity checks and rejection of mismatched hardware IDs\n";
- assert(SlAbi()==162);
+ assert(SlAbi()==165);
  Options monitor=o;monitor.mode=monitor.gain=0;noFFB=true;
  for(int scenario=0;scenario<3;scenario++){
     unplugged=scenario==1;mockId=scenario==2?0x1002346e:0x1000346e;
@@ -306,12 +306,16 @@ int main(){
      axisY=startup.ty;axisX=startup.tx;
      assert(step()==1);
      if(s.phase==3){
-        ++overlap;assert(assist&&assist->playing&&s.gear==0);
+        ++overlap;
+        for(const auto& axis:passive[3].axes)
+           assert(axis.lPositiveCoefficient==10000&&axis.lNegativeCoefficient==10000);
+        assert(passive[3].desc.dwGain<=300);
+        assert(assist&&assist->playing&&s.gear==0);
         for(auto& kv:core->output.effects)if(auto e=kv.second.effect)
            assert(e->playing==(kv.first=="slotSpring"||kv.first=="neutralSpring"||kv.first=="damper"));
      }
    }
-   assert(overlap>=100&&overlap<115&&s.phase==0&&s.gain==3+overlap*4/5&&!assist);
+   assert(overlap>=122&&overlap<=125&&s.phase==0&&s.gain==100&&!assist);
    assert(core->output.effects.at("slotSpring").effect->playing&&core->output.effects.at("neutralSpring").effect->playing);
    assert(core->output.effects.at("detentSpring").sentPercent==3);
    for(int tick=1;tick<=125;tick++){
@@ -335,6 +339,81 @@ int main(){
    startResult=0;SlClose();
    std::cout<<"PASS failed support start releases guide and aborts before engagement\n";
  }
+ // Replay a lever settling just inside either threshold, then drifting across it.
+ for(int layout:{Core::SixR,SeqLayout})for(int sign:{-1,1})for(bool lateral:{false,true}){
+   Options test=o;test.layout=layout;test.assist=1;test.gain=50;test.depth=100;test.reset=50;
+   int home=layout==SeqLayout?32767:Core(test).homeX();
+   axisX=home+(lateral?sign*2000:0);
+   axisY=32767+(lateral?0:sign*windowY(test));
+   assert(SlOpen(1,&test)==1);
+   auto guideStep=[&](){ms+=4;return SlStep(&test,100,0,0,0,20000,&s);};
+   for(int n=0;n<250&&startup.phase!=3;n++)assert(guideStep()==1);
+   assert(assist&&s.phase==3);
+   int& axis=lateral?axisX:axisY;
+   for(int offset:{1,100,1}){
+      for(int n=0;n<45;n++)assert(guideStep()==1&&s.phase==3);
+      axis+=sign*offset;
+      assert(guideStep()==1&&s.phase==3&&s.gear==0&&startup.stable==-1);
+      for(auto name:{"slotSpring","neutralSpring"})assert(core->output.effects.at(name).effect->playing);
+      assert(assist->playing&&startup.stable==-1);
+      axis-=sign*offset;
+   }
+   for(int n=0;n<100;n++)assert(guideStep()==1&&s.phase==3&&s.gear==0);
+   assert(guideStep()==1&&s.phase==0&&s.gear==0&&!assist);
+   assert(SlClose()==1);
+   std::cout<<"PASS edge replay layout "<<layout<<" "<<(lateral?"X":"Y")<<" direction "<<sign<<" full resettle with support\n";
+ }
+ // A recorded 4477-count excursion can recover only after returning inside.
+ for(bool recover:{false,true}){
+   Options test=o;test.layout=Core::SixR;test.assist=1;test.gain=100;test.channel=38;test.longitudinal=15;
+   axisX=22441;axisY=29225;
+   assert(SlOpen(1,&test)==1);
+   auto tick=[&](){ms+=4;return SlStep(&test,100,0,0,0,20000,&s);};
+   for(int i=0;i<400&&startup.phase!=3;i++)assert(tick()==1);
+   assert(s.phase==3&&startup.goal==21845);
+   for(int i=0;i<90;i++)assert(tick()==1&&s.phase==3);
+   axisY=28290;
+   for(int i=0;i<80;i++){
+      assert(tick()==1&&s.phase==3&&startup.stable==-1&&s.gear==0);
+      assert(assist&&assist->playing&&passive[3].axes[1].lPositiveCoefficient==10000);
+   }
+   if(recover){
+      axisY=29225;
+      for(int i=0;i<100;i++)assert(tick()==1&&s.phase==3&&s.gear==0);
+      for(int i=0;i<20&&s.phase;i++)assert(tick()==1);
+      assert(!s.phase&&!assist&&s.gain==100&&s.gear==0);
+      std::cout<<"PASS 22441/28290 transient waits for full resettle with guide held\n";
+   }else{
+      int rc=1;for(int i=0;i<700&&rc;i++)rc=tick();
+      assert(!rc&&guideAbort&&!dev&&!assist&&stage.find("guide stalled phase 3 xy 22441,28290")!=std::string::npos);
+      std::cout<<"PASS 22441/28290 sustained drift still stalls safely\n";
+   }
+   SlClose();
+ }
+ for(auto point:{std::pair<int,int>{21297,28024},{21277,28066}}){
+   Options test=o;test.layout=Core::SixR;test.assist=1;test.gain=100;test.channel=38;
+   axisX=point.first;axisY=32767;
+   assert(SlOpen(1,&test)==1);
+   auto tick=[&](){ms+=4;return SlStep(&test,100,0,0,0,20000,&s);};
+   for(int i=0;i<250&&startup.phase!=3;i++)assert(tick()==1);
+   assert(s.phase==3&&startup.goal==21845);
+   while(axisY>28067){axisY=std::max(28067,axisY-100);assert(tick()==1&&s.phase==3);}
+   axisY=point.second;
+   assert(!tick()&&guideAbort&&!dev&&!assist&&stage.find("left neutral band phase 3")!=std::string::npos);
+   std::cout<<"PASS observed boundary abort "<<stage<<"\n";
+   SlClose();
+ }
+ for(int drift:{301,1}){
+   axisX=34767;axisY=32767;o.layout=SeqLayout;o.assist=1;
+   assert(SlOpen(1,&o)==1);
+   for(int n=0;n<200&&startup.phase!=3;n++)assert(step()==1);
+   assert(assist&&s.phase==3);axisX+=drift;
+   int rc=1;for(int n=0;n<700&&rc;n++)rc=step();
+   assert(!rc&&guideAbort&&!dev&&!assist&&SlRetryKind()==0);
+   assert(stage.find(drift==301?"lever left centre":"guide stalled")!=std::string::npos);
+   assert(SlClose()==4);
+ }
+ std::cout<<"PASS excess handover drift and sustained out-of-window position abort\n";
  for(int scenario:{0,1,2,3}){
    o.layout=SeqLayout;o.assist=1;o.gain=5;axisX=axisY=32767;
    assert(SlOpen(1,&o)==1);

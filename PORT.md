@@ -218,3 +218,12 @@ After the guide stops successfully, the normal effects start at the lesser of 3%
 ## 0.62 continuous centring · ABI 162
 
 The existing settling interval starts the slot and neutral springs and any configured damper. The guide coefficient decreases with the applied centring gain. DirectInput must report both spring channels playing before guide release. The remaining effects keep their own 0.61 start ramp. Keyboard output is inhibited through settling. Reported playback does not confirm mechanical force. Bench validation is required.
+
+
+## 0.65 startup and slot depth
+
+The temporary guide keeps its stiffness through settling. The 400 ms stability check runs concurrently with the normal support ramp. Both must complete before checking spring playback, releasing the guide and refreshing the axes. The separate fade has been removed. The remaining effects still ramp independently. No change to travel limits or maximum guide gain.
+
+With a centred simulated lever sampled every 4 ms, phase 3 took 400 ms at 5% gain and 492 ms at 100% gain in 6+R and sequential. The 0.64 comparison measured 576 ms and 1040 ms respectively. These measurements exclude initial setup and travel. A replay at X 22441 and Y 28290 verifies that a sustained excursion still aborts and a transient excursion requires a fresh dwell after return.
+
+In H-pattern the end stop now holds its target at the selected slot depth. The former target moved by 2.5 times the additional travel. Tests cover both directions from 65% to 100% slot depth. A 264-sample comparison at 98%, 99% and 100% found changes only in the fore/aft target beyond shortened stops. No physical stability or force measurements were made.

@@ -388,7 +388,7 @@ API SlRecover(HWND window){
  if(confirmed){uncertain=ownership=invalidStop=false;stage="stop verified";code=S_OK;return 1;}
  return hardFailure?0:2;
 }
-API SlAbi(){return 162;}
+API SlAbi(){return 165;}
 API SlStepDiUs(int* prior){
  if(prior)*prior=int(std::min<long long>(2147483647,priorDiUs));
  return int(std::min<long long>(2147483647,stepDiUs));
@@ -558,7 +558,8 @@ API SlStep(Options* live,int clutch,int throttle,int limit,int magnitude,int per
         startup.begin(sample.x,sample.y,startup.goal,now,posUs);
         waitingForRest=false;
      }
-     int phase=opt.assist?startup.sample(sample.x,sample.y,now,windowY(opt),posUs):0;
+     int phase=opt.assist?startup.sample(sample.x,sample.y,now,windowY(opt),posUs,
+         sample.gain==opt.gain && !changed):0;
      if(phase==-3){
         guideAbort=true;
         check(E_ABORT,"guide overspeed dx "+std::to_string(sample.x-startup.watchX)+
@@ -568,12 +569,15 @@ API SlStep(Options* live,int clutch,int throttle,int limit,int magnitude,int per
         std::string("guide deviated - ")+startup.deviation+" phase "+std::to_string(startup.phase)+
         " xy "+std::to_string(sample.x)+","+std::to_string(sample.y)+
         " target "+std::to_string(startup.tx)+","+std::to_string(startup.ty)+
-        " originX "+std::to_string(startup.origin)+" best "+std::to_string(startup.best):"guide stalled phase "+std::to_string(startup.phase)+
+        " originX "+std::to_string(startup.origin)+" best "+std::to_string(startup.best)+
+        " support "+std::to_string(sample.gain)+"/"+std::to_string(opt.gain)+"%":"guide stalled phase "+std::to_string(startup.phase)+
         " xy "+std::to_string(sample.x)+","+std::to_string(sample.y)+
         " target "+std::to_string(startup.tx)+","+std::to_string(startup.ty)+
         " requested gain "+std::to_string(passive[3].desc.dwGain/100)+"%");}
      if(assist&&sample.phase==3&&phase!=3&&phase!=0){
-        guideAbort=true;check(E_ABORT,"lever left centre during handover");
+        guideAbort=true;check(E_ABORT,"lever left centre during handover xy "+
+           std::to_string(sample.x)+","+std::to_string(sample.y)+" goal "+
+           std::to_string(startup.goal)+",32767");
      }
      sample.phase=phase;
      if(phase){
@@ -584,11 +588,8 @@ API SlStep(Options* live,int clutch,int throttle,int limit,int magnitude,int per
            auto& g=passive[3];
            g.axes[0].lOffset=joystickPositionToFFBOffset(startup.tx);
            g.axes[1].lOffset=joystickPositionToFFBOffset(startup.ty);
-           // Reduce the guide stiffness as the real springs take the load.
-           // Use the previous successful output, never a future gain request.
-           if(phase==3)for(auto& a:g.axes)
-              a.lPositiveCoefficient=a.lNegativeCoefficient=100*(100-sample.gain);
-           DWORD desired=startup.gain(now,opt.gain)*100;
+           // Hold the guide through the dwell. Only release after verifying playback.
+           DWORD desired=phase==3?std::min<DWORD>(g.desc.dwGain,opt.gain*100):startup.gain(now,opt.gain)*100;
            DWORD change=g.desc.dwGain!=desired?DIEP_GAIN:0;
            g.desc.dwGain=desired;
            check(timed(3,[&]{return assist->SetParameters(&g.desc,DIEP_TYPESPECIFICPARAMS|DIEP_NORESTART|change);}),"guide update");

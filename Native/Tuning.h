@@ -37,7 +37,7 @@ struct Startup {
  int gain(long long now,int master) const{
    return std::min(master,phase&&now-progress>650?3:2);
  }
- int sample(int x,int y,long long now,int tolerance,long long positionUs=-1){
+ int sample(int x,int y,long long now,int tolerance,long long positionUs=-1,bool supportReady=true){
    if(!phase)return 0;
    if(now-began>12000)return -1;
    if(now-last>100||now<last)return -2;
@@ -70,9 +70,16 @@ struct Startup {
       tx=advance(tx,x,goal,step);
       if(tx==goal&&dx<=2000&&dy<=tolerance){
          phase=3;
+         // Settle under the guide while the normal springs build.
          if(stable<0||movement>250)stable=now;
-         if(now-stable>=400)phase=0;
-      }else {phase=2;stable=-1;}
+         if(now-stable>=400 && supportReady)phase=0;
+      }else{
+         // Once the springs are supporting the lever, tolerate small excursions
+         // within the existing arming X and guide Y limits. Never count that
+         // time towards the 400 ms dwell or restart the progress watchdog.
+         stable=-1;
+         if(phase!=3||dx>2300)phase=2;
+      }
    }
    return phase;
  }
