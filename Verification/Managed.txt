@@ -318,7 +318,7 @@ PASS 0.33 profile retained
 PASS 0.31 profile drops obsolete inversion
 PASS legacy bias ignored, global trim preserved
 PASS channel reserves detent margin
-PASS Angled Wide and 45 percent grind round trip, Standard default
+PASS Angled Wide and 45 percent grind round trip, Angled Wide default
 PASS grind above 45 rejected
 PASS unknown gate shape rejected
 PASS oversized neutral rejected

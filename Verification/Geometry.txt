@@ -1,4 +1,6 @@
 PASS ownership classification and stop verification including stale second sample
+PASS clipped rail assistance, bounded sum, unmodified inner rails and immediate neutral restoration
+PASS neutral sweeps, progressive divider resistance, return and 3/4 capture across 4 shapes, 4 widths and 3 Y settings
 PASS fixed stop through overtravel and return at 65-100 percent on both ends
 PASS shared 6+R and 7+R neutral wall, all shapes, nine geometries, seventh and reverse with lock request ignored
 PASS 5-6-5 outer X rail continuity including locked and unlocked, four rightward offsets, 250-count steps
@@ -42,7 +44,7 @@ PASS gate 6 settle, Y spring, unchanged friction, clutch, independent gear and d
 PASS 6+R 589824 withdrawal samples, expected loaded exit, monotonic spring and unchanged rails
 PASS 7776 depth, size, neutral width and direction combinations, normal entry, clearance, clutch release, no relatch
 PASS 250ms settle, stationary cap updates, clutch contraction, throttle lift, fallback and rearm
-PASS cross-slot rejection clears previous detent and holds off until neutral
+PASS sideways motion retains third and its detent until withdrawal
 PASS continuous 3 to 4 and 4 to 3, quiet exit, neutral and conditional opposite entry grind
 PASS sequential has no retention channel
 PASS neutral Y across rails, gate fade and live disable
@@ -50,6 +52,7 @@ PASS reduced slot depth, widest channel, boost saturation and neutral release
 PASS monitoring detects gear without torque lock or grind
 PASS channel range and startup tolerance
 PASS direct neutral-to-entry update and cross-slot rejection
+PASS all 17 H layouts retain each seated gear through lateral sweeps and release on withdrawal
 PASS 5+R open/closed positions, wall flags, guide path at 60% and 100% width
 PASS R+4 open/closed positions, wall flags, guide path at 60% and 100% width
 PASS R+5 open/closed positions, wall flags, guide path at 60% and 100% width

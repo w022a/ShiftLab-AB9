@@ -388,7 +388,7 @@ API SlRecover(HWND window){
  if(confirmed){uncertain=ownership=invalidStop=false;stage="stop verified";code=S_OK;return 1;}
  return hardFailure?0:2;
 }
-API SlAbi(){return 165;}
+API SlAbi(){return 169;}
 API SlStepDiUs(int* prior){
  if(prior)*prior=int(std::min<long long>(2147483647,priorDiUs));
  return int(std::min<long long>(2147483647,stepDiUs));

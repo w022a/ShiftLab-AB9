@@ -127,6 +127,15 @@ double SlotPattern::railScale(const Slot& slot,JoystickValues joy) {
     return std::max(0.,1.-relief*spacing*easing*edge/distance);
 }
 
+// An open mouth has no divider force. Blend from its actual edge to the
+// midpoint between rails, without creating extra dividers outside the pattern.
+double SlotPattern::dividerWeight(const Slot& slot,JoystickValues joy) {
+    if(joy.lr<getPatternLeftMinimumAsJoystick() || joy.lr>getPatternRightMaximumAsJoystick())return 0.;
+    const double distance=std::abs(joy.lr-slotPositionAsJoystick(slot));
+    const double t=scaleRangeValue(distance,roundingFactorAsJoystick(),getSlotSpacingAsJoystick()*.5);
+    return t*t*(3.-2.*t);
+}
+
 double SlotPattern::roundingFactorAsJoystick() {
 	return std::min(rounding_factor * JOY_MAXPOINT, getSlotSpacingAsJoystick() * 0.45);
 }
@@ -187,14 +196,11 @@ bool SlotPattern::isInDetentZone(JoystickValues joyValues) {
 }
 
 const Slot* SlotPattern::isUnderSlot(JoystickValues joyValues) {
-	const double normal = roundingFactorAsJoystick();
-    const double spacing = getSlotSpacingAsJoystick();
-
+    if(heldSlot)return heldSlot;
+    const double tolerance=roundingFactorAsJoystick();
 	for (const auto& slot : slot_list) {
 		if (!slot.isEnabled())	
 			continue;
-        // Widen only the seated slot. Stop short of the neighbouring midpoint.
-        const double tolerance=(&slot==heldSlot)?std::min(.49*spacing,normal+.08*spacing):normal;
         double slot_position = slotPositionAsJoystick(slot);
 		bool joy_orientation = (joyValues.fb < JOY_MIDPOINT) ? SLOT_ORIENTATION_FORWARD : SLOT_ORIENTATION_BACK;
 		if (joyValues.lr >= slot_position - tolerance && joyValues.lr <= slot_position + tolerance) {
@@ -214,6 +220,7 @@ const Slot* SlotPattern::isUnderSlot(JoystickValues joyValues) {
 }
 
 const Slot* SlotPattern::getNearestSlot(JoystickValues joyValues) {
+    if(heldSlot)return heldSlot;
 	double min_distance = JOY_MAXPOINT;
 	bool joy_orientation = (joyValues.fb < JOY_MIDPOINT) ? SLOT_ORIENTATION_FORWARD : SLOT_ORIENTATION_BACK;
 	const Slot* closest_slot = SLOT_NONE;

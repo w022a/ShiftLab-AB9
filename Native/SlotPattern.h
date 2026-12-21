@@ -147,6 +147,7 @@ public:
     int shape=0;
     double channelPercent=20;
     double captureRadius() const {return JOY_MIDPOINT*depth_scale*(1.-detent_zone_scale);}
+    double dividerWeight(const Slot&,JoystickValues);
     double railScale(const Slot& slot,JoystickValues joy);
     double neutralRadius() const {return JOY_MIDPOINT * channelPercent / 100.;}
 

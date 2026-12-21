@@ -11,13 +11,13 @@ internal static class ProfilesTest {
             var profiles=prefs.Cars;
             var initial=Profiles.Snapshot(prefs);
             test(initial.Count==41&&initial["gain"]==5&&initial["seqGain"]==5&&
-                initial["grindRpm"]==1500&&initial["bite"]==70&&initial["rpm"]==6&&initial["hz"]==150&&
+                initial["grindRpm"]==1500&&initial["bite"]==70&&initial["rpm"]==5&&initial["hz"]==150&&
                 initial["push"]==1&&initial["layout"]==Layout.SixR&&initial["seqThrow"]==86&&initial["seqDetent"]==41,
                 "clean installation and preset defaults");
             Profiles.Validate(initial);
-            test(initial["channel"]==38&&initial["zone"]==39&&initial["size"]==35&&initial["centre"]==45&&
-                initial["longitudinal"]==30&&initial["detent"]==75&&initial["resistance"]==20&&
-                initial["friction"]==15&&initial["damper"]==25&&initial["retention"]==50&&initial["load"]==40,
+            test(initial["channel"]==38&&initial["zone"]==39&&initial["size"]==35&&initial["centre"]==30&&
+                initial["longitudinal"]==15&&initial["detent"]==75&&initial["resistance"]==15&&
+                initial["friction"]==0&&initial["damper"]==25&&initial["retention"]==50&&initial["load"]==40,
                 "Nordschleife defaults");
             test(profiles.Names().SequenceEqual(new[]{"Default"}),"clean profile directory");
             test(initial["reverseLock"]==1&&initial["reverseSpeed"]==16&&Layout.All[Layout.SixR].Name=="6+R","6+R defaults");
@@ -77,7 +77,7 @@ internal static class ProfilesTest {
             var wide=Profiles.Snapshot();wide["channel"]=45;wide["zone"]=45;wide["shape"]=3;
             profiles.Save("Wide",wide,false);
             var saved=profiles.Load("Wide");
-            test(saved["zone"]==45&&saved["shape"]==3&&initial["shape"]==3,"Angled Wide and 45 percent grind round trip, Standard default");
+            test(saved["zone"]==45&&saved["shape"]==3&&initial["shape"]==3,"Angled Wide and 45 percent grind round trip, Angled Wide default");
             profiles.Delete("Wide");
             wide["zone"]=46;test(Rejected(()=>Profiles.Validate(wide)),"grind above 45 rejected");wide["zone"]=45;
             wide["shape"]=4;test(Rejected(()=>Profiles.Validate(wide)),"unknown gate shape rejected");wide["shape"]=3;

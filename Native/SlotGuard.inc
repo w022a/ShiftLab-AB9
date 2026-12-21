@@ -77,7 +77,7 @@ void SlotGuard::updateSlotGuardState(SlotState state) {
     slot_state = state;
 }
 
-std::pair<long, long> SlotGuard::getCornerStrength(double slot_pos_x) {
+long SlotGuard::cornerRailStrength(double slot_pos_x) {
 
     double x0 = slot_pos_x, y0 = JOY_MIDPOINT;
     if (joyValues.lr < x0) {
@@ -100,22 +100,17 @@ std::pair<long, long> SlotGuard::getCornerStrength(double slot_pos_x) {
 
     double angle = std::atan2(dy, dx);
 
-    double sinA = std::abs(std::sin(angle));
     double cosA = std::abs(std::cos(angle));
 
-    float scaleX = scaleRangeValue(x, slot_pos_x, x0);
     float scaleY = scaleRangeValue(y, JOY_MIDPOINT, y0);
 
-    long xStrength = FFB_MAX * sinA * scaleX;
     // Blend out the gate entrances for small deviations on a lateral sweep.
     const double u=std::abs(y-JOY_MIDPOINT)/slotPattern->neutralRadius();
     const double blend=std::clamp((u-0.25)/0.75,0.,1.);
-    long yStrength = FFB_MAX * cosA * scaleY * blend;
-
-    return std::pair<long, long>(yStrength, xStrength);
+    return FFB_MAX * cosA * scaleY * blend;
 }
 
-void SlotGuard::updateSlotGuardEffects(int physicalX,bool outerRail) {
+void SlotGuard::updateSlotGuardEffects(int physicalX) {
     joyValues = devices->getJoystickValues();
 
     const Slot* nearest_slot = slotPattern->getNearestSlot(joyValues);
@@ -141,10 +136,10 @@ void SlotGuard::updateSlotGuardEffects(int physicalX,bool outerRail) {
     last_nearest_slot = nearest_slot;
 
     // Use the same X target through a slot and its adjoining push-through wall.
-    // For a seated outer gear, use all outward travel to load the original spring.
+    // For a seated gear, use all outward travel to load the original spring.
     auto railTarget=[&](double centre){
         double delta=joystickPositionToFFBOffset(physicalX)-centre;
-        if(!outerRail&&physicalX>joyValues.lr){
+        if(physicalX>joyValues.lr){
             // Beyond normal rail travel, fade the extra offset back to the
             // original locked target. Never amplify a full reverse-column throw.
             double gap=slotPattern->getSlotSpacingAsJoystick();
@@ -157,15 +152,13 @@ void SlotGuard::updateSlotGuardEffects(int physicalX,bool outerRail) {
     };
 
     if (nearest_slot->isEnabled() && slotPattern->isInCorner(*nearest_slot, joyValues)) {
-        std::pair<float, float> corner_strength = getCornerStrength(slotPattern->slotPositionAsJoystick(*nearest_slot));
-        slotSpringConditions[0].lPositiveCoefficient = corner_strength.first;
-        slotSpringConditions[0].lNegativeCoefficient = corner_strength.first;
+        const long corner_strength = cornerRailStrength(slotPattern->slotPositionAsJoystick(*nearest_slot));
+        slotSpringConditions[0].lPositiveCoefficient = corner_strength;
+        slotSpringConditions[0].lNegativeCoefficient = corner_strength;
         double slot_pos_ffb = slotPattern->slotPositionAsFFBOffset(*nearest_slot);
         slotSpringConditions[0].lOffset = slot_pos_ffb + ((joystickPositionToFFBOffset(joyValues.lr) - slot_pos_ffb) * -1.3);
-        slotSpringConditions[1].lPositiveCoefficient = corner_strength.second;
-        slotSpringConditions[1].lNegativeCoefficient = corner_strength.second;
-        slotSpringConditions[1].lOffset = joystickPositionToFFBOffset(joyValues.fb) * -1.3;
-
+        // Within the channel, Core::applyY owns fore/aft centring.
+        slotSpringConditions[1] = noSpring;
     }
     else if (nearest_slot->isEnabled() && slot_state == SlotState::SLOTTED) {
 
@@ -174,13 +167,20 @@ void SlotGuard::updateSlotGuardEffects(int physicalX,bool outerRail) {
         slotSpringConditions[0].lOffset = railTarget(slot_pos_ffb);
         slotSpringConditions[1] = noSpring;
     }
-    else if (slot_state == SlotState::NEUTRAL || !nearest_slot->isEnabled())
-
-    {
-
-        slotSpringConditions[0] = noSpring;
+    else {
+        if (slot_state == SlotState::NEUTRAL || !nearest_slot->isEnabled())
+            slotSpringConditions[0] = noSpring;
+        // At the divider centre the spring always targets neutral. Near a lip
+        // only overtravel gets the full stiffness. Both sides meet continuously.
+        const double weight=slotPattern->dividerWeight(*nearest_slot,joyValues);
         slotSpringConditions[1] = keepFBCentered;
-        slotSpringConditions[1].lOffset = joystickPositionToFFBOffset(joyValues.fb) * -1.3;
+        auto& wall=slotSpringConditions[1];
+        if(slotPattern->isInNeutral(joyValues)){
+            wall.lPositiveCoefficient=wall.lNegativeCoefficient=std::lround(FFB_MAX*weight);
+        }else{
+            const int sign=joyValues.fb<JOY_MIDPOINT?-1:1;
+            wall.lOffset=std::lround(sign*slotPattern->channelPercent*100*(1.-weight));
+        }
     }
 
     if (slotPattern->shape && nearest_slot->isEnabled() &&
@@ -226,20 +226,7 @@ void SlotGuard::updateSlotGuardEffects(int physicalX,bool outerRail) {
         }
     }
 
-    long prior_offset = neutralSpringCondition.lOffset;
-    long prior_strength = neutralSpringCondition.lPositiveCoefficient;
-    double neutral_spring_scale = 1 - scaleRangeValue(std::abs(joyValues.fb-JOY_MIDPOINT), slotPattern->neutralRadius(), slotPattern->captureRadius()); 
-    neutralSpringCondition.lPositiveCoefficient = neutral_spring_scale * neutral_spring_strength;
-    neutralSpringCondition.lNegativeCoefficient = neutral_spring_scale * neutral_spring_strength;
-
-        { 
-        neutralSpringCondition.lOffset = slotPattern->getPositionPercentAsFFBOffset(neutral_spring_pos_pct);
-    }
-
-    if (neutralSpringCondition.lPositiveCoefficient != prior_strength || neutralSpringCondition.lOffset != prior_offset)
-        devices->joystick->updateEffect("neutralSpring");
-
-    if (joyValues.lr < std::lround(slotPattern->getPatternLeftMinimumAsJoystick())) {
+    if (!slotPattern->heldSlot && joyValues.lr < std::lround(slotPattern->getPatternLeftMinimumAsJoystick())) {
         slotSpringConditions[0] = keepLRCentered;
         double leftmost_pos_ffb = joystickPositionToFFBOffset(slotPattern->getPatternLeftMinimumAsJoystick());
         slotSpringConditions[0].lOffset = leftmost_pos_ffb + ((joystickPositionToFFBOffset(joyValues.lr) - leftmost_pos_ffb) * -1.3);
@@ -249,7 +236,7 @@ void SlotGuard::updateSlotGuardEffects(int physicalX,bool outerRail) {
         }
     }
 
-    if(joyValues.lr > std::lround(slotPattern->getPatternRightMaximumAsJoystick())) {
+    if(!slotPattern->heldSlot && joyValues.lr > std::lround(slotPattern->getPatternRightMaximumAsJoystick())) {
         slotSpringConditions[0] = keepLRCentered;
         double rightmost_pos_ffb = joystickPositionToFFBOffset(slotPattern->getPatternRightMaximumAsJoystick());
         slotSpringConditions[0].lOffset = rightmost_pos_ffb + ((joystickPositionToFFBOffset(joyValues.lr) - rightmost_pos_ffb) * -1.3);
@@ -257,6 +244,16 @@ void SlotGuard::updateSlotGuardEffects(int physicalX,bool outerRail) {
         {
             slotSpringConditions[1] = noSpring;
         }
+    }
+
+    // No end stop or detent belongs to the space between slots.
+    // Keep mechanical resistance off on BOTH sides of the neutral boundary
+    // between slots. A stale slot state alone cannot establish alignment.
+    if(!slotPattern->isUnderSlot(joyValues)){
+        detentSpringCondition=noSpring;
+        devices->joystick->updateEffect("slotSpring");
+        devices->joystick->updateEffect("detentSpring");
+        return;
     }
 
     // Anchor the end stop at the selected depth, independent of overtravel.
@@ -311,4 +308,32 @@ void SlotGuard::updateSlotGuardEffects(int physicalX,bool outerRail) {
             devices->joystick->updateEffect("detentSpring");
         }
     }
+}
+
+// Recompute every tick, including rejected entries and closed-slot returns,
+// so a previous rail target can never survive withdrawal into neutral.
+void SlotGuard::updateNeutralSpring(int physicalX, bool seated) {
+    const double scale = 1 - scaleRangeValue(std::abs(joyValues.fb-JOY_MIDPOINT),
+        slotPattern->neutralRadius(), slotPattern->captureRadius());
+    long strength = scale * neutral_spring_strength;
+    long target = slotPattern->getPositionPercentAsFFBOffset(neutral_spring_pos_pct);
+    const auto& rail = slotSpringConditions[0];
+    if (seated && scale == 0 && std::abs(rail.lOffset) > FFB_MAX) {
+        // DirectInput clips the requested anchor at the end of the axis.
+        // Use the idle spring at that same fixed end for the missing pull.
+        const long edge = rail.lOffset < 0 ? FFB_MINPOINT : FFB_MAXPOINT;
+        const long travel = std::abs(joystickPositionToFFBOffset(physicalX) - edge);
+        const long missing = std::abs(rail.lOffset - edge);
+        const long k = rail.lPositiveCoefficient;
+        if (travel > 0 && travel < FFB_MAX && k > 0) {
+            // Limit the extra stiffness to one rail and the combined demand
+            // to nominal full scale, before the existing master gain.
+            strength = std::min({k, k * missing / travel, FFB_MAX * FFB_MAX / travel - k});
+            target = edge;
+        }
+    }
+    if (neutralSpringCondition.lOffset == target && neutralSpringCondition.lPositiveCoefficient == strength)return;
+    neutralSpringCondition.lOffset = target;
+    neutralSpringCondition.lPositiveCoefficient = neutralSpringCondition.lNegativeCoefficient = strength;
+    devices->joystick->updateEffect("neutralSpring");
 }

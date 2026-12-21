@@ -227,3 +227,29 @@ The temporary guide keeps its stiffness through settling. The 400 ms stability c
 With a centred simulated lever sampled every 4 ms, phase 3 took 400 ms at 5% gain and 492 ms at 100% gain in 6+R and sequential. The 0.64 comparison measured 576 ms and 1040 ms respectively. These measurements exclude initial setup and travel. A replay at X 22441 and Y 28290 verifies that a sustained excursion still aborts and a transient excursion requires a fresh dwell after return.
 
 In H-pattern the end stop now holds its target at the selected slot depth. The former target moved by 2.5 times the additional travel. Tests cover both directions from 65% to 100% slot depth. A 264-sample comparison at 98%, 99% and 100% found changes only in the fore/aft target beyond shortened stops. No physical stability or force measurements were made.
+
+## 0.66 experimental H-pattern divider forces · ABI 166
+
+Within the neutral channel the configured fore/aft spring sets the Y response independently of X. Beyond the channel a divider resists overtravel relative to the nearest channel edge. The former moving target on the far side of neutral is removed. Closed slots retain their separate exclusion guard. No changes to lateral rail guidance, detents, clutch logic, startup or sequential shifting.
+
+The neutral sweep test covers both directions, all four entrance shapes, four channel widths and three fore/aft strengths. In 6+R at 38% neutral width and 15% fore/aft strength, the Y spring coefficient remained 789/10000 at 30% rearward travel across half the distance from second to fourth. The 0.65 command reached 10000/10000. These are software commands, not measurements of torque. The 6480 cross-column simulated trajectories matched 0.65 with imposed Y movement. Physical feel under free movement still needs testing.
+
+## 0.67 experimental H-pattern retention and divider resistance · ABI 167
+
+The confirmed gear supplies the rail for both gear recognition and spring targeting on the same side of neutral. Physical displacement still drives the lateral force. Fore/aft withdrawal uses the existing thresholds including torque lock. This replaces the dedicated outer rail latch and sideways release margin. Entry still requires a real slot. DirectInput offset and gain limits are unchanged.
+
+Resistance blends from the edge of the open slot to the midpoint between rails. At the midpoint the spring targets the neutral centreline. Inside an open entrance the configured fore/aft centring remains in control. The space between slots has no detent. Closed slots and reverse speed rules retain their separate guards.
+
+Tests cover lateral sweeps across all 17 H layouts and both clutch extremes. With a 38% channel the simulated midpoint spring demand at 38% travel was approximately 38% at full gain, compared with zero in 0.66. The 6480 cross-column replays gave identical results to 0.66. Those replays prescribe fore/aft movement and cannot predict physical feel.
+
+## 0.68 experimental outer spring assistance and divider correction · ABI 168
+
+After gear confirmation, when normal X centring has faded to zero and the requested rail anchor exceeds the physical axis range, the existing neutral spring targets the same physical edge as the clipped rail. Its coefficient covers the missing pull up to one additional rail coefficient and the remaining nominal command budget. This uses the existing master gain. Normal centring is recomputed on every sample, including early returns. No layout or gain defaults change.
+
+With 6+R, full width and full gain, a 2184-count displacement from first or second produces two nominal 6.67% contributions. The combined 13.34% assumes additive effects. DirectInput playback and the offline harness cannot establish how the AB9 firmware mixes the two springs or the resulting motor torque.
+
+Between slots the mechanical resistance and detent channel now stays silent on either side of the neutral boundary. The divider spring remains active. Replays cover all four forward-gear dividers in 6+R, gain scaling and release. The 6480 cross-column simulations matched 0.67. These simulations prescribe fore/aft motion and cannot verify physical stability.
+
+## 0.69 community profile · ABI 169
+
+I completed a race on 0.68 without a missed shift. This is a single observation on one rig. The built-in profile now uses 0% friction, 30% lateral spring, 15% fore/aft spring, 15% mechanical resistance and 5% engine vibration. Both gain defaults remain at 5%. The force calculations are unchanged from 0.68.

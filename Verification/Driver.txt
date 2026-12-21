@@ -6,6 +6,8 @@ PASS visible and hidden AB9 identity checks and rejection of mismatched hardware
 PASS monitoring skips reset and onboard configuration
 PASS AB9 input only vs absent or different controller, no acquisition or motor start
 PASS state-only axes and RPM 20 ms coalescing, immediate silence and mixed expiry durations
+PASS gain-scaled edge output and no mechanical resistance switching across four divider boundaries
+PASS SlStep holds second on lateral travel, divider blocks gear output in both directions
 PASS SlStep retains 5 through lateral and depth rebound and accepts 6 after one neutral sample
 PASS SlStep seated fifth through full sweep with lock off, raw X and normal 5 to 6
 PASS 4/5/6/8+R lock signals, gear results and raw axes through SlStep

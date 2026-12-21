@@ -17,7 +17,8 @@ public:
 	HRESULT start(DeviceConfiguration*, SlotPattern*);
 
 public:
-	void updateSlotGuardEffects(int physicalX,bool outerRail);
+	void updateSlotGuardEffects(int physicalX);
+    void updateNeutralSpring(int physicalX, bool seated);
 	void updateSlotGuardState(SlotState);
 	void setNeutralSpringStrength(int value) {
 		neutral_spring_strength = value * 100;	
@@ -37,7 +38,7 @@ public:
 public:
 
 private:
-	std::pair<long, long> getCornerStrength(double);
+	long cornerRailStrength(double);
 	const Slot* last_nearest_slot = nullptr;
 	bool passed_through_neutral = true;
 

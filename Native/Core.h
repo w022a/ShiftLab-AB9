@@ -135,8 +135,7 @@ struct Core {
  unsigned long long seatedAt=0;
  int exitTenths=0,exitCap=0;
  int loadStrength(int throttle) const {return std::min(100,retention+load*throttle/100);}
- // Widen withdrawal only for the previous tick's
- // confirmed gear, never a new gate, an unseated lever or neutral.
+ // Only a confirmed gear owns a rail. Leaving its half releases that constraint.
  void prepareExit(int clutch,int throttle,unsigned long long now){
    pattern.exitRadius=-1;
    pattern.heldSlot=manager.confirmedSlot();
@@ -149,7 +148,8 @@ struct Core {
    const double base=config.depth*(100-config.size)/100.;
    const double limit=std::min(base,config.channel+5.);
    const double heldEdge=std::max(limit,base-.04*config.depth);
-   if(pattern.heldSlot&&pattern.isUnderSlot(joy)==pattern.heldSlot)
+   if(pattern.heldSlot && pattern.heldSlot->isOrientationFwd()!=(joy.fb<JOY_MIDPOINT))pattern.heldSlot=nullptr;
+   if(pattern.heldSlot)
       pattern.exitRadius=JOY_MIDPOINT*heldEdge/100.;
    if(!engaged||!retention||!lockAvailable)return;
    if(released||pattern.isUnderSlot(joy)!=engaged){
@@ -330,7 +330,7 @@ struct Core {
  bool dedicatedReverse() const {
     return pattern.slot_list.back().number==0 && pattern.slot_list[pattern.slot_list.size()-2].number==-1;
  }
- bool reverseLocked=false, inhibitReverse=false, outerRail=false;
+ bool reverseLocked=false, inhibitReverse=false;
  int reverseStatus=0;
  int tick(int x,int y,int clutch,int magnitude,int period,int throttle=0,int limit=0,unsigned long long now=0) {
    if(config.layout==SeqLayout){
@@ -362,12 +362,7 @@ struct Core {
       }
       if(want && !reverseLocked && manager.button()!=1)inhibitReverse=true;
       reverseStatus=reverseLocked?1:(want||inhibitReverse?2:0);
-      // Protect either forward gear beside the divider after seating.
-      // Preserve the actual X for the spring and monitor. Release at neutral.
-      const Slot* seated=manager.confirmedSlot();
-      const Slot* outer=&pattern.slot_list[pattern.slot_list.size()-(y<JOY_MIDPOINT?4:3)];
-      outerRail=!neutral && (seated==outer || (outerRail&&x>edge));
-      if((reverseLocked||outerRail)&&!neutral)x=std::min(x,edge);
+      if(reverseLocked&&!neutral&&!manager.confirmedSlot())x=std::min(x,edge);
    }
    devices.joy={x,y,x/65535.,y/65535.};
    prepareExit(clutch,throttle,now);
@@ -397,7 +392,8 @@ struct Core {
       cap+=int(std::lround((100-cap)*t*(100-clutch)/100.));
    }
    guard.setMechanicalResistance(cap);
-   guard.updateSlotGuardEffects(physicalX,outerRail);
+   guard.updateSlotGuardEffects(physicalX);
+   guard.updateNeutralSpring(physicalX,manager.confirmedSlot()!=nullptr);
    guard.setMechanicalResistance(config.resistance);
    straightApproach(now,neutral);
    applyY(clutch,throttle,now);

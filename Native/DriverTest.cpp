@@ -140,7 +140,7 @@ int main(){
    mockId=0x1000346e;
  }
  std::cout<<"PASS visible and hidden AB9 identity checks and rejection of mismatched hardware IDs\n";
- assert(SlAbi()==165);
+ assert(SlAbi()==169);
  Options monitor=o;monitor.mode=monitor.gain=0;noFFB=true;
  for(int scenario=0;scenario<3;scenario++){
     unplugged=scenario==1;mockId=scenario==2?0x1002346e:0x1000346e;
@@ -180,6 +180,30 @@ int main(){
     assert(SlStep(&o,100,0,lock,0,20000,&s)==1);
     assert(s.gear==gear&&s.x==x&&s.y==y&&s.limit==lock&&s.total==9);
  };
+ auto sent=[&](const char* name){
+    auto& tx=core->output.effects.at(name).tx;
+    DICONDITION a{};assert(tx.size>=sizeof a);std::memcpy(&a,tx.payload,sizeof a);return a;
+ };
+ shift(0,32767,0,0);shift(0,63000,0,2);
+ shift(2184,63000,0,2);
+ assert(sent("neutralSpring").lOffset==-10000&&sent("neutralSpring").lPositiveCoefficient==s.gain*100);
+ assert(sent("slotSpring").lOffset==-10000&&sent("slotSpring").lPositiveCoefficient==s.gain*100);
+ shift(2184,32767,0,0);
+ assert(sent("neutralSpring").lOffset!=-10000);
+ for(int x:{10922,32767})for(int dir:{-1,1}){
+    shift(x,32767,0,0);
+    int radius=o.channel*32767/100;
+    for(int d:{-1,0,1,0,-1,1}){
+       shift(x,32767+dir*(radius+d),0,0);
+       assert(!sent("detentSpring").lPositiveCoefficient&&!s.grind);
+    }
+ }
+ std::cout<<"PASS gain-scaled edge output and no mechanical resistance switching across four divider boundaries\n";
+ shift(0,32767,0,0);shift(0,63000,0,2);
+ for(int x:{8500,12000,21845,32767,0})shift(x,63000,0,2);
+ shift(0,32767,0,0);
+ for(int y:{22000,1000,32767,50000,64000,32767})shift(32767,y,0,0);
+ std::cout<<"PASS SlStep holds second on lateral travel, divider blocks gear output in both directions\n";
  shift(21845,32767,1,0);shift(21845,65534,1,4);
  shift(32767,32767,1,0);shift(65535,0,1,5);
  // One tick per rebound, followed by a single neutral sample before sixth.

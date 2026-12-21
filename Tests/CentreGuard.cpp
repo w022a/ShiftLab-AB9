@@ -46,8 +46,15 @@ int main(){
       if(pct>=38||(wall&&(!home||shape<2))||(shape==0&&pct>=30))same(r);
       else if(pct==15||shape>=2){
         assert((r.x>base.x||(wall&&base.x==10000&&r.x==10000))&&!r.gear);
-        assert(shape==0?r.y==base.y:r.y<base.y);
+        // Guidance may relieve a divider but must not add resistance.
+        assert(r.y<=base.y);
+        if(layout==13&&pct==15)assert(r.y==base.y && r.y<=o.longitudinal*100);
       }
+    }
+    // Guidance still softens a genuine divider just beyond neutral.
+    if(layout==13&&home&&shape>=2){
+       auto wall=run(32,39,0),approach=run(32,39,90);
+       assert(wall.y==10000&&approach.y>0&&approach.y<wall.y);
     }
     // Two-column layouts have a narrower engagement window relative to spacing.
     assert(run(9,90,110).gear==target);
