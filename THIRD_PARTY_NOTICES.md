@@ -20,3 +20,7 @@ Thank you for publishing your research and implementation. The [AB9 configuratio
 ## Tools and dependencies
 
 The Windows build uses SimHub interfaces from a separately installed copy. SimHub assemblies, MOZA software and the Windows SDK are not included. See Notices/GCC.txt and Notices/MinGW-w64.txt for compiler and runtime notices. Product names identify compatibility. No upstream project, simulator publisher, SimHub or MOZA is represented as sponsoring or supporting ShiftLab AB9.
+
+## Fonts
+
+See the Barlow Condensed, DM Mono, Inter and Space Grotesk licence files in Notices.

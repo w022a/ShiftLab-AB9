@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
-<PropertyGroup><SimHubDir Condition="'$(SimHubDir)'==''">$(MSBuildProjectDirectory)/refs</SimHubDir><TargetFramework>net48</TargetFramework><PlatformTarget>x86</PlatformTarget><UseWPF>true</UseWPF><LangVersion>latest</LangVersion><Version>0.74.0</Version><AssemblyName>ShiftLab</AssemblyName><EnableWindowsTargeting>true</EnableWindowsTargeting><NuGetAudit>false</NuGetAudit></PropertyGroup>
+<PropertyGroup><SimHubDir Condition="'$(SimHubDir)'==''">$(MSBuildProjectDirectory)/refs</SimHubDir><TargetFramework>net48</TargetFramework><PlatformTarget>x86</PlatformTarget><UseWPF>true</UseWPF><LangVersion>latest</LangVersion><Version>0.83.0</Version><AssemblyName>ShiftLab</AssemblyName><EnableWindowsTargeting>true</EnableWindowsTargeting><NuGetAudit>false</NuGetAudit></PropertyGroup>
 <ItemGroup>
+<EmbeddedResource Include="Mechanisms.png" LogicalName="ShiftLab.Mechanisms.png"/>
+<EmbeddedResource Include="Parts.png" LogicalName="ShiftLab.Parts.png"/>
+<EmbeddedResource Include="Detent.png" LogicalName="ShiftLab.Detent.png"/>
+<Resource Include="Fonts/*.ttf"/>
 <Reference Include="System.Net.Http"/><Reference Include="System.Runtime.Serialization"/>
 <Reference Include="GameReaderCommon"><HintPath>$(SimHubDir)/GameReaderCommon.dll</HintPath><Private>false</Private></Reference>
 <Reference Include="SimHub.Plugins"><HintPath>$(SimHubDir)/SimHub.Plugins.dll</HintPath><Private>false</Private></Reference>

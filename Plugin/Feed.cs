@@ -6,7 +6,7 @@ namespace ShiftLab {
  [StructLayout(LayoutKind.Sequential)]
  internal struct Options {public int mode,gain,width,depth,position,centre,resistance,detent,zone,grind,rpm,size,bias,damper,inertia,friction,grindRpm,assist,longitudinal,channel,retention,load,layout,reset,shape;}
  [StructLayout(LayoutKind.Sequential)]
- internal struct Sample {public int x,y,gear,grind,flags,updates,playing,total,phase,gain,buzz,rumble,wall,mask,unavailable,setupMs,peakMs,lockPercent,neutral,ready,limit,exitTenths,exitCap,pollRate,writeRate,startRate,skipRate,callUs,callKind,missing,statusError,refreshes,checkRate,explicitPoll;}
+ internal struct Sample {public int x,y,gear,grind,flags,updates,playing,total,phase,gain,buzz,rumble,wall,mask,unavailable,setupMs,peakMs,lockPercent,neutral,ready,limit,exitTenths,exitCap,pollRate,writeRate,startRate,skipRate,callUs,callKind,missing,statusError,refreshes,checkRate,explicitPoll,geometryPending;}
  internal class Frame {
     public int gear=99,maxGear;
     internal int Limit(long now)=>Fresh(now)&&gear>=-1&&gear<=20?(gear==-1?-1:maxGear>0&&gear==maxGear?1:0):0;

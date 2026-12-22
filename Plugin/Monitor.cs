@@ -7,171 +7,222 @@ using System.Windows.Media;
 using System.Windows.Threading;
 namespace ShiftLab {
  public sealed partial class Host {
-    Window floating;
     sealed class Diagram : FrameworkElement {
         readonly Host h;
         static readonly Brush ink=Paint(16,31,47), rail=Paint(189,207,221), soft=Paint(143,166,187),
            aqua=Paint(65,236,202),red=Paint(255,102,121),blue=Paint(96,166,255),well=Paint(40,61,80);
         static Brush Paint(byte r,byte g,byte b){var p=new SolidColorBrush(Color.FromRgb(r,g,b));p.Freeze();return p;}
-        public Diagram(Host host){h=host;Width=420;Height=358;}
+        public Diagram(Host host){h=host;Width=816;Height=480;}
+        public string FocusId="";
         protected override void OnRender(DrawingContext d){
             void Line(double x,double y,double a,double b,Brush color,double thick=1){
                 d.DrawLine(new Pen(color,thick),new Point(x,y),new Point(a,b));
             }
             void Label(string text,double x,double y,Brush color,double size=12){
                 var f=new FormattedText(text,CultureInfo.CurrentCulture,FlowDirection.LeftToRight,
-                   new Typeface(new FontFamily("Segoe UI"),FontStyles.Normal,FontWeights.SemiBold,FontStretches.Normal),
+                   new Typeface(Display,FontStyles.Normal,FontWeights.Bold,FontStretches.Normal),
                    size,color,VisualTreeHelper.GetDpi(this).PixelsPerDip);
                 d.DrawText(f,new Point(x-f.Width/2,y-f.Height/2));
             }
-            d.DrawRoundedRectangle(ink,null,new Rect(0,0,420,358),10,10);
             var setup=h.settings;if(setup==null)return;
             var o=setup.o;var s=h.lastSample;if(s!=null&&s.layout!=o.layout)s=null;var t=h.telemetry;
-            bool active=h.worker!=null&&h.worker.IsAlive&&s!=null;
-            double start=35+(1-o.width*.01)*o.position*2.25,width=225*o.width*.01;
-            
-            double mid=169;
-            double Y(double normalized)=>mid+115*normalized;
-            double top=Y(-o.depth*.01),bottom=Y(o.depth*.01);
-            bool seq=o.layout==Layout.Seq;
+            bool active=h.connected&&s!=null,seq=o.layout==Layout.Seq;
             bool fresh=t!=null&&t.Fresh(h.clock.Elapsed.Ticks);
-            if(seq){
-                int limit=s!=null&&active?s.sample.limit:fresh?t.Limit(h.clock.Elapsed.Ticks):0;
-                Label("SEQUENTIAL",90,18,soft,13);
-                Label(active?"LIVE":"LAST / IDLE",350,20,active?aqua:soft);
-                Line(147,top,147,bottom,rail,6);
-                int threshold=32767*o.depth*(100-o.size)/10000;
-                Label($"Reset {o.reset}%",53,334,Brushes.Goldenrod,11);
-                foreach(int sign in new[]{-1,1}){
-                    double boundary=Y(sign*(threshold*o.reset/100)/32767.0);
-                    Line(100,boundary,194,boundary,Brushes.Goldenrod,2);
-                    double y=Y(sign*threshold/32767.0);
-                    Line(105,y,189,y,limit==sign?red:blue,3);
-                    Label(limit==sign?"BLOCKED":sign<0?"−  DOWN":"+  UP",147,sign<0?top-18:bottom+18,limit==sign?red:rail,14);
-                }
-                Label("GAME GEAR",349,55,soft);
-                Label(!fresh||t.gear==99?"—":t.gear<0?"R":t.gear==0?"N":t.gear.ToString(),349,108,rail,48);
-                Label(s==null||!active||s.sample.phase!=0?"—":s.sample.gear>0?"UP":s.sample.gear<0?"DOWN":s.sample.ready==1?"READY":"RETURN",147,334,s!=null&&s.sample.ready==1?Brushes.LightGreen:aqua,14);
-            }else{
-            double near=Y(-o.channel*.01),far=Y(o.channel*.01);
-            {
-                d.DrawRectangle(new SolidColorBrush(Color.FromArgb(28,255,196,85)),null,new Rect(start,near,width,far-near));
-                Line(start,near,start+width,near,Brushes.Goldenrod);
-                Line(start,far,start+width,far,Brushes.Goldenrod);
-            }
+            double pulse=.5+.5*Math.Sin(h.clock.ElapsedMilliseconds*.005);
+            string id=FocusId;
+            bool Hit(params string[] ids)=>Array.IndexOf(ids,id)>=0;
+
+            const double mid=250,span=326;
+            double Y(double v)=>mid+v*164;
+            double left=134+(1-o.width*.01)*span*o.position*.01,w=span*o.width*.01;
+            double top=Y(-o.depth*.01),bottom=Y(o.depth*.01);
             var pattern=Layout.All[o.layout];
-            int lockState=Layout.HasLock(o.layout)&&active&&s.sample.phase==0?s.sample.limit:0;
-            if(lockState!=0)Label(lockState==1?"R LOCKED":"R PENDING",349,155,lockState==1?red:Brushes.Orange,13);
-            Label("H  /  "+pattern.Name,84,18,soft,13);
-            Label(active?"LIVE":"LAST / IDLE",350,20,active?aqua:soft);
-            int columns=pattern.Slots.Length/2;
-            double spacing=width/(columns-1);
-            for(int i=0;i<pattern.Slots.Length;i++){
-                char slot=pattern.Slots[i];
-                if(slot=='X')continue;
-                double x=start+(i/2)*spacing;
-                bool forward=i%2==0;
-                Line(x,mid,x,forward?top:bottom,slot=='R'&&lockState==1?red:rail,5);
-                Label(slot=='R'&&o.layout==Layout.Shared?"R/6":slot.ToString(),x,forward?top-16:bottom+16,
-                    slot=='R'?(lockState==1?red:Brushes.Orange):rail,15);
+            int limit=active&&s.sample.phase==0?s.sample.limit:0;
+            void Arrow(double x,double y,double a,double b,Brush color){
+                var dir=new Vector(a-x,b-y);if(dir.Length<1)return;
+                dir.Normalize();
+                Line(x,y,a,b,color,2.5);
+                foreach(int sign in new[]{-1,1})Line(a,b,a-dir.X*8+sign*dir.Y*5,b-dir.Y*8-sign*dir.X*5,color,2.5);
             }
-            Line(start,mid,start+width,mid,rail,5);
-            if(pattern.Wall!=0){
-                double edge=pattern.Wall<0?start:start+width;
-                double x=edge-pattern.Wall*spacing*.4;
-                Line(x,mid-12,x,mid+12,Brushes.Orange,3);
-                Line(x-pattern.Wall*5,mid-8,x-pattern.Wall*5,mid+8,Brushes.Orange,2);
+            if(seq){
+                double mark=o.depth*.01*(1-o.size*.01);
+                for(int i=0;i<6;i++)
+                    d.DrawRoundedRectangle(null,new Pen(i==0?Cyan:mesh,i==0?2:1),new Rect(271+i*4,top,52-i*8,bottom-top),8,8);
+                if(!active&&fresh)limit=t.Limit(h.clock.Elapsed.Ticks);
+                foreach(int sign in new[]{-1,1}){
+                    double reset=Y(sign*mark*o.reset*.01),shift=Y(sign*mark);
+                    Line(212,reset,382,reset,Brushes.Orange,id=="seqReset"?4:1);
+                    Line(222,shift,372,shift,limit==sign?red:blue,id=="seqSize"?5:2);
+                    Label(limit==sign?"BLOCKED":sign<0?"−   DOWN":"+   UP",297,sign<0?top-27:bottom+27,limit==sign?red:rail,19);
+                    if(id.StartsWith("seq"))Arrow(392,mid+sign*13,392,mid+sign*(22+24*pulse),aqua);
+                }
+                Label(!active||s.sample.phase!=0?"—":s.sample.gear>0?"UP":s.sample.gear<0?"DOWN":s.sample.ready==1?"READY":"RETURN",297,449,rail,18);
+            }else{
+                double band=164*o.channel*.01,det=164*o.depth*.01*(1-o.size*.01),grind=164*Math.Max(o.channel,o.zone)*.01;
+                int columns=pattern.Slots.Length/2;
+                double dx=w/(columns-1),half=Math.Min(24,dx*.28);
+                bool locked=Layout.HasLock(o.layout)&&limit==1;
+                if(Layout.HasLock(o.layout)&&limit!=0)Label(locked?"R LOCKED":"R PENDING",581,104,locked?red:Brushes.Orange,15);
+                // Trace the two edges in opposite directions, skipping closed slots.
+                for(int layer=0;layer<3;layer++){
+                    double inset=layer*Math.Min(5,half/5),r=half-inset;
+                    double b=band*(1-layer*.18);
+                    var path=new StreamGeometry();
+                    using(var c=path.Open()){
+                        c.BeginFigure(new Point(left-r,mid-b),false,true);
+                        void Edge(double x,double y)=>c.LineTo(new Point(x,y),true,false);
+                        foreach(int sign in new[]{-1,1}){
+                            double channel=mid+sign*b,end=sign<0?top+inset:bottom-inset;
+                            for(int j=0;j<columns;j++){
+                                int col=sign<0?j:columns-1-j;
+                                if(pattern.Slots[col*2+(sign<0?0:1)]=='X')continue;
+                                double x=left+dx*col,dir=-sign;
+                                double bevel=Math.Min((dx-2*r)*.4,o.shape==0?0:o.shape==3?19:10);
+                                void Bend(double a,double y,double u,double v){
+                                    if(o.shape==1)c.QuadraticBezierTo(new Point(a,y),new Point(u,v),true,false);
+                                    else Edge(u,v);
+                                }
+                                double enter=x-dir*r,exit=x+dir*r;
+                                if(j>0){Edge(enter-dir*bevel,channel);Bend(enter,channel,enter,channel+sign*bevel);}
+                                Edge(enter,end);Edge(exit,end);
+                                if(j<columns-1){Edge(exit,channel+sign*bevel);Bend(exit,channel,exit+dir*bevel,channel);}
+                            }
+                            Edge(sign<0?left+w+r:left-r,channel);
+                            Edge(sign<0?left+w+r:left-r,mid-sign*b);
+                        }
+                    }
+                    path.Freeze();
+                    if(layer==0)d.DrawGeometry(null,new Pen(glow,9),path);
+                    d.DrawGeometry(null,new Pen(layer==0?Cyan:mesh,layer==0?2:1),path);
+                }
+                bool showGrind=Hit("grind","grindRpm","zone","push","bite");
+                bool hold=Hit("size","detent","resistance","torque","retention","load");
+                for(int j=0;j<pattern.Slots.Length;j++){
+                    char slot=pattern.Slots[j];if(slot=='X')continue;
+                    double x=left+j/2*dx,sign=j%2==0?-1:1,end=sign<0?top:bottom;
+                    Label(slot=='R'&&o.layout==Layout.Shared?"R/6":slot.ToString(),x,end+sign*20,slot=='R'?(locked?red:Brushes.Orange):rail,20);
+                    if(!hold&&!showGrind)d.PushOpacity(.32);
+                    Line(x-half,mid+sign*det,x+half,mid+sign*det,blue,hold?4:1.5);
+                    if(setup.o.grind>0||showGrind)Line(x-half,mid+sign*grind,x+half,mid+sign*grind,red,showGrind?4:1);
+                    if(!hold&&!showGrind)d.Pop();
+                    if(slot=='R'&&Hit("speed","reverseSpeed","reverseLock","wall"))Line(x,mid,x,end,Brushes.Orange,2+4*pulse);
+                    if(hold){
+                        double y=mid+sign*det;
+                        if(Hit("retention","torque","load")){
+                            double holdLength=8+o.retention*.18+(id=="load"?o.load*.13:0);
+                            Arrow(x,y-sign*holdLength,x,y+sign*5,Green);
+                        }
+                        else if(id!="resistance")Arrow(x,y,x,y+sign*(9+o.detent*.12+pulse*5),Green);
+                        if(id=="resistance")Arrow(x+7,y,x+7,y-sign*(9+o.resistance*.12+pulse*5),red);
+                    }
+                    if(showGrind){
+                        double y=mid+sign*grind;
+                        for(int n=0;n<6;n++)Line(x-15+5*n,y-sign*(n%2)*7,x-10+5*n,y-sign*(1-n%2)*7,Brushes.Orange,1+3*pulse);
+                    }
+                    if(active&&s.sample.phase==0&&s.sample.exitTenths>0&&s.sample.gear!=0&&slot==(s.sample.gear<0?'R':(char)('0'+s.sample.gear))){
+                        double y=Y(sign*o.depth*.01*(1-s.sample.exitTenths*.001));Line(x-half,y,x+half,y,aqua,4);
+                    }
+                }
+                foreach(int sign in new[]{-1,1}){
+                    double y=mid+sign*band;
+                    Line(left-half,y,left+w+half,y,Brushes.Goldenrod,id=="channel"?2:1);
+                    if(id=="channel")Arrow(297,y,297,y+sign*(6+12*pulse),Brushes.Goldenrod);
+                }
+                if(pattern.Wall!=0){
+                    double x=(pattern.Wall<0?left:left+w)-pattern.Wall*dx*.4;
+                    Line(x,mid-18,x,mid+18,Brushes.Orange,id=="wall"?4+3*pulse:3);
+                    Line(x-pattern.Wall*6,mid-13,x-pattern.Wall*6,mid+13,Brushes.Orange,2);
+                }
+                void Measure(double x,double y,double a,double b,string key){
+                    var color=key=="channel"?Brushes.Goldenrod:id==key?Cyan:soft;
+                    Arrow(x,y,a,b,color);Arrow(a,b,x,y,color);
+                }
+                Measure(left,40,left+w,40,"width");
+                Measure(100,top,100,bottom,"depth");
+                void Leader(double from,double y,double to,Brush color,bool focus){
+                    var pen=new Pen(color,focus?2:1.3);
+                    if(!focus)pen.DashStyle=DashStyles.Dot;
+                    d.PushOpacity(focus?1:.45);d.DrawLine(pen,new Point(from,y),new Point(to,y));d.Pop();
+                }
+                double upper=left+w-(pattern.Slots[pattern.Slots.Length-2]=='X'?dx:0);
+                double lower=left+w-(pattern.Slots[pattern.Slots.Length-1]=='X'?dx:0);
+                Leader(upper+half,mid-det,513,blue,id=="size");
+                Leader(lower+half,mid+1.64*o.zone,513,red,id=="zone");
+                foreach(int sign in new[]{-1,1})Leader(left+w+half,mid+sign*band,490,id=="channel"?Brushes.Goldenrod:soft,id=="channel");
+                Measure(490,mid-band,490,mid+band,"channel");
+                double home=left+dx*(pattern.Slots.IndexOf('3')/2)+w*o.bias*.01;
+                if(id=="width"||id=="position"){
+                    if(id=="width")Line(left,mid,left+w,mid,Amber,2);
+                    Arrow(left-7,mid,left-18-8*pulse,mid,Cyan);
+                    Arrow(left+w+7,mid,left+w+18+8*pulse,mid,Cyan);
+                }else if(id=="depth"){
+                    Line(home-w*o.bias*.01,top,home-w*o.bias*.01,bottom,Amber,2);
+                    Arrow(home,top+35,home,top+22-12*pulse,Cyan);
+                    Arrow(home,bottom-35,home,bottom-22+12*pulse,Cyan);
+                }else if(Hit("centre","xTrim","shape","longitudinal")){
+                    bool vertical=id=="longitudinal";
+                    foreach(int sign in new[]{-1,1}){
+                        double off=sign*(25+10*pulse);
+                        Arrow(home+(vertical?0:off),mid+(vertical?off:0),home,mid,aqua);
+                    }
+                }
+                int gear=s?.mapped??0;
+                d.DrawRoundedRectangle(Night,new Pen(mesh,1),new Rect(526,4,112,86),7,7);
+                Label(!active?"—":s.sample.phase!=0?"…":gear==-1?"R":gear==0?(s.sample.gear==-1&&o.layout==Layout.Shared?"R/6":s.sample.neutral!=0?"N":"—"):gear.ToString(),582,47,Amber,gear==0&&o.layout==Layout.Shared?40:56);
             }
-            {
-                foreach(int dir in new[]{-1,1}){
-                    double yy=Y(dir*Math.Max(o.zone,o.channel)*.01);
-                    Line(start,yy,start+width,yy,red,1.7);
-                    yy=Y(dir*o.depth*.01*(1-o.size*.01));
-                    Line(start,yy,start+width,yy,blue,1.7);
+            if(Hit("rpm","hz")){
+                for(int n=0;n<100;n++){
+                    double Wave(int k)=>mid+Math.Sin(k*.32+pulse*6)*(5+o.rpm*.12);
+                    Line(160+n*2.7,Wave(n),160+(n+1)*2.7,Wave(n+1),Brushes.Gold,2);
                 }
             }
-            }
-            if(!seq&&active&&s.sample.gear!=0&&s.sample.exitTenths>0&&s.sample.phase==0){
-                string slots=Layout.All[o.layout].Slots;
-                int id=slots.IndexOf(s.sample.gear<0?'R':(char)('0'+s.sample.gear));
-                if(id>=0){
-                    double x=start+(id/2)*width/(slots.Length/2-1);
-                    double edge=Y((id%2==0?-1:1)*o.depth*.01*(1-s.sample.exitTenths*.001));
-                    Line(x-13,edge,x+13,edge,aqua,4);
-                }
-            }
-            if(s!=null){
-                var p=new Point(35+225*s.sample.x/65535.0,169+115*(s.sample.y/32767.5-1));
-                d.DrawEllipse(ink,new Pen(active?aqua:soft,4),p,9,9);
-                d.DrawEllipse(active?aqua:soft,null,p,3,3);
-            }
-            if(!seq){
-            Label("GEAR",349,56,soft);
-            int gear=s?.mapped??0;
-            Label(s==null?"—":s.sample.phase!=0?"…":gear==-1?"R":gear==0?(s.sample.gear==-1&&o.layout==Layout.Shared?"R/6":s.sample.neutral!=0?"N":"·"):gear.ToString(),349,112,
-                active?aqua:soft,gear==0&&s?.sample.gear==-1?38:66);
+            if(active){
+                var p=new Point(134+span*s.sample.x/65535.0,Y(s.sample.y/32767.5-1));
+                d.DrawEllipse(glow,new Pen(glow,7),p,15,15);d.DrawEllipse(Cyan,new Pen(Brushes.White,3),p,11,11);
             }
             void Meter(double x,string name,double raw,bool clutch){
-                double v=raw>=0&&raw<=100?raw:0;
-                d.DrawRoundedRectangle(well,null,new Rect(x-10,175,20,105),4,4);
-                d.DrawRectangle(fresh?aqua:soft,null,new Rect(x-10,280-1.05*v,20,1.05*v));
-                if(clutch&&!seq)Line(x-15,280-1.05*setup.bite,x+15,280-1.05*setup.bite,red,2);
-                Label(name,x,295,soft,11);Label(fresh&&raw>=0&&raw<=100?$"{v:0}%":"—",x,313,rail,13);
+                bool valid=fresh&&raw>=0&&raw<=100;
+                double v=valid?raw:0;
+                Brush fill=clutch&&v<setup.bite&&!seq?Amber:aqua;
+                Label(name,x,207,rail,13);
+                if(!clutch&&id=="load")d.DrawRoundedRectangle(null,new Pen(Amber,1+pulse*2),new Rect(x-18,223,36,193),6,6);
+                d.DrawRoundedRectangle(ink,new Pen(mesh,1.5),new Rect(x-14,227,28,185),5,5);
+                for(int j=0;j<25;j++){
+                    double y=406-(j+1)*7;
+                    d.DrawRectangle(well,null,new Rect(x-10,y,20,5));
+                    double part=Math.Min(1,Math.Max(0,v*.25-j));
+                    if(part>0){
+                        d.DrawRectangle(fill,null,new Rect(x-10,y+5-5*part,20,5*part));
+                        Line(x-9,y+5-5*part,x+9,y+5-5*part,Brushes.LightCyan,.65);
+                    }
+                }
+                for(int j=0;j<=10;j++)Line(x+15,406-17.5*j,x+(j%5==0?22:19),406-17.5*j,soft);
+                Label(valid?$"{v:0}%":"—",x,434,valid?fill:soft,18);
             }
-            Meter(317,"Clutch",t==null?0:t.clutch,true);
-            Meter(381,"Throttle",t?.throttle??0,false);
-            if(!seq){
-            Label($"Neutral {o.channel}%",52,335,Brushes.Goldenrod,11);
-            Label($"Grind {Math.Max(o.zone,o.channel)}%",141,335,red,11);
-            Label($"Detent  {o.size}%",224,335,blue,11);
-            Label($"Bite  {setup.bite}%",349,335,soft);
-            }
+            d.DrawRoundedRectangle(Night,new Pen(mesh,1),new Rect(652,4,150,261),6,6);
+            d.PushTransform(new TranslateTransform(0,-181));
+            Meter(687,"CLUTCH",t?.clutch??0,true);Meter(767,"THROTTLE",t?.throttle??0,false);d.Pop();
         }
+        static readonly Brush mesh=Paint(7,100,115),glow=Paint(4,60,74);
     }
-    void CloseMonitor(){
-        var w=floating;
-        if(w!=null&&!w.Dispatcher.HasShutdownStarted)w.Dispatcher.BeginInvoke(new Action(()=>w.Close()));
-    }
-    void ShowMonitor(){
-        if(floating!=null){floating.Activate();return;}
-        var map=new Diagram(this);
-        var dock=new DockPanel{Background=new SolidColorBrush(Color.FromRgb(16,31,47))};
-        var stop=new Button{Content="STOP output",Background=Brushes.Firebrick,Foreground=Brushes.White,Padding=new Thickness(8)};
-        stop.Click+=(s,e)=>Stop();
-        DockPanel.SetDock(stop,Dock.Bottom);dock.Children.Add(stop);
-        var text=new TextBlock{Foreground=Brushes.White,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(10),FontSize=12};
-        DockPanel.SetDock(text,Dock.Bottom);dock.Children.Add(text);
-        dock.Children.Add(new Viewbox{Child=map});
-        var w=new Window{Title="ShiftLab  •  AB9 monitor",Content=dock,Width=prefs.Get("monitorW",450,330,8000),Height=prefs.Get("monitorH",595,475,8000),MinWidth=330,MinHeight=475,Topmost=true};
-        int left=prefs.Get("monitorX",int.MinValue,-64000,64000),top=prefs.Get("monitorY",int.MinValue,-64000,64000);
-        if(left!=int.MinValue&&top!=int.MinValue&&left+w.Width>SystemParameters.VirtualScreenLeft+80&&
-           left<SystemParameters.VirtualScreenLeft+SystemParameters.VirtualScreenWidth-80&&top>=SystemParameters.VirtualScreenTop&&
-           top<SystemParameters.VirtualScreenTop+SystemParameters.VirtualScreenHeight-60){
-            w.WindowStartupLocation=WindowStartupLocation.Manual;w.Left=left;w.Top=top;
-        }
-        void Remember(){
-            if(ended||!w.IsLoaded||w.WindowState!=WindowState.Normal||double.IsNaN(w.Left)||double.IsNaN(w.Top))return;
-            prefs.Set("monitorX",(int)Math.Round(w.Left));prefs.Set("monitorY",(int)Math.Round(w.Top));
-            prefs.Set("monitorW",(int)Math.Round(w.ActualWidth));prefs.Set("monitorH",(int)Math.Round(w.ActualHeight));
-        }
-        w.LocationChanged+=(s,e)=>Remember();w.SizeChanged+=(s,e)=>Remember();
-        var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(50)};
-        long nextText=0;
-        timer.Tick+=(s,e)=>{
-            map.InvalidateVisual();
-            var textTime=clock.ElapsedMilliseconds;
-            if(textTime>=nextText||blocked||resetNeeded){nextText=textTime+200;text.Text=CompactStatus();}
+    static FrameworkElement BiteHandle(Canvas stage,Slider model,Guide guide){
+        var grip=new Canvas{Width=80,Height=32,Background=Brushes.Transparent};
+        var value=Dimension(model,"Clutch bite","%",true,true);value.Width=40;value.FontSize=13;value.Height=17;
+        value.Foreground=Cyan;
+        Place(grip,value,38,15);
+        var drag=new System.Windows.Controls.Primitives.Thumb{Width=36,Height=28,Cursor=System.Windows.Input.Cursors.SizeNS,
+            Template=Template("Thumb","<Grid Background='Transparent'><Border Height='5' Background='#FFAA35' CornerRadius='2'/><Ellipse Width='10' Height='10' Fill='#FFAA35' Stroke='White' HorizontalAlignment='Right'/></Grid>")};
+        System.Windows.Automation.AutomationProperties.SetName(drag,"Drag clutch threshold vertically");
+        Place(grip,new TextBlock{Text="BITE",Foreground=Brushes.White,FontFamily=Display,FontWeight=FontWeights.Bold,FontSize=12,Width=40,TextAlignment=TextAlignment.Center},38,0);
+        Place(grip,drag,0,2);Place(stage,grip,669,0);
+        void Sync(){Canvas.SetTop(grip,209-model.Value*1.75);drag.IsEnabled=model.IsEnabled;grip.Opacity=model.IsEnabled?1:.4;}
+        model.ValueChanged+=(s,e)=>Sync();model.IsEnabledChanged+=(s,e)=>Sync();Sync();
+        double grab=0;
+        drag.DragStarted+=(s,e)=>grab=System.Windows.Input.Mouse.GetPosition(stage).Y-(225-model.Value*1.75);
+        drag.DragDelta+=(s,e)=>{
+            if(model.IsEnabled)model.Value=Math.Max(1,Math.Min(100,Math.Round((225+grab-System.Windows.Input.Mouse.GetPosition(stage).Y)/1.75)));
         };
-        bool exitingWindow=false;
-        var main=Application.Current?.MainWindow;
-        System.ComponentModel.CancelEventHandler exiting=(s,e)=>exitingWindow=!e.Cancel;
-        if(main!=null)main.Closing+=exiting;
-        w.Closed+=(s,e)=>{
-            timer.Stop();floating=null;if(main!=null)main.Closing-=exiting;
-            if(!ended&&!w.Dispatcher.HasShutdownStarted&&!exitingWindow&&Application.Current?.MainWindow?.IsLoaded==true)prefs.Set("pinned",0);
-            if(!ended&&(!readOnly||autoPending))Stop();
-        };
-        w.Show();floating=w;prefs.Set("pinned",1);timer.Start();
+        guide.Watch(grip,"bite","Clutch bite",model);return grip;
     }
  }
 }

@@ -35,8 +35,8 @@ template<class F> static HRESULT timed(int op,F call){
  return result;
 }
 #define API extern "C" __declspec(dllexport) int __cdecl
-struct Sample { int x,y,gear,grind,flags,updates,playing,total,phase,gain,buzz,rumble,wall,mask,unavailable,setupMs,peakMs,lockPercent,neutral,ready,limit,exitTenths,exitCap,pollRate,writeRate,startRate,skipRate,callUs,callKind,missing,statusError,refreshes,checkRate,explicitPoll; };
-static_assert(sizeof(Options)==100 && sizeof(Sample)==136,"interop");
+struct Sample { int x,y,gear,grind,flags,updates,playing,total,phase,gain,buzz,rumble,wall,mask,unavailable,setupMs,peakMs,lockPercent,neutral,ready,limit,exitTenths,exitCap,pollRate,writeRate,startRate,skipRate,callUs,callKind,missing,statusError,refreshes,checkRate,explicitPoll,geometryPending; };
+static_assert(sizeof(Options)==100 && sizeof(Sample)==140,"interop");
 static IDirectInput8W* di=nullptr;
 static IDirectInputDevice8W* dev=nullptr;
 static Core* core=nullptr;
@@ -388,7 +388,7 @@ API SlRecover(HWND window){
  if(confirmed){uncertain=ownership=invalidStop=false;stage="stop verified";code=S_OK;return 1;}
  return hardFailure?0:2;
 }
-API SlAbi(){return 174;}
+API SlAbi(){return 182;}
 API SlStepDiUs(int* prior){
  if(prior)*prior=int(std::min<long long>(2147483647,priorDiUs));
  return int(std::min<long long>(2147483647,stepDiUs));
@@ -398,6 +398,7 @@ static GUID pinned{};
 static bool havePin=false,missingBase=false;
 API SlRetryKind(){
  if(hardFailure||guideAbort)return 0;
+ if(code==HRESULT(DIERR_UNPLUGGED)||code==HRESULT(DIERR_NOTFOUND)||code==HRESULT(0x8007048F))return 2; // device removed
  if(lostAccess(code)||code==DIERR_OTHERAPPHASPRIO||code==E_HANDLE)return 1;
  if(missingBase)return 2;
  if(code==E_ABORT&&(stage=="lever moved during stall"||stage=="shift or status change during stall"||
@@ -521,11 +522,14 @@ API SlStep(Options* live,int clutch,int throttle,int limit,int magnitude,int per
    if(posUs<0){guideAbort=true;check(E_ABORT,"guide clock unavailable");}
    measured(now,"poll");
    if(!live)check(E_INVALIDARG,"settings pointer");
-   bool changed=memcmp(live,&opt,sizeof opt)!=0;
+   Options desired=*live;
+   if(!acceptable(desired))check(E_INVALIDARG,"live settings");
+   sample.geometryPending=deferStroke(desired,opt,sample.y);
+   bool changed=memcmp(&desired,&opt,sizeof opt)!=0;
    if(gate.pending && changed)check(E_ABORT,"settings changed during stall");
    if(changed)steady=false;
    if(steady)boundary("poll");
-   refresh(*live);
+   refresh(desired);
    bool refreshAll=false;
    if(gate.pending){
        health();

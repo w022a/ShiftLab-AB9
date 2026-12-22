@@ -271,3 +271,11 @@ Comparisons against 0.71 matched for 6,480 cross-column scenarios, 2,430 fast do
 ## 0.74 community release - ABI 174
 
 The 0.73 force model is unchanged. The settings page checks GitHub for a newer stable release. I verified version comparisons using the public response and simulated local versions. The 0.72 ramp experiment was excluded.
+
+## 0.83 community release · ABI 182
+
+- **Gearbox Designer** combines live lever and pedal readings with editable dimensions. Drag the handles to adjust gate, grind and neutral depth, or click a value to type. Hover over a setting to see how it works.
+- **Overall Force** and **Polling** are in the top bar. H-pattern and sequential modes keep separate force levels.
+- **Profiles and layouts** can be changed with forces active. Confirming a profile load releases the forces and automatically re-centres the lever, even when the layout stays the same. Loading while monitoring leaves forces off.
+- **Eight H-patterns plus Sequential** are available. R+4, R+5 and R+6 put reverse at the top left behind a push-through gate. On 5+R/6, set **Sixth From** under **Reverse Lockout**.
+- **Clutch grind** now uses 10–200 Hz. Drag the orange bite marker directly on the clutch meter.

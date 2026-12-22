@@ -59,7 +59,7 @@ namespace ShiftLab {
                     if(old!=null&&old.IsAlive&&!old.Join(3000))throw new InvalidOperationException("Release still pending. Retry after verified stop.");
                 }
                 if(ended)return;
-                if(IntPtr.Size!=4||SlAbi()!=174)throw new InvalidOperationException("Install the matching ABI 174 native DLL");
+                if(IntPtr.Size!=4||SlAbi()!=182)throw new InvalidOperationException("Install the matching ABI 182 native DLL");
                 long requested=VisibilityPolicy.RequestTime(keepPath);
                 optedIn=requested>0;
                 bool due=optedIn&&VisibilityPolicy.Due(requested,StartStamp());

@@ -1,1 +1,1 @@
-0.55 source inspection only. Toolbar order, green enabled styling, disabled style reset and pattern-specific visibility checked. Live SimHub rendering has not been verified.
+0.83 package checks passed. Embedded fonts and images, profile field coverage and selected control strings verified. Native ABI 182 DLL and visibility helpers unchanged from 0.82. No SimHub rendering or hardware verification.

@@ -229,7 +229,7 @@ struct Core {
    pattern.setWidthScale(o.width); pattern.setDepthScale(o.depth); pattern.setLeftOffset(o.position);
    pattern.setGrindZoneScale(o.zone); pattern.setDetentZoneScale(o.size);
    pattern.shape=o.shape;
-   // Third also defines home on dogleg layouts where fourth is in a different column.
+   // Centre on the third/fourth rail.
    for(const Slot& slot:pattern.slot_list)if(slot.number==3){
       homeColumn=slot.position_pct_nominal;
       home=std::clamp(homeColumn+o.bias*.01,0.,1.);
@@ -325,10 +325,11 @@ struct Core {
    if(!o.rpm) output.effects.erase("engineVibration");
    if(!o.grind){output.effects.erase("rumble");output.effects.erase("rumblePushback");}
  }
- // Only a dedicated right reverse column has a closed slot above R.
  static constexpr int SixR=13;
- bool dedicatedReverse() const {
-    return pattern.slot_list.back().number==0 && pattern.slot_list[pattern.slot_list.size()-2].number==-1;
+ // Direction from the forward gears towards a dedicated reverse column.
+ int reverseSide() {
+    if(pattern.hasSlotWall(SLOT_WALL_LEFT))return -1;
+    return pattern.hasSlotWall(SLOT_WALL_RIGHT)&&pattern.slot_list[pattern.slot_list.size()-2].number==-1?1:0;
  }
  bool reverseLocked=false, inhibitReverse=false;
  int reverseStatus=0;
@@ -351,18 +352,18 @@ struct Core {
       if(neutral || (limit==1 && manager.button()!=1))reverseLocked=limit==1;
       reverseStatus=reverseLocked?1:(limit==1?2:0);
       pattern.slot_list.back().number=reverseLocked?-1:0;
-   }else if(dedicatedReverse()){
-      const int edge=int(std::lround(pattern.slotPositionAsJoystick(*pattern.getWallSlot(SLOT_WALL_RIGHT))));
+   }else if(int side=reverseSide()){
+      const int edge=int(std::lround(pattern.slotPositionAsJoystick(*pattern.getWallSlot(side<0?SLOT_WALL_LEFT:SLOT_WALL_RIGHT))));
       const bool want=limit==1;
       const bool neutral=pattern.isInNeutral({x,y,x/65535.,y/65535.});
       // Do not reinterpret an occupied reverse gate.
-      if(neutral && x<=edge+pattern.getSlotSpacingAsJoystick()*.02){
+      if(neutral && side*(x-edge)<=pattern.getSlotSpacingAsJoystick()*.02){
          reverseLocked=want;
          inhibitReverse=false;
       }
       if(want && !reverseLocked && manager.button()!=1)inhibitReverse=true;
       reverseStatus=reverseLocked?1:(want||inhibitReverse?2:0);
-      if(reverseLocked&&!neutral&&!manager.confirmedSlot())x=std::min(x,edge);
+      if(reverseLocked&&!neutral&&!manager.confirmedSlot())x=side<0?std::max(x,edge):std::min(x,edge);
    }
    devices.joy={x,y,x/65535.,y/65535.};
    prepareExit(clutch,throttle,now);

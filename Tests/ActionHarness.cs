@@ -135,7 +135,7 @@ namespace ShiftLab {
             return h;
         }
         for(int i=0;i<Layout.All.Length;i++){
-            if(i==Layout.Seq)continue;
+            if(!Layout.Supported(i)||i==Layout.Seq)continue;
             var a=Make(i,false);
             a.actions[action]();
             test(a.settings.o.layout==Layout.Seq&&a.readOnly&&a.starts==0,"monitor only to sequential "+i);
@@ -146,6 +146,37 @@ namespace ShiftLab {
             test(b.generation==1&&b.starts==1&&b.reopened&&b.assist==1&&b.settings.o.layout==Layout.Seq&&b.settings.o.gain==14,"active from seated gear to guided sequential "+i);
             b.reopened=false;b.clock.ElapsedMilliseconds+=600;b.actions[action]();
             test(b.generation==2&&b.starts==2&&b.reopened&&b.assist==1&&b.settings.o.layout==i,"active return guided H "+i);
+        }
+        foreach(var start in Layout.Menu)foreach(var end in Layout.Menu)foreach(bool active in new[]{false,true}){
+            int src=Array.IndexOf(Layout.All,start),dst=Array.IndexOf(Layout.All,end);
+            var h=Make(src,active);
+            h.ToggleMode(h.clock.ElapsedMilliseconds,h.generation,dst);
+            bool restart=active&&src!=dst;
+            test(h.settings.o.layout==dst&&h.starts==(restart?1:0)&&(!restart||(h.assist==1&&h.reopened))&&!h.changingMode,
+                "direct pattern selection "+start.Name+" to "+end.Name+" active="+active);
+        }
+        foreach(var pattern in Layout.Menu)foreach(bool active in new[]{false,true}){
+            int dst=Array.IndexOf(Layout.All,pattern);
+            var h=Make(Layout.SixR,active);
+            int calls=0;
+            h.ToggleMode(h.clock.ElapsedMilliseconds,h.generation,dst,()=>{
+                calls++;h.selectPattern(dst);h.settings.o.gain=11;
+            });
+            test(calls==1&&h.settings.o.layout==dst&&h.settings.o.gain==11&&h.starts==(active?1:0)&&(!active||h.reopened&&h.assist==1),"profile handover "+pattern.Name+" active="+active);
+        }
+        foreach(var reason in new[]{"release","stop","error","expired","wrong layout"}){
+            var h=Make(Layout.SixR,true);int calls=0;
+            h.modeReleaseConfirmed=reason!="release";
+            Application.Current.defer=true;
+            h.ToggleMode(h.clock.ElapsedMilliseconds,h.generation,Layout.Seq,()=>{
+                calls++;
+                if(reason=="error")throw new InvalidOperationException("load failed");
+                if(reason!="wrong layout")h.selectPattern(Layout.Seq);
+            });
+            if(reason=="stop")h.Stop();
+            if(reason=="expired")h.clock.ElapsedMilliseconds+=501;
+            Application.Current.Drain();Application.Current.defer=false;
+            test(!h.changingMode&&h.starts==0&&calls==(reason=="error"||reason=="wrong layout"?1:0),"profile cancelled "+reason);
         }
         var fresh=Make(Layout.Seq,false);fresh.actions[action]();
         test(fresh.settings.o.layout==Layout.SixR,"sequential with no history returns to 6+R");

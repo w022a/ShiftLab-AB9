@@ -149,14 +149,14 @@ namespace MozaPlugin.Devices.Ab9Flight
             _neutralObserved=false;
             Send(direction>0?up:down);
         }
-        // physicalGear: 0=neutral, -1=reverse, 1..8 forward.
+        // physicalGear: 0=neutral, -1=reverse, 1..7 forward.
         // telemetryValid must be true to use speed-dependent reverse remapping.
         // Fail closed: when speed telemetry is missing, do not emit a
         // shared-gate selection. Require a return to neutral and fresh speed.
         internal int OnGear(int physicalGear, double speedKph, bool telemetryValid, bool inNeutral=true,long driveMs=-1)
         {
             if (!_enabled) return 0;
-            if (physicalGear < -1 || physicalGear > 8) { Disable(); return 0; }
+            if (physicalGear < -1 || physicalGear > 7) { Disable(); return 0; }
             bool freshSpeed = telemetryValid &&
                 !double.IsNaN(speedKph) && !double.IsInfinity(speedKph);
             int logicalGear = physicalGear;

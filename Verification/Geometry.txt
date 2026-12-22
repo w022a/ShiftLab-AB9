@@ -1,22 +1,23 @@
 PASS ownership classification and stop verification including stale second sample
+PASS live H band and sequential old/new common reset boundary in both directions
 PASS clipped rail assistance, bounded sum, unmodified inner rails and immediate neutral restoration
 PASS neutral sweeps, progressive divider resistance, return and 3/4 capture across 4 shapes, 4 widths and 3 Y settings
 PASS fixed stop through overtravel and return at 65-100 percent on both ends
 PASS shared 6+R and 7+R neutral wall, all shapes, nine geometries, seventh and reverse with lock request ignored
 PASS 5-6-5 outer X rail continuity including locked and unlocked, four rightward offsets, 250-count steps
-PASS guide and neutral X share third column, trim, clipping, width and alignment across 16 patterns
+PASS guide and neutral X share third column, trim, clipping, width and alignment across 7 geometries
 PASS full lateral spring through neutral, half midway to detent and zero while seated
 PASS Angled Wide mirrors 2/3 relief and preserves divider
 PASS 2 and 3 facing edges eased in both directions, deep rails and reverse wall preserved
 PASS 5+R / 6+R 5->4, 4->5, 3->2, 2->3 paths: facing lips, 33/38 neutral, 45 X, deep capture
-PASS all 16 H layouts: consecutive forward neighbours only, walls, reverse, blank and outside edges preserved
+PASS all 7 H geometries: consecutive forward neighbours only, walls, reverse, blank and outside edges preserved
 PASS matched gear, grind, retention and fore/aft coefficient traces for all shapes, layouts, clutch extremes, neutral 30 and 45
 PASS native bounds for channel, trim and shape
 PASS direct 3-4-3 shifts, 5+R and 6+R, all shapes, neutral 30/45, X drift +/-1500, full X in neutral
 PASS grind onset and stop at wider of neutral and grind zone, including 45 percent both ways
 PASS same 1.3 wall and taper at both speeds across 909 samples
 PASS 6+R overshoot 4 to 5, 6, wall range, seated R, pending inhibit and low-speed R at nine geometries
-PASS 4/6/8+R both outer gears across 1296 right sweeps, opposing offsets, detent, torque lock, withdrawal and reverse
+PASS 4/6+R both outer gears across 864 right sweeps, opposing offsets, detent, torque lock, withdrawal and reverse
 PASS lateral, depth and combined rebound, immediate entry, genuine withdrawal and adjacent rail rejection
 PASS payload, Y clear, gain, RPM, counters and renewal spread (10 channels, 4-8 ms ticks, peak 1 after startup)
 PASS stationary simulated slot spring, 1000 requests, 1 parameter write
@@ -53,29 +54,23 @@ PASS reduced slot depth, widest channel, boost saturation and neutral release
 PASS monitoring detects gear without torque lock or grind
 PASS channel range and startup tolerance
 PASS direct neutral-to-entry update and cross-slot rejection
-PASS all 17 H layouts retain each seated gear through lateral sweeps and release on withdrawal
+PASS all 8 H layouts retain each seated gear through lateral sweeps and release on withdrawal
 PASS 5+R open/closed positions, wall flags, guide path at 60% and 100% width
 PASS R+4 open/closed positions, wall flags, guide path at 60% and 100% width
 PASS R+5 open/closed positions, wall flags, guide path at 60% and 100% width
 PASS R+6 open/closed positions, wall flags, guide path at 60% and 100% width
-PASS R+7 open/closed positions, wall flags, guide path at 60% and 100% width
-PASS R+8 open/closed positions, wall flags, guide path at 60% and 100% width
-PASS R over 1+3 open/closed positions, wall flags, guide path at 60% and 100% width
-PASS R over 1+4 open/closed positions, wall flags, guide path at 60% and 100% width
-PASS R over 1+5 open/closed positions, wall flags, guide path at 60% and 100% width
-PASS R over 1+6 open/closed positions, wall flags, guide path at 60% and 100% width
-PASS R over 1+7 open/closed positions, wall flags, guide path at 60% and 100% width
-PASS R over 1+8 open/closed positions, wall flags, guide path at 60% and 100% width
 PASS 4+R open/closed positions, wall flags, guide path at 60% and 100% width
 PASS 6+R open/closed positions, wall flags, guide path at 60% and 100% width
 PASS 7+R open/closed positions, wall flags, guide path at 60% and 100% width
-PASS 8+R open/closed positions, wall flags, guide path at 60% and 100% width
-218 enabled and 26 closed position cases
+88 enabled and 12 closed position cases
 PASS no false detent on an off-rail cold start
 PASS classic 5+R blocks reverse with physical spring, preserves fifth and seated reverse, reopens in neutral
-PASS dedicated reverse lock, occupied and pending behaviour across 4/6/8+R
+PASS dedicated reverse lock, occupied and pending behaviour across 4/6+R
+PASS closed half-slots and locked classic reverse, both directions and clutch extremes, lip anchor and no grind
+PASS R+4, R+5, R+6 speed lock, occupied reverse, pending, overshoot and seated first/second
 PASS target lead bound, stalled, overspeed, late, timeout, wrong direction and layout bounds
 PASS guided handover across 1-10 ms intervals, delay bound and live edits
 PASS centring, settle, divergence, timeout, gain ramp and bounds
+PASS live grind 10 through 200 Hz including 5000 us period at 200 Hz
 PASS live detent resize, grind enable, 1500 RPM and cancellation
 PASS 65536 position samples with telemetry effects absent

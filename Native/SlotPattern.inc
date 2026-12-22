@@ -13,7 +13,8 @@ You should have received a copy of the GNU General Public License along with Bon
 
 void SlotPattern::setPattern(std::string patternName) {
 
-	for (auto slotDef : AllPatterns) {
+	for (const auto& item : AllPatterns) {
+        const auto& slotDef=item.second;
 		if (slotDef.name == patternName) {
 			name = patternName;
 			slot_list.clear();
@@ -129,8 +130,7 @@ double SlotPattern::railScale(const Slot& slot,JoystickValues joy) {
 
 // An open mouth has no divider force. Blend from its actual edge to the
 // midpoint between rails, without creating extra dividers outside the pattern.
-double SlotPattern::dividerWeight(const Slot& slot,JoystickValues joy,double& support) {
-    support=0.;
+double SlotPattern::dividerWeight(const Slot& slot,JoystickValues joy) {
     if(joy.lr<getPatternLeftMinimumAsJoystick() || joy.lr>getPatternRightMaximumAsJoystick())return 0.;
     const double delta=joy.lr-slotPositionAsJoystick(slot);
     const double t=scaleRangeValue(std::abs(delta),roundingFactorAsJoystick(),getSlotSpacingAsJoystick()*.5);
@@ -145,7 +145,7 @@ double SlotPattern::dividerWeight(const Slot& slot,JoystickValues joy,double& su
        (hasSlotWall(SLOT_WALL_LEFT) && std::min(col,next)==0))return wall;
     // Smooth shoulders with a flat central quarter of the divider.
     const double u=scaleRangeValue(t,.25,.75);
-    support=u*u*(3.-2.*u);
+    const double support=u*u*(3.-2.*u);
     return wall+(1.-wall)*support;
 }
 

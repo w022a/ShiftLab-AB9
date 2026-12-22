@@ -75,7 +75,7 @@ namespace ShiftLab {
             else Probe();
         }));
     }
-    bool monitorWanted=true,restorePending=true;
+    bool monitorWanted=true;
     volatile bool resetNeeded;
     volatile string lastFault="";
     long nextProbe;
@@ -95,10 +95,6 @@ namespace ShiftLab {
            settings==null))DropSwitch("interlock");
         if(changingMode||!visibilityStarted||visibilityBusy||visibilityUnsafe)return;
         try{
-            if(restorePending&&Application.Current?.MainWindow?.IsLoaded==true){
-                restorePending=false;
-                if(prefs.Flag("pinned")&&floating==null)ShowMonitor();
-            }
             lockSettings?.Invoke(Busy&&!readOnly);
             long now=clock.ElapsedMilliseconds;
             if(recovering||!Conflict.CanMonitor(monitorWanted,ended,blocked,resetNeeded,Busy)||now<nextProbe)return;

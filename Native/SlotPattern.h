@@ -40,23 +40,14 @@ struct PatternDef {
 };
 
 // BonusFFB PresetPatterns, with 5+R at index zero. See Plugin/Layouts.cs.
-static const std::vector<PatternDef> AllPatterns = {
-    {"5+R",{1,2,3,4,5,0},0},
-    {"R+4",{0,-1,1,2,3,4},SLOT_WALL_LEFT},
-    {"R+5",{0,-1,1,2,3,4,5,-1},SLOT_WALL_LEFT},
-    {"R+6",{0,-1,1,2,3,4,5,6},SLOT_WALL_LEFT},
-    {"R+7",{0,-1,1,2,3,4,5,6,7,-1},SLOT_WALL_LEFT},
-    {"R+8",{0,-1,1,2,3,4,5,6,7,8},SLOT_WALL_LEFT},
-    {"R over 1+3",{0,1,2,3},0},
-    {"R over 1+4",{0,1,2,3,4,-1},0},
-    {"R over 1+5",{0,1,2,3,4,5},0},
-    {"R over 1+6",{0,1,2,3,4,5,6,-1},0},
-    {"R over 1+7",{0,1,2,3,4,5,6,7},0},
-    {"R over 1+8",{0,1,2,3,4,5,6,7,8,-1},0},
-    {"4+R",{1,2,3,4,-1,0},SLOT_WALL_RIGHT},
-    {"6+R",{1,2,3,4,5,6,-1,0},SLOT_WALL_RIGHT},
-    {"7+R",{1,2,3,4,5,6,7,0},SLOT_WALL_RIGHT},
-    {"8+R",{1,2,3,4,5,6,7,8,-1,0},SLOT_WALL_RIGHT}
+static const std::map<int,PatternDef> AllPatterns = {
+    {0,{"5+R",{1,2,3,4,5,0},0}},
+    {1,{"R+4",{0,-1,1,2,3,4},SLOT_WALL_LEFT}},
+    {2,{"R+5",{0,-1,1,2,3,4,5,-1},SLOT_WALL_LEFT}},
+    {3,{"R+6",{0,-1,1,2,3,4,5,6},SLOT_WALL_LEFT}},
+    {12,{"4+R",{1,2,3,4,-1,0},SLOT_WALL_RIGHT}},
+    {13,{"6+R",{1,2,3,4,5,6,-1,0},SLOT_WALL_RIGHT}},
+    {14,{"7+R",{1,2,3,4,5,6,7,0},SLOT_WALL_RIGHT}},
 };
 class Slot {
 public:
@@ -147,7 +138,7 @@ public:
     int shape=0;
     double channelPercent=20;
     double captureRadius() const {return JOY_MIDPOINT*depth_scale*(1.-detent_zone_scale);}
-    double dividerWeight(const Slot&,JoystickValues,double& support);
+    double dividerWeight(const Slot&,JoystickValues);
     double railScale(const Slot& slot,JoystickValues joy);
     double neutralRadius() const {return JOY_MIDPOINT * channelPercent / 100.;}
 

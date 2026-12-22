@@ -2,11 +2,11 @@
 
 **[Watch the ShiftLab AB9 introduction on YouTube](https://youtu.be/2bC125jg7LM)**
 
-**[Download ShiftLab AB9 0.74 for Windows x86](https://github.com/w022a/ShiftLab-AB9/releases/tag/v0.74)** · [Installation and first drive](COMMUNITY-SETUP.md) · [Compatibility](#compatibility) · [Acknowledgements](#acknowledgements)
+**[Download ShiftLab AB9 0.83 for Windows x86](https://github.com/w022a/ShiftLab-AB9/releases/tag/v0.83)** · [Installation and first drive](COMMUNITY-SETUP.md) · [Compatibility](#compatibility) · [Acknowledgements](#acknowledgements)
 
 **[Report a bug](https://github.com/w022a/ShiftLab-AB9/issues/new?template=bug.md)** · **[Request a feature](https://github.com/w022a/ShiftLab-AB9/issues/new?template=feature.md)** · [View existing issues](https://github.com/w022a/ShiftLab-AB9/issues) · **[Research findings](docs/Research.md)**
 
-A SimHub plugin that turns a MOZA AB9 flight base into an H-pattern or sequential shifter that actually works well. Choose from 17 H-patterns, with the most popular racing layouts fine-tuned for a precise shift. Feel the gate and detent, and use clutch and throttle telemetry to change how the lever resists a shift. Game input uses configurable keyboard bindings.
+A SimHub plugin that turns a MOZA AB9 flight base into an H-pattern or sequential shifter that actually works well. Choose from eight H-patterns, with the most popular racing layouts fine-tuned for a precise shift. Feel the gate and detent, and use clutch and throttle telemetry to change how the lever resists a shift. Game input uses configurable keyboard bindings.
 
 > [!WARNING]
 > **Risk of injury and equipment damage. Use ShiftLab AB9 at your own risk.**
@@ -102,18 +102,19 @@ See the [full credits and licence notices](THIRD_PARTY_NOTICES.md) for source re
 
 ---
 
-## Changes in 0.74 since 0.69
+## Changes in 0.83 since 0.74
 
-- Firmer dividers between forward gears give the lever a flatter surface to slide along as you find the next slot.
-- On shorter H-pattern throws, the torque lock spring now targets at most the end of the selected slot. The original 1–3% engagement ramp is retained.
-- The **Default** profile now uses **40% gear retention** and **30% throttle influence**. Upgrading keeps your saved settings.
-- When you open ShiftLab in SimHub, a **View release** link appears beside the version if a newer stable release is available. The check runs in the background at most once every 24 hours. It stays quiet offline. Downloads and installation remain manual.
+- **Gearbox Designer** combines live lever and pedal readings with editable dimensions. Drag the handles to adjust gate, grind and neutral depth, or click a value to type. Hover over a setting to see how it works.
+- **Overall Force** and **Polling** are in the top bar. H-pattern and sequential modes keep separate force levels.
+- **Profiles and layouts** can be changed with forces active. Confirming a profile load releases the forces and automatically re-centres the lever, even when the layout stays the same. Loading while monitoring leaves forces off.
+- **Eight H-patterns plus Sequential** are available. R+4, R+5 and R+6 put reverse at the top left behind a push-through gate. On 5+R/6, set **Sixth From** under **Reverse Lockout**.
+- **Clutch grind** now uses 10–200 Hz. Drag the orange bite marker directly on the clutch meter.
 
-This is the first version with update notifications. Install 0.74 manually to receive notices about future releases.
+**Upgrading from 0.74?** Back up `%LOCALAPPDATA%\ShiftLab` before installing. Check your layout and force level before engaging. Profiles using retired layouts cannot load. Keep a copy of your older profiles for rollback.
 
 ## First drive
 
-Use the 0.74 Windows x86 release ZIP for 32-bit SimHub on 64-bit Windows. Read the [installation and first-drive guide](COMMUNITY-SETUP.md) before enabling output. SimHub is installed separately. Use one AB9 in Flight Simulation mode and disable other controllers that drive its forces.
+Use the 0.83 Windows x86 release ZIP for 32-bit SimHub on 64-bit Windows. Read the [installation and first-drive guide](COMMUNITY-SETUP.md) before enabling output. SimHub is installed separately. Use one AB9 in Flight Simulation mode and disable other controllers that drive its forces.
 
 **Keep the lever path clear and the power cutoff accessible.** Guided starts, mode changes and automatic recovery can move the lever. Test at low gain while stationary. If shutdown is unconfirmed, cut power and investigate.
 
@@ -122,8 +123,8 @@ Map a single press of `ShiftLab.ToggleForces` to engage or stop. Map `ShiftLab.T
 ### Choosing a gearbox
 
 - **5+R** puts reverse below fifth. **5+R/6** uses speed to choose between reverse and sixth in that slot. Existing 5+R profiles keep their shared-slot behaviour under the new name.
-- **4+R, 6+R and 8+R** retain either outer forward gear when you push right towards the reverse column. Return to neutral to access reverse.
-- **Reverse speed lockout** is optional on 4+R, classic 5+R, 6+R and 8+R. It depends on speed telemetry. Without an initial speed reading, reverse remains available.
+- **4+R and 6+R** use a dedicated right-hand reverse column. **R+4, R+5 and R+6** put reverse on the left.
+- **Reverse speed lockout** is optional on those five layouts and classic 5+R. It needs speed telemetry. **7+R** shares the outer column between seventh and reverse and has no speed lockout.
 
 ## Compatibility
 

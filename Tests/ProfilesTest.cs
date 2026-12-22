@@ -10,8 +10,8 @@ internal static class ProfilesTest {
             var prefs=new Preferences(path);
             var profiles=prefs.Cars;
             var initial=Profiles.Snapshot(prefs);
-            test(initial.Count==41&&initial["gain"]==5&&initial["seqGain"]==5&&
-                initial["grindRpm"]==1500&&initial["bite"]==70&&initial["rpm"]==5&&initial["hz"]==150&&
+            test(initial.Count==42&&initial["gain"]==5&&initial["seqGain"]==5&&
+                initial["grindRpm"]==1800&&initial["bite"]==70&&initial["rpm"]==5&&initial["hz"]==150&&
                 initial["push"]==1&&initial["layout"]==Layout.SixR&&initial["seqThrow"]==86&&initial["seqDetent"]==41,
                 "clean installation and preset defaults");
             Profiles.Validate(initial);
@@ -20,21 +20,34 @@ internal static class ProfilesTest {
                 initial["friction"]==0&&initial["damper"]==25&&initial["retention"]==40&&initial["load"]==30,
                 "Nordschleife defaults");
             test(profiles.Names().SequenceEqual(new[]{"Default"}),"clean profile directory");
+            foreach(int savedRpm in new[]{1500,1550,1800,12000}){
+                var copy=Profiles.Snapshot();copy["grindRpm"]=savedRpm;
+                profiles.Save("Frequency",copy,false);
+                test(profiles.Load("Frequency")["grindRpm"]==savedRpm,"frequency profile round-trip "+savedRpm);
+                profiles.Delete("Frequency");
+            }
             test(initial["reverseLock"]==1&&initial["reverseSpeed"]==16&&Layout.All[Layout.SixR].Name=="6+R","6+R defaults");
             bool Lock(double speed,bool prior=false,bool fresh=true)=>Layout.ReverseRequest(13,true,prior,speed,fresh,16);
             test(!Lock(15.99)&&Lock(16)&&Lock(12,true)&&!Lock(11.99,true),"reverse threshold and release hysteresis");
             test(Lock(0,true,false)&&Lock(double.NaN,true)&&!Lock(120,false,false)&&Lock(-30),"stale speed holds state and signed speed supported");
             test(!Layout.ReverseRequest(13,false,true,120,true,16)&&!Layout.ReverseRequest(0,true,true,120,true,16),"reverse lock opt out and 5+R/6 isolation");
-            foreach(int id in new[]{0,16,17}){
+            foreach(int retired in new[]{4,5,6,7,8,9,10,11,15}){
+                var retiredProfile=Profiles.Snapshot();retiredProfile["layout"]=retired;
+                bool rejected=false;
+                try{Profiles.Validate(retiredProfile);}catch(InvalidDataException){rejected=true;}
+                test(rejected,"discontinued profile rejected "+retired);
+            }
+            foreach(var layout in Layout.Menu){
+                int id=Array.IndexOf(Layout.All,layout);
                 var profile=Profiles.Snapshot(prefs);profile["layout"]=id;
                 string name="Pattern "+id;
                 profiles.Save(name,profile,false);
                 int savedLayout=profiles.Load(name)["layout"];
-                test(savedLayout==id&&Layout.All[savedLayout].Name==(id==0?"5+R/6":id==16?"Sequential":"5+R"),"savedLayout pattern "+id);
+                test(savedLayout==id&&Layout.All[savedLayout].Name==layout.Name,"savedLayout pattern "+id);
                 profiles.Delete(name);
             }
             var values=Profiles.Fields.ToDictionary(p=>p.Key,p=>p.Value.Initial==p.Value.Min?p.Value.Max:p.Value.Min);
-            values["seqDown"]=21;values["seqUp"]=9;values["layout"]=Layout.Seq;
+            values["grind"]=2;values["rpm"]=3;values["retention"]=4;values["seqDown"]=21;values["seqUp"]=9;values["layout"]=Layout.Seq;
             profiles.Save("Car – 6+R",values,false);
             var loaded=profiles.Load("Car – 6+R");
             prefs.Set("diagnosticsOpen",1);prefs.Set("pollMs",7);prefs.Set("keys",0);prefs.Set("properties",1);prefs.Set("invert",1);prefs.Set("monitorY",-100);
@@ -56,13 +69,18 @@ internal static class ProfilesTest {
             loaded["gain"]=3;loaded["seqUp"]=loaded["seqDown"];
             test(Rejected(()=>profiles.Save("Bad",loaded,false)),"duplicate sequential bindings rejected");
             var file=Directory.GetFiles(Path.Combine(temp.FullName,"Profiles")).Single();
-            var v4=File.ReadAllLines(file);
-            test(v4[0]=="ShiftLab profile 4"&&v4.Length==42,"save common 41-field profile");
+            var v6=File.ReadAllLines(file);
+            test(v6[0]=="ShiftLab profile 6"&&v6.Length==43&&profiles.Load("Car – 6+R")["vibration"]==0,"muted vibration persists with saved strength");
+            var v4=v6.Where(x=>!x.StartsWith("vibration=")).ToArray();v4[0]="ShiftLab profile 4";
+            File.WriteAllLines(file,v4.Select(x=>x.StartsWith("rpm=")?"rpm=0":x.StartsWith("grind=")?"grind=0":x.StartsWith("retention=")?"retention=0":x.StartsWith("push=")?"push=1":x.StartsWith("torque=")?"torque=1":x));
+            var muted=profiles.Load("Car – 6+R");
+            test(muted["vibration"]+muted["push"]+muted["torque"]==0&&muted["rpm"]>0&&muted["grind"]>0&&muted["retention"]>0,"legacy zeros stay disabled");
+            test(v4[0]=="ShiftLab profile 4"&&v4.Length==42,"legacy 41-field profile");
             foreach(int choice in new[]{0,1,2,3,4}){
                 var v5=v4.Concat(new[]{"sound="+choice,"volume=100"}).ToArray();
                 v5[0]="ShiftLab profile 5";File.WriteAllLines(file,v5);
                 var imported=profiles.Load("Car – 6+R");
-                test(imported.Count==41&&imported.All(pair=>v4.Contains(pair.Key+"="+pair.Value)),"format 5 preserves every active setting "+choice);
+                test(imported.Count==42&&imported["vibration"]==1&&imported.Where(p=>p.Key!="vibration").All(pair=>v4.Contains(pair.Key+"="+pair.Value)),"format 5 preserves every active setting "+choice);
             }
             File.WriteAllLines(file,v4);
             test(profiles.Load("Car – 6+R")["seqGain"]==23,"0.33 profile retained");

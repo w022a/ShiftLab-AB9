@@ -194,7 +194,7 @@ namespace ShiftLab {
 
         Timer timeout=null;
         try{
-            if(IntPtr.Size!=4||SlAbi()!=174)throw new InvalidOperationException("Requires 32-bit SimHub and the matching ShiftLabNative DLL.");
+            if(IntPtr.Size!=4||SlAbi()!=182)throw new InvalidOperationException("Requires 32-bit SimHub and the matching ShiftLabNative DLL.");
             if(cancel||blocked||ended)return;
             close=true;
             DriverEvents.Record(readOnly?"opening monitor":"opening exclusive");
@@ -372,8 +372,8 @@ namespace ShiftLab {
             try{if(close)result=SlClose();}catch{result=0;}
             bool verifiedRelease=false;
             int kind=0;
+            if(nativeFailure&&ok&&result!=0)try{kind=SlRetryKind();}catch{kind=0;}
             if(nativeFailure&&o.mode==2){
-                try{if(ok&&result!=0)kind=SlRetryKind();}catch{kind=0;}
                 var label=DateTime.Now.ToString("HH:mm:ss")+" • "+finish.Split('|')[0].Trim();
                 if(cycle.count==0||kind==0)cycle.cause=label;
                 interruption=label+" • release "+result;
@@ -410,6 +410,11 @@ namespace ShiftLab {
                     }
                     status=finish+(last.Length==0?"":"\nLast running sample\n"+last);
                 }
+            }
+            if(RecoveryCycle.MonitorOnly(readOnly,kind,ok&&(result==1||result==3||result==2&&verifiedRelease),
+                stalled||blocked||recovering||visibilityUnsafe||ended||!monitorWanted)){
+                resetNeeded=false;
+                if(!finish.Contains("AB9 input only"))status="Waiting for AB9 • monitoring will resume with forces off";
             }
             modeReleaseConfirmed=ok&&result==1&&!nativeFailure&&!stalled&&!blocked&&finish=="Stopped";
             cleanRelease=ok&&!blocked&&!recovering&&!stalled&&

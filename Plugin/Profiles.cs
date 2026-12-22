@@ -7,8 +7,11 @@ using System.Linq;
 
 namespace ShiftLab {
  internal sealed class Profiles {
+    // Store the original RPM value, including legacy fractional-Hz ticks.
+    internal static double GrindHz(int rpm)=>rpm/60.0;
+    internal static int GrindRpm(double hz)=>(int)Math.Round(hz*60);
     internal const string BuiltIn="Default";
-    const string Header="ShiftLab profile 4";
+    const string Header="ShiftLab profile 6";
     readonly string folder;
     internal Profiles(string parent){folder=Path.Combine(parent,"Profiles");}
     internal sealed class Field {
@@ -28,9 +31,10 @@ namespace ShiftLab {
         {"speed",new Field(1,80,16)},
         {"bite",new Field(1,100,70)},
         {"grind",new Field(0,100,100)},
-        {"grindRpm",new Field(600,6000,1500)},
+        {"grindRpm",new Field(600,12000,1800)},
         {"retention",new Field(0,100,40)},
         {"load",new Field(0,100,30)},
+        {"vibration",new Field(0,1,1)},
         {"rpm",new Field(0,100,5)},
         {"hz",new Field(20,200,150)},
         {"influence",new Field(0,100,0)},
@@ -60,8 +64,19 @@ namespace ShiftLab {
         {"friction",new Field(0,100,0)},
     };
     internal static Dictionary<string,int> Snapshot(Preferences prefs=null){
-        return Fields.ToDictionary(x=>x.Key,x=>prefs==null?x.Value.Initial:
+        var values=Fields.ToDictionary(x=>x.Key,x=>prefs==null?x.Value.Initial:
             prefs.Get(x.Key,x.Value.Initial,x.Value.Min,x.Value.Max));
+        if(!Layout.Supported(values["layout"]))values["layout"]=Layout.SixR;
+        Normalize(values);
+        return values;
+    }
+    static void Normalize(Dictionary<string,int> values){
+        void Upgrade(string id,string flag){
+            if(values[id]!=0)return;
+            values[flag]=0;
+            values[id]=Fields[id].Initial;
+        }
+        Upgrade("rpm","vibration");Upgrade("grind","push");Upgrade("retention","torque");
     }
     internal static bool CanLoad(bool active,bool pending,bool fault,bool closed)
         => !active&&!pending&&!fault&&!closed;
@@ -69,6 +84,7 @@ namespace ShiftLab {
     internal static void Validate(Dictionary<string,int> values){
         if(values.Count!=Fields.Count||Fields.Any(x=>!values.TryGetValue(x.Key,out int n)||!x.Value.Accept(n)))
             throw new InvalidDataException("Incomplete or out-of-range profile.");
+        if(!Layout.Supported(values["layout"]))throw new InvalidDataException("This profile uses a discontinued shift pattern.");
         if(values["channel"]>MaxChannel(values["depth"],values["size"]))
             throw new InvalidDataException("Neutral channel too wide for this slot depth and detent size.");
         if(values["seqDown"]==values["seqUp"])throw new InvalidDataException("Choose different sequential keys.");
@@ -104,12 +120,13 @@ namespace ShiftLab {
         var path=FileFor(name);
         if(new FileInfo(path).Length>16384)throw new InvalidDataException("Profile too large.");
         string[] lines=File.ReadAllLines(path);
-        int oldCount=Fields.Count;
+        int oldCount=Fields.Count-1;
         bool legacy=lines.Length==oldCount&&lines[0]=="ShiftLab profile 1";
         bool v2=lines.Length==oldCount+2&&lines[0]=="ShiftLab profile 2";
         bool v3=lines.Length==oldCount+2&&lines[0]=="ShiftLab profile 3";
-        bool v5=lines.Length==Fields.Count+3&&lines[0]=="ShiftLab profile 5";
-        if(!legacy&&!v2&&!v3&&!v5&&(lines.Length!=Fields.Count+1||lines[0]!=Header))throw new InvalidDataException("Unsupported profile format.");
+        bool v5=lines.Length==oldCount+3&&lines[0]=="ShiftLab profile 5";
+        bool v4=lines.Length==oldCount+1&&lines[0]=="ShiftLab profile 4";
+        if(!legacy&&!v2&&!v3&&!v5&&!v4&&(lines.Length!=Fields.Count+1||lines[0]!=Header))throw new InvalidDataException("Unsupported profile format.");
         var values=new Dictionary<string,int>();
         if(legacy)foreach(var key in new[]{"reverseLock","reverseSpeed"})values.Add(key,Fields[key].Initial);
         foreach(var line in lines.Skip(1)){
@@ -126,7 +143,11 @@ namespace ShiftLab {
             if(!values.Remove("bias")||values.ContainsKey("shape"))throw new InvalidDataException("Invalid legacy profile.");
             values.Add("shape",0);
         }
-        Validate(values);return values;
+        if(legacy||v2||v3||v4||v5){
+            if(values.ContainsKey("vibration"))throw new InvalidDataException("Invalid legacy vibration field.");
+            values.Add("vibration",1);
+        }
+        Validate(values);Normalize(values);return values;
     }
     internal void Delete(string name){File.Delete(FileFor(name));}
  }

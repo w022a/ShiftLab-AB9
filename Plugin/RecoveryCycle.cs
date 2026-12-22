@@ -17,8 +17,10 @@ namespace ShiftLab {
         active=true;count=0;interrupted=0;
     }
     internal static bool Eligible(bool enabled,bool active,int kind,bool released,bool stop,bool fault){
-        return enabled&&active&&kind>=1&&kind<=3&&released&&!stop&&!fault;
+        return enabled&&active&&(kind==1||kind==3)&&released&&!stop&&!fault;
     }
+    internal static bool MonitorOnly(bool input,int kind,bool released,bool unsafeState)=>
+        released&&!unsafeState&&(kind==2||input&&kind==1);
     internal int Next(long now){
         if(count==0)interrupted=now;
         count++;

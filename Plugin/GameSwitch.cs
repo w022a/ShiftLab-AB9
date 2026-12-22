@@ -28,7 +28,6 @@ namespace ShiftLab {
         bool requested=Busy&&!readOnly&&!cancel&&
            ((connected&&lastSample?.sample.phase==0)||(autoPending&&handoff==null));
         ended=true;cancel=true;sender.Flush();
-        CloseMonitor();
         bool joined=worker?.Join(1500)??true;
         prefs.Finish();
         bool clean=joined&&cleanRelease&&!connected&&Volatile.Read(ref claimed)==0;

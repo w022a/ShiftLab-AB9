@@ -16,7 +16,7 @@ struct IDirectInputEffect;
 using ULONGLONG=unsigned long long;using HWND=int;using BOOL=int;
 enum { S_OK=0, E_FAIL=-1,E_ABORT=-2,DIERR_OTHERAPPHASPRIO=-15,E_HANDLE=-11,E_INVALIDARG=-3,DI_DOWNLOADSKIPPED=2,
 DIERR_UNSUPPORTED=-4,DIERR_DEVICEFULL=-5,DIERR_INVALIDPARAM=-6,DIERR_NOTEXCLUSIVEACQUIRED=-7,DIERR_NOTACQUIRED=-8,
-DIERR_INPUTLOST=-9,DIERR_NOTDOWNLOADED=-10, DIENUM_CONTINUE=1, DIEP_GAIN=4,DIEGES_PLAYING=1,DISFFC_STOPALL=1,DISFFC_RESET=2,
+DIERR_UNPLUGGED=-21,DIERR_NOTFOUND=-22,DIERR_INPUTLOST=-9,DIERR_NOTDOWNLOADED=-10, DIENUM_CONTINUE=1, DIEP_GAIN=4,DIEGES_PLAYING=1,DISFFC_STOPALL=1,DISFFC_RESET=2,
 DIGFFS_DEVICELOST=1,DIGFFS_POWEROFF=2,DIGFFS_SAFETYSWITCHOFF=4,DIGFFS_USERFFSWITCHOFF=8,DIGFFS_ACTUATORSOFF=16,DIGFFS_PAUSED=32,DIGFFS_STOPPED=64,
 DIRECTINPUT_VERSION=1,IID_IDirectInput8W,DI8DEVCLASS_GAMECTRL,DIEDFL_ATTACHEDONLY=1,DIEDFL_FORCEFEEDBACK=256,
 DISCL_BACKGROUND,DISCL_EXCLUSIVE,DISCL_NONEXCLUSIVE,DIPH_DEVICE,DIPROPAUTOCENTER_OFF,DIPROP_AUTOCENTER,
@@ -102,6 +102,22 @@ static void gainSweep(){
       }while(data.gain!=target);
       if(target==1)assert(ticks==1);
    }
+   int prev=axisY;
+   auto move=[&](int y){axisY=y;ms+=5;assert(SlStep(&options,100,0,0,0,20000,&data)==1);};
+   move(32767);
+   if(seq){
+      move(45000);assert(data.ready&&!data.gear);
+      options.depth=20;options.size=40;options.reset=85;
+      move(45000);assert(data.geometryPending&&!data.gear&&opt.depth==86);
+      move(32767);assert(!data.geometryPending&&!data.gear&&opt.depth==20&&opt.reset==85&&opt.size==40);
+      move(45000);assert(data.gear==1);
+      std::cout<<"PASS shortening throw mid-stroke emits no gear until new stroke after centre\n";
+   }else{
+      options.channel=38;move(32767);assert(core->pattern.channelPercent==38);
+      options.channel=30;move(32767);assert(core->pattern.channelPercent==30&&data.neutral);
+      std::cout<<"PASS neutral channel adjusts during active output without reopening\n";
+   }
+   axisY=prev;
    assert(SlClose()==1);
    std::cout<<"PASS live "<<(seq?"sequential":"H-pattern")<<" gain 1/100/1/50/100/5 reaches all allocated channels via software scaling\n";
  }
@@ -140,7 +156,10 @@ int main(){
    mockId=0x1000346e;
  }
  std::cout<<"PASS visible and hidden AB9 identity checks and rejection of mismatched hardware IDs\n";
- assert(SlAbi()==174);
+ assert(SlAbi()==182);
+ {Options f{2,5,100,100,50,30,15,75,39,100,5};assert(f.grindRpm==1800);for(int n:{599,600,1800,12000,12001}){f.grindRpm=n;assert(acceptable(f)==(n>=600 && n<=12000));}std::cout<<"PASS grind range guard and 30 Hz default\n";}
+ for(auto error:{DIERR_UNPLUGGED,DIERR_NOTFOUND}){code=error;assert(SlRetryKind()==2);}
+ code=S_OK;std::cout<<"PASS physical disconnection classified separately from transient loss\n";
  Options monitor=o;monitor.mode=monitor.gain=0;noFFB=true;
  for(int scenario=0;scenario<3;scenario++){
     unplugged=scenario==1;mockId=scenario==2?0x1002346e:0x1000346e;
@@ -197,8 +216,8 @@ int main(){
        shift(x,32767+dir*(radius+d),0,0);
        auto support=sent("detentSpring");
        assert(!support.lOffset && !support.lDeadBand && !s.grind);
-       assert(support.lPositiveCoefficient==-60*s.gain && support.lNegativeCoefficient==-60*s.gain);
-       assert(support.dwPositiveSaturation==25u*s.gain && support.dwNegativeSaturation==25u*s.gain);
+       assert(support.lPositiveCoefficient==0 && support.lNegativeCoefficient==0);
+       assert(support.dwPositiveSaturation==0 && support.dwNegativeSaturation==0);
     }
  }
  std::cout<<"PASS gain-scaled edge output and no mechanical resistance switching across four divider boundaries\n";
@@ -219,7 +238,7 @@ int main(){
  std::cout<<"PASS SlStep seated fifth through full sweep with lock off, raw X and normal 5 to 6\n";
  shift(32767,32767,0,0);shift(65535,32767,0,0);shift(65535,65534,0,-1);
  assert(SlClose()==1);
- for(int id:{12,13,15,ClassicFiveR}){
+ for(int id:{12,13,ClassicFiveR}){
     axisX=axisY=32767;o.layout=id;open();
     int x=int(std::lround(core->pattern.slotPositionAsJoystick(core->pattern.slot_list[core->pattern.slot_list.size()-3])));
     shift(x,32767,1,0);
@@ -229,7 +248,7 @@ int main(){
     shift(x,32767,0,0);shift(65535,32767,0,0);shift(65535,64000,0,-1);
     assert(SlClose()==1);
  }
- std::cout<<"PASS 4/5/6/8+R lock signals, gear results and raw axes through SlStep\n";
+ std::cout<<"PASS 4/5/6+R lock signals, gear results and raw axes through SlStep\n";
  o.layout=0;axisX=axisY=32767;
  std::cout<<"PASS SlStep 6+R high-speed 4 to 5 and 6, raw coordinates, unchanged channel count, reverse restored\n";
  StallGate held{true,100,32000,3000,3,0};
@@ -426,7 +445,7 @@ int main(){
    assert(s.phase==3&&startup.goal==21845);
    while(axisY>28067){axisY=std::max(28067,axisY-100);assert(tick()==1&&s.phase==3);}
    axisY=point.second;
-   assert(!tick()&&guideAbort&&!dev&&!assist&&stage.find("left neutral band phase 3")!=std::string::npos);
+   assert(!tick()&&guideAbort&&!dev&&!assist&&stage.find("left neutral channel phase 3")!=std::string::npos);
    std::cout<<"PASS observed boundary abort "<<stage<<"\n";
    SlClose();
  }

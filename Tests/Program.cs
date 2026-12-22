@@ -16,6 +16,10 @@ class Program {
     Console.WriteLine("PASS "+name);
  }
  static void Main(){
+    bool preserved=true;
+    for(int n=600;n<=12000;n++)preserved &= Profiles.GrindRpm(Profiles.GrindHz(n))==n;
+    Test(preserved,"All 11401 grind RPM values survive Hz display and profile reload conversion");
+    Test(Profiles.GrindHz(1800)==30 && Profiles.GrindRpm(10)==600 && Profiles.GrindRpm(200)==12000,"Grind frequency default and limits");
     BaseTests.Run(Test);
     ReleaseTests.Run(Test);
     Host.CheckActions(Test);
@@ -58,8 +62,12 @@ class Program {
     cycle.Running();Test(cycle.Next(20000)==1000&&cycle.interrupted==20000,"reset backoff after successful guide");
     for(int i=0;i<32;i++)for(int kind=0;kind<=4;kind++){
         bool actual=RecoveryCycle.Eligible((i&1)!=0,(i&2)!=0,kind,(i&4)!=0,(i&8)!=0,(i&16)!=0);
-        if(actual!=(i==7&&kind>=1&&kind<=3))throw new Exception("recovery eligibility mismatch");
+        if(actual!=(i==7&&(kind==1||kind==3)))throw new Exception("recovery eligibility mismatch");
     }
+    Test(RecoveryCycle.MonitorOnly(false,2,true,false)&&RecoveryCycle.MonitorOnly(true,1,true,false)&&
+        !RecoveryCycle.MonitorOnly(false,1,true,false)&&!RecoveryCycle.MonitorOnly(true,2,false,false)&&
+        !RecoveryCycle.MonitorOnly(true,2,true,true)&&!RecoveryCycle.MonitorOnly(true,0,true,false),
+        "removed device resumes input only after verified release, no bypass for faults");
     Test(true,"160 combinations of release, activation, preference, cancellation, fault and reason");
     Test(prefs.PollMs()==5,"new delay 5 ms");
     for(int n=0;n<3;n++){
@@ -90,7 +98,7 @@ class Program {
         Test(!Conflict.CanMonitor(j!=0,j==1,j==2,j==3,j==4),"inhibit monitoring during "+new[]{"disconnect","exit","uncertain stop","fault","active session"}[j]);
     }
 
-    for(int id=0;id<Layout.All.Length;id++)
+    for(int id=0;id<Layout.All.Length;id++)if(Layout.Supported(id))
         Test(new BonusAzomKeySink(new KeyboardSender(),id).Hold==(id!=Layout.Seq),"fixed key policy "+Layout.All[id].Name);
     var exitKeys=new KeyboardSender();
     var release=new BonusGearKeyboardRouter(new BonusAzomKeySink(exitKeys,13));
@@ -140,17 +148,17 @@ class Program {
     r.Enable();r.OnGear(0,0,false);
     for(int i=1;i<=5;i++){r.OnGear(i,0,false);Thread.Sleep(35);r.Tick();Test(k.Events.EndsWith(i+"+"),"H key held beyond 30 ms "+i);r.OnGear(0,0,false);}
     Test(k.Events.EndsWith("1+1-2+2-3+3-4+4-5+5-"),"hold and release 1 to 5");
-    Test(System.Runtime.InteropServices.Marshal.SizeOf<Options>()==100 && System.Runtime.InteropServices.Marshal.SizeOf<Sample>()==136,"native ABI sizes");
-    Test(Layout.All.Length==18 && Layout.All[0].Name=="5+R/6" && Layout.All[13].Slots=="123456XR","preset count and 6+R positions");
-    Test(Layout.Menu[0]==Layout.All[17]&&Layout.Menu[0].Name=="5+R"&&Layout.Menu[1]==Layout.All[0]&&Layout.Menu[17]==Layout.All[16],"classic and shared adjacent, sequential last");
+    Test(System.Runtime.InteropServices.Marshal.SizeOf<Options>()==100 && System.Runtime.InteropServices.Marshal.SizeOf<Sample>()==140,"native ABI sizes");
+    Test(string.Join(",",Array.ConvertAll(Layout.Menu,x=>x.Name))=="4+R,5+R,5+R/6,6+R,7+R,R+4,R+5,R+6,Sequential","sorted layouts");
     for(int i=0;i<18;i++){
-        bool enabled=i==12||i==13||i==15||i==17;
+        if(!Layout.Supported(i)){Test(Layout.LastH(i)==13,"retired layout fallback");continue;}
+        bool enabled=i==12||i==13||i==17||(i>=1&&i<=3);
         Test(Layout.ReverseRequest(i,true,false,16,true,16)==enabled&&Layout.ReverseRequest(i,true,true,12,true,16)==enabled&&
             !Layout.ReverseRequest(i,true,true,11,true,16)&&!Layout.ReverseRequest(i,false,true,50,true,16)&&
             Layout.ReverseRequest(i,true,true,0,false,16)==enabled,"speed lock and stale telemetry "+i);
         Test(Array.IndexOf(Layout.Menu,Layout.All[i])>=0&&Layout.LastH(i)==(i==16?13:i),"profile to menu and mode toggle "+i);
     }
-    foreach(var layout in Layout.All){
+    foreach(var layout in Layout.Menu){
         if(layout.Name=="Sequential"){Test(layout.Slots=="-+","sequential option");continue;}
         Test(layout.Slots.Length%2==0 && layout.Slots.Split('R').Length==2 &&
             (layout.Wall==0||layout.Wall==1&&(layout.Slots.EndsWith("XR")||layout.Slots=="1234567R")||layout.Wall==-1&&layout.Slots.StartsWith("RX")),layout.Name+" display and reverse wall");
@@ -174,7 +182,7 @@ class Program {
     Test(dedicated.Events=="9+9-9+","dedicated reverse with high or missing speed");
     route.OnGear(0,0,false,true);route.OnGear(7,0,false,false);
     route.OnGear(0,0,false,true);route.OnGear(8,0,false,false);route.Disable();
-    Test(dedicated.Events=="9+9-9+9-7+7-8+8-","7th and 8th distinct from reverse, release on stop");
+    Test(dedicated.Events=="9+9-9+9-7+7-","7th distinct from reverse, reject 8th, release on stop");
     Test(Conflict.CanArmButton(true,false,false,20),"fresh mapped press accepted during monitoring");
     Test(!Conflict.CanArmButton(false,false,false,20),"disconnected rejects activation");
     Test(!Conflict.CanArmButton(true,true,false,20)&&!Conflict.CanArmButton(true,false,true,20)&&!Conflict.CanArmButton(true,false,false,501),"fault, STOP and delayed presses rejected");

@@ -1,0 +1,23 @@
+0.75 and 0.76 offline driver comparisons, simulated inputs only.
+6+R, 100% width, 90% depth, 38% neutral, 5 ms step, gain settled. No gear or grind events.
+2000 ticks per run. Values are SetParameters calls on slotSpring and detentSpring.
+X = 57000 and above held fixed with Y alternating 20316/20315 at reverse.
+For X values 0, 950, 1750 the number represents lateral amplitude around 32767 with Y amplitude 1300 around 20316, period 1 second.
+Gain / X / old slot / old detent / new slot / new detent
+100 0 0 0 0 0
+100 950 0 0 0 0
+100 1750 930 1120 930 0
+100 57000 1999 0 0 0
+100 59000 1999 0 0 0
+100 60000 1999 0 0 0
+100 62000 1999 0 0 0
+100 65535 1999 0 0 0
+60 0 0 0 0 0
+60 950 0 0 0 0
+60 1750 910 1120 910 0
+60 57000 1999 0 0 0
+60 59000 1999 0 0 0
+60 60000 1999 0 0 0
+60 62000 1999 0 0 0
+60 65535 1999 0 0 0
+CrossColumn, FastDownshift, CentreShift and CentreGuard replay outputs matched 0.75 byte for byte. These tests do not model hardware stability.

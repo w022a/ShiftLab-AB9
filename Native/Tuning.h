@@ -3,20 +3,28 @@
 constexpr int SeqLayout=16, ClassicFiveR=17;
 struct Options {
  int mode,gain,width,depth,position,centre,resistance,detent,zone,grind,rpm;
- int size=25,bias=0,damper=0,inertia=0,friction=0,grindRpm=1500,assist=0;
+ int size=25,bias=0,damper=0,inertia=0,friction=0,grindRpm=1800,assist=0;
  int longitudinal=20,channel=20,retention=0,load=40,layout=0,reset=50,shape=0;
 };
 inline bool valid(int n,int lo,int hi){return n>=lo&&n<=hi;}
 inline bool acceptable(const Options& o){
- return (o.mode==0||o.mode==2)&&valid(o.reset,10,85)&&valid(o.layout,0,ClassicFiveR)&&valid(o.gain,0,100)&&(o.mode==0)==(o.gain==0)&&
+ return (o.mode==0||o.mode==2)&&valid(o.reset,10,85)&&(valid(o.layout,0,3)||valid(o.layout,12,14)||o.layout==SeqLayout||o.layout==ClassicFiveR)&&valid(o.gain,0,100)&&(o.mode==0)==(o.gain==0)&&
  valid(o.width,60,100)&&valid(o.depth,o.layout==SeqLayout?20:65,100)&&valid(o.position,0,100)&&
  valid(o.centre,0,100)&&valid(o.resistance,0,100)&&valid(o.detent,0,100)&&valid(o.zone,10,45)&&
  valid(o.grind,0,100)&&valid(o.rpm,0,100)&&valid(o.size,5,40)&&valid(o.bias,-15,15)&&valid(o.shape,0,3)&&
- valid(o.damper,0,100)&&valid(o.inertia,0,100)&&valid(o.friction,0,100)&&valid(o.grindRpm,600,6000)&&valid(o.assist,0,1)&&valid(o.longitudinal,0,100)&&valid(o.retention,0,100)&&valid(o.load,0,100)&&valid(o.channel,5,45)&&
+ valid(o.damper,0,100)&&valid(o.inertia,0,100)&&valid(o.friction,0,100)&&valid(o.grindRpm,600,12000)&&valid(o.assist,0,1)&&valid(o.longitudinal,0,100)&&valid(o.retention,0,100)&&valid(o.load,0,100)&&valid(o.channel,5,45)&&
  (o.layout==SeqLayout||o.channel+5<=o.depth*(100-o.size)/100);
 }
 inline int seqThreshold(const Options& o){return 32767*o.depth*(100-o.size)/10000;}
 inline int seqReset(const Options& o){return seqThreshold(o)*o.reset/100;}
+// A new threshold must never cross the lever during a sequential stroke.
+// Use this poll, not a delayed UI sample, and require both reset zones.
+inline bool deferStroke(Options& next,const Options& current,int y){
+ if(current.mode!=2||current.layout!=SeqLayout||next.layout!=SeqLayout||
+    (next.depth==current.depth&&next.size==current.size&&next.reset==current.reset))return false;
+ if(std::abs(y-32767)<=std::min(seqReset(current),seqReset(next)))return false;
+ next.depth=current.depth;next.size=current.size;next.reset=current.reset;return true;
+}
 inline int windowY(const Options& o){return o.layout==SeqLayout?std::min(4000,seqThreshold(o)-250):std::min(4000,32767*o.channel/100-200);}
 // Only the optional guide uses this path. Target motion is limited by
 // elapsed time AND measured progress. Never advance against a stalled lever.
@@ -53,7 +61,7 @@ struct Startup {
    if(dtUs>=50000){watchX=x;watchY=y;watchUs=positionUs;}
    int dy=std::abs(y-32767),dx=std::abs(x-goal);
    if(phase==1 && std::abs(x-origin)>3800)return deviate("lateral drift during withdrawal");
-   if(phase!=1 && dy>tolerance+700)return deviate("left neutral band");
+   if(phase!=1 && dy>tolerance+700)return deviate("left neutral channel");
    if(std::abs(x-tx)>4800)return deviate("X target error");
    if(std::abs(y-ty)>4800)return deviate("Y target error");
    int distance=phase==1?dy:dx;

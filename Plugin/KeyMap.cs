@@ -4,8 +4,8 @@ using System.Collections.Generic;
 namespace ShiftLab {
  internal sealed class KeyMap {
     internal const int Neutral=11; // Append to preserve the existing preference indices.
-    internal static readonly string[] Labels={"Reverse","Gear 1","Gear 2","Gear 3","Gear 4","Gear 5","Gear 6","Gear 7","Gear 8","Push • downshift","Pull • upshift","Neutral"};
-    internal static readonly int[] Defaults={57,49,50,51,52,53,54,55,56,219,221,48};
+    internal static readonly string[] Labels={"Reverse","Gear 1","Gear 2","Gear 3","Gear 4","Gear 5","Gear 6","Gear 7","","Push • downshift","Pull • upshift","Neutral"};
+    internal static readonly int[] Defaults={57,49,50,51,52,53,54,55,0,219,221,48};
     internal readonly int[] Codes;
     internal KeyMap(int[] codes=null){Codes=(int[])(codes??Defaults).Clone();}
     // Store physical Windows virtual keys. OEM characters vary by keyboard layout.
@@ -42,7 +42,7 @@ namespace ShiftLab {
         if(down!=25||up!=0){c[9]=old[down];c[10]=old[up];}
         // Explicitly saved maps, including an old saved default, take priority.
         if(prefs.Get("binding0",-1,0,255)>=0)c[Neutral]=0;
-        for(int i=0;i<c.Length;i++)c[i]=prefs.Get("binding"+i,c[i],0,255);
+        for(int i=0;i<c.Length;i++)if(i!=8)c[i]=prefs.Get("binding"+i,c[i],0,255);
         // A damaged global map must never route two gears to the same key.
         return Error(c)==""?new KeyMap(c):new KeyMap();
     }

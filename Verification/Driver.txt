@@ -1,8 +1,12 @@
 PASS scaled asymmetric spring, saturation, vibration and pushback preserve geometry and timing
 PASS original guide gain timing, master limit and progress reset
+PASS neutral channel adjusts during active output without reopening
 PASS live H-pattern gain 1/100/1/50/100/5 reaches all allocated channels via software scaling
+PASS shortening throw mid-stroke emits no gear until new stroke after centre
 PASS live sequential gain 1/100/1/50/100/5 reaches all allocated channels via software scaling
 PASS visible and hidden AB9 identity checks and rejection of mismatched hardware IDs
+PASS grind range guard and 30 Hz default
+PASS physical disconnection classified separately from transient loss
 PASS monitoring skips reset and onboard configuration
 PASS AB9 input only vs absent or different controller, no acquisition or motor start
 PASS state-only axes and RPM 20 ms coalescing, immediate silence and mixed expiry durations
@@ -10,7 +14,7 @@ PASS gain-scaled edge output and no mechanical resistance switching across four 
 PASS SlStep holds second on lateral travel, divider blocks gear output in both directions
 PASS SlStep retains 5 through lateral and depth rebound and accepts 6 after one neutral sample
 PASS SlStep seated fifth through full sweep with lock off, raw X and normal 5 to 6
-PASS 4/5/6/8+R lock signals, gear results and raw axes through SlStep
+PASS 4/5/6+R lock signals, gear results and raw axes through SlStep
 PASS SlStep 6+R high-speed 4 to 5 and 6, raw coordinates, unchanged channel count, reverse restored
 PASS seated Y tolerance, strict lateral, gear, neutral and unseated checks
 PASS same identity guided reopen, refusal of wrong identity or direct start
@@ -36,8 +40,8 @@ PASS edge replay layout 16 Y direction 1 full resettle with support
 PASS edge replay layout 16 X direction 1 full resettle with support
 PASS 22441/28290 sustained drift still stalls safely
 PASS 22441/28290 transient waits for full resettle with guide held
-PASS observed boundary abort guide deviated - left neutral band phase 3 xy 21297,28024 target 21845,32767 originX 21297 best 548 support 40/100%
-PASS observed boundary abort guide deviated - left neutral band phase 3 xy 21277,28066 target 21845,32767 originX 21277 best 568 support 40/100%
+PASS observed boundary abort guide deviated - left neutral channel phase 3 xy 21297,28024 target 21845,32767 originX 21297 best 548 support 40/100%
+PASS observed boundary abort guide deviated - left neutral channel phase 3 xy 21277,28066 target 21845,32767 originX 21277 best 568 support 40/100%
 PASS excess handover drift and sustained out-of-window position abort
 PASS handover rejects drift, status error and silent spring, accepts explicit Stop
 PASS continuous motion cancels after five seconds with no force starts

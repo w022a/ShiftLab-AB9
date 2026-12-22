@@ -1,0 +1,1 @@
+PASS all 17 forward pairs across 7 H geometries, both directions, all shapes, reachable sides, expiry, sweep, walls and capture

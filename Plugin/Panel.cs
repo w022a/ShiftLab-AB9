@@ -12,15 +12,20 @@ namespace ShiftLab {
     Control savedPanel;
     public Control GetWPFSettingsControl(PluginManager manager){
         if(savedPanel!=null)return savedPanel;
-        var root=new DockPanel{Margin=new Thickness(16)};
+        var root=new DockPanel{Background=Blueprint(),VerticalAlignment=VerticalAlignment.Top,Margin=new Thickness(6)};
+        root.SetValue(TextBlock.FontFamilyProperty,Body);
         var head=new StackPanel();
         DockPanel.SetDock(head,Dock.Top);root.Children.Add(head);
         TextBlock Text(Panel p,string text,int size=14){
-            var t=new TextBlock{Text=text,TextWrapping=TextWrapping.Wrap,FontSize=size,Margin=new Thickness(2,4,2,4)};
+            var t=new TextBlock{Foreground=Brushes.AliceBlue,Text=text,TextWrapping=TextWrapping.Wrap,FontSize=size,Margin=new Thickness(2,4,2,4)};
             p.Children.Add(t);return t;
         }
-        var titleRow=new WrapPanel();head.Children.Add(titleRow);
-        Text(titleRow,"SHIFT LAB    /    AB9     •     "+ReleaseCheck.Installed.ToString(2),18).FontWeight=FontWeights.Bold;
+        var header=new DockPanel();
+        var actions=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right};
+        DockPanel.SetDock(actions,Dock.Right);header.Children.Add(actions);
+        var titleRow=new WrapPanel();header.Children.Add(titleRow);
+        head.Children.Add(new Border{Child=header,BorderBrush=BrushFor(18,137,154),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(6),Padding=new Thickness(6),Background=Night});
+        Brand(titleRow);
         var notice=Text(titleRow,"");
         notice.Margin=new Thickness(20,6,2,4);
         notice.Visibility=Visibility.Collapsed;
@@ -45,15 +50,15 @@ namespace ShiftLab {
             finally{checking=false;}
         }
         root.IsVisibleChanged+=(s,e)=>ShowRelease();
-        var bar=new WrapPanel();head.Children.Add(bar);
+        
         Button Btn(Panel p,string name,Action action,bool stop=false){
-            var b=new Button{Content=name,Padding=new Thickness(10,7,10,7),Margin=new Thickness(0,3,6,3)};
-            if(stop){b.Background=Brushes.Firebrick;b.Foreground=Brushes.White;}
+            var b=new Button{Content=name.ToUpperInvariant(),Padding=new Thickness(10,7,10,7),Margin=new Thickness(0,3,6,3)};
+            StyleButton(b,stop?Danger:null);
             b.Click+=(s,e)=>{try{action();}catch(Exception ex){status=ex.Message;}};p.Children.Add(b);return b;
         }
-        Btn(bar,"STOP output",Stop,true);
-        Btn(bar,"Pin monitor",ShowMonitor);
-        var statusPanel=new StackPanel{Background=new SolidColorBrush(Color.FromRgb(20,38,55)),Margin=new Thickness(0,4,0,4)};
+        
+        
+        var statusPanel=new StackPanel{Background=Brushes.Transparent,Margin=new Thickness(0,4,0,4)};
         head.Children.Add(statusPanel);
         var summary=new DockPanel();
         statusPanel.Children.Add(summary);
@@ -63,92 +68,181 @@ namespace ShiftLab {
         System.Windows.Automation.AutomationProperties.SetName(expand,"Diagnostics");
         DockPanel.SetDock(expand,Dock.Right);
         summary.Children.Add(expand);
-        var live=Text(summary,CompactStatus());
-        live.Background=new SolidColorBrush(Color.FromRgb(20,38,55));live.Foreground=Brushes.Aquamarine;
-        live.Padding=new Thickness(9);live.MinHeight=52;
+        var pollingRow=new WrapPanel{VerticalAlignment=VerticalAlignment.Center};
+        
+        var updateStatus=StatusDisplay(summary);
         var body=new Grid();
-        body.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(46,GridUnitType.Star)});
-        body.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(54,GridUnitType.Star)});
+        body.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(63,GridUnitType.Star)});
+        body.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(37,GridUnitType.Star)});
         var map=new Diagram(this);
-        var side=new StackPanel{Margin=new Thickness(0,6,15,0)};
-        side.Children.Add(new Viewbox{Child=map,Stretch=Stretch.Uniform,MaxHeight=355});
-        var sideScroll=new ScrollViewer{Content=side,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
-        body.Children.Add(sideScroll);
-        var settingsPanel=new StackPanel{Margin=new Thickness(6)};
-        var scroll=new ScrollViewer{Content=settingsPanel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
-        Grid.SetColumn(scroll,1);body.Children.Add(scroll);root.Children.Add(body);
-        var target=side;
+        var stage=new Canvas{Width=816,Height=718,Background=Brushes.Transparent};
+        Place(stage,map,0,0);
+        var guide=new Guide(map,this);Place(stage,guide,0,460);
+        body.Children.Add(new Viewbox{Child=stage,Stretch=Stretch.Uniform,VerticalAlignment=VerticalAlignment.Top});
+        var settingsPanel=new StackPanel{Margin=new Thickness(12,0,12,0)};
+        var scroll=new ScrollViewer{Content=settingsPanel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Background=BrushFor(6,22,34)};
+        Grid.SetColumn(scroll,1);body.Children.Add(scroll);
+
+        root.Children.Add(body);
+        var target=settingsPanel;
         void Title(string name){
-            var title=Text(target,name,16);
-            if(name=="Profile"||name=="DirectInput visibility")SettingHelp.Label(title,name);
-            title.FontWeight=FontWeights.SemiBold;
-            title.Margin=new Thickness(0,10,0,5);
-            title.Foreground=new SolidColorBrush(Color.FromRgb(87,225,202));
+            var section=new DockPanel{Background=Slate,Margin=new Thickness(0,7,0,3)};
+            section.Children.Add(Symbol(name));
+            target.Children.Add(section);
+            var title=Text(section,name.ToUpperInvariant(),16);
+            title.FontFamily=Display;title.FontWeight=FontWeights.Bold;
+            title.Margin=new Thickness(6,4,0,4);
+            title.Foreground=Cyan;
+            
         }
-        Action publish=()=>{};
+        Action publish=()=>{},caption=()=>{};
         bool loading=false;
         var setters=new Dictionary<string,Action<int>>();
         var initial=Profiles.Snapshot(prefs);
+        // Commit normalized pairs together so enabling a legacy zero setting survives restart.
+        foreach(string id in new[]{"rpm","grind","retention"}){
+            if(prefs.Get(id,-1,0,100)!=0)continue;
+            prefs.Set(id=="rpm"?"vibration":id=="grind"?"push":"torque",0);
+            prefs.Set(id,initial[id]);
+        }
         void Change(string id,int value){
             if(loading)return;
-            prefs.Set(id,value);publish();
+            prefs.Set(id,value);publish();if(initial.ContainsKey(id))caption();
         }
 
-        CheckBox Box(string id,string label,bool on=false){
-           bool local=initial.ContainsKey(id);
-           var box=new CheckBox{Content=new TextBlock{Text=label,TextWrapping=TextWrapping.Wrap},IsChecked=local?initial[id]==1:prefs.Flag(id,on),Margin=new Thickness(0,5,0,5)};
-           SettingHelp.Label((TextBlock)box.Content,id);SettingHelp.Attach(box,id);
-           if(local)setters.Add(id,n=>box.IsChecked=n==1);
-           box.Click+=(s,e)=>Change(id,box.IsChecked==true?1:0);target.Children.Add(box);return box;
+        ControlTemplate railSkin=null,switchSkin=null;
+        try{railSkin=RailSkin();switchSkin=SwitchSkin();}
+        catch(System.Windows.Markup.XamlParseException){ /* Fall back to the host theme. */ }
+        CheckBox Box(string id,string label){
+            var row=new DockPanel{Background=Slate,Margin=new Thickness(0,7,0,3)};
+            var box=new CheckBox{IsChecked=initial[id]==1,Foreground=Cyan,Margin=new Thickness(5),VerticalAlignment=VerticalAlignment.Center};
+            if(switchSkin!=null)box.Template=switchSkin;
+            System.Windows.Automation.AutomationProperties.SetName(box,label);
+            DockPanel.SetDock(box,Dock.Right);row.Children.Add(box);
+            row.Children.Add(Symbol(label));var title=Text(row,label.ToUpperInvariant(),16);title.Foreground=Cyan;title.FontFamily=Display;title.FontWeight=FontWeights.Bold;
+            title.Margin=new Thickness(6,4,0,4);
+            void State(){box.Content=box.IsChecked==true?"ON ":"OFF";}
+            State();box.Checked+=(s,e)=>State();box.Unchecked+=(s,e)=>State();
+            setters.Add(id,n=>box.IsChecked=n==1);
+            box.Click+=(s,e)=>Change(id,box.IsChecked==true?1:0);
+            guide.Watch(row,id,label);target.Children.Add(row);return box;
         }
-        Slider Slide(string id,string label,int step=1){
+        Slider Slide(string id,string label,int step=1,bool inline=false){
             bool poll=id=="pollMs",trim=id=="xTrim";
             var spec=poll?new Profiles.Field(1,10,5):trim?new Profiles.Field(-15,15,0):Profiles.Fields[id];
-            int low=spec.Min,high=spec.Max,value=poll?prefs.PollMs():trim?prefs.Get(id,0,low,high):initial[id];
-            string Format(int n)=>n.ToString();
-            var row=new DockPanel{Margin=new Thickness(0,5,0,4)};
-            var v=new TextBlock{Width=43,TextAlignment=TextAlignment.Right,Text=Format(value),VerticalAlignment=VerticalAlignment.Center};
+            int low=id=="rpm"||id=="retention"||id=="grind"?1:spec.Min,high=spec.Max,value=poll?prefs.PollMs():trim?prefs.Get(id,0,low,high):initial[id];
+            bool frequency=id=="grindRpm",motor=id=="gain"||id=="seqGain";
+            string unit=frequency?" Hz":id=="hz"?" Hz":id=="speed"||id=="reverseSpeed"?" km/h":poll?" ms":"%";
+            var slider=new Slider{Minimum=low,Maximum=high,Value=value,TickFrequency=step,IsSnapToTickEnabled=true,SmallChange=step,LargeChange=step*5,MinWidth=60,Foreground=Cyan,VerticalAlignment=VerticalAlignment.Center};
+            if(railSkin!=null){slider.Template=motor?RailSkin(true):railSkin;slider.FocusVisualStyle=null;}
+            if(frequency){
+                slider.Minimum=10;slider.Maximum=200;slider.Value=Profiles.GrindHz(value);
+            }
+            int Stored()=>frequency?Profiles.GrindRpm(slider.Value):(int)Math.Round(slider.Value);
+            System.Windows.Automation.AutomationProperties.SetName(slider,label);
+            slider.ValueChanged+=(s,e)=>Change(id,Stored());
+            if(!poll&&!trim)setters.Add(id,n=>slider.Value=frequency?Profiles.GrindHz(n):n);
+            if(inline)return slider;
+            var row=new DockPanel{Margin=new Thickness(23,2,0,2),Background=Brushes.Transparent};
+            var v=new TextBlock{Width=motor?48:78,FontFamily=Display,FontWeight=FontWeights.Bold,FontSize=15,Foreground=Cyan,TextAlignment=TextAlignment.Right,VerticalAlignment=VerticalAlignment.Center};
+            void Update(){v.Text=(frequency?slider.Value.ToString("0.##"):Math.Round(slider.Value).ToString())+unit;}
+            Update();slider.ValueChanged+=(s,e)=>Update();
             DockPanel.SetDock(v,Dock.Right);row.Children.Add(v);
-            row.Children.Add(SettingHelp.Label(new TextBlock{Text=label,Width=174,VerticalAlignment=VerticalAlignment.Center,TextWrapping=TextWrapping.Wrap},id));
-            var slider=new Slider{Minimum=low,Maximum=high,Value=value,TickFrequency=step,IsSnapToTickEnabled=true,SmallChange=step,LargeChange=step*5,MinWidth=70};
-            slider.ValueChanged+=(s,e)=>{int n=(int)Math.Round(slider.Value);v.Text=Format(n);Change(id,n);};
-            if(!poll&&!trim)setters.Add(id,n=>slider.Value=n);
-            row.Children.Add(slider);target.Children.Add(row);return slider;
+            row.Children.Add(new TextBlock{Text=label.ToUpperInvariant(),FontFamily=Display,FontWeight=FontWeights.Bold,Width=motor?104:132,FontSize=15,Foreground=Brushes.AliceBlue,VerticalAlignment=VerticalAlignment.Center,TextWrapping=TextWrapping.Wrap});
+            row.Children.Add(slider);
+            var hit=new Border{Background=Brushes.Transparent,Child=row};
+            if(motor){row.Margin=new Thickness(7,2,0,2);slider.Width=180;}
+            target.Children.Add(hit);guide.Watch(hit,id,label,row);
+            row.IsEnabledChanged+=(s,e)=>row.Opacity=row.IsEnabled?1:.43;
+            return slider;
+        }
+        var hFields=new System.Collections.Generic.List<FrameworkElement>();
+        var strip=new StackPanel();
+        var geometryBar=new Border{Child=strip,Width=150,Padding=new Thickness(8),Background=Night,BorderThickness=new Thickness(1),BorderBrush=BrushFor(29,110,122),CornerRadius=new CornerRadius(6)};
+        Place(stage,geometryBar,652,273);hFields.Add(geometryBar);
+        var fieldItems=new Dictionary<Slider,StackPanel>();
+        Slider Field(string id,string label,double x=0,double y=-1){
+            var slider=Slide(id,label,inline:true);
+            var item=new StackPanel{Background=Brushes.Transparent,Margin=new Thickness(0),Width=108};
+            var title=Text(item,label.ToUpperInvariant(),15);title.FontFamily=Display;title.FontWeight=FontWeights.Bold;title.TextAlignment=TextAlignment.Center;
+            var number=Dimension(slider,label,id=="pollMs"?" ms":id=="speed"?" km/h":"%",id=="depth",id=="zone"||id=="size"||id=="channel");
+            item.Children.Add(number);
+            title.VerticalAlignment=VerticalAlignment.Center;
+            title.Margin=new Thickness(2,0,2,0);
+            if(id=="pollMs"){
+                title.Width=61;title.TextAlignment=TextAlignment.Left;
+                number.TextAlignment=TextAlignment.Left;number.Padding=new Thickness(0);
+            }
+            if(id=="width"){item.Width=196;item.Orientation=Orientation.Horizontal;}
+            guide.Highlight+=key=>{
+                bool active=key==id;
+                var ink=id=="zone"?Danger:id=="size"?Brushes.DeepSkyBlue:id=="channel"?Brushes.Goldenrod:Cyan;
+                title.Foreground=active?ink:Brushes.AliceBlue;
+                number.Foreground=active?Brushes.White:Cyan;
+                number.Background=active&&slider.IsEnabled?Slate:Brushes.Transparent;
+            };
+            guide.Watch(item,id,label,slider);
+            slider.IsEnabledChanged+=(s,e)=>item.Opacity=slider.IsEnabled?1:.42;
+            if(id=="position"||id=="xTrim"){
+                item.Orientation=Orientation.Horizontal;item.Width=132;item.Margin=new Thickness(0,1,0,1);
+                title.TextAlignment=TextAlignment.Left;title.Width=64;
+                number.Width=62;number.TextAlignment=TextAlignment.Right;
+                strip.Children.Add(item);
+            }else if(y<0){
+                item.Orientation=Orientation.Horizontal;item.Width=double.NaN;item.Margin=new Thickness(0,2,5,2);
+                pollingRow.Children.Add(item);
+            }else{Place(stage,item,x,y);hFields.Add(item);}
+            fieldItems.Add(slider,item);
+            return slider;
         }
         int V(Slider slider)=>(int)Math.Round(slider.Value);
-        Title("Profile");
-        var profilesPanel=new StackPanel();
-        side.Children.Add(profilesPanel);
-        Title("Session");
-        var seqGain=Slide("seqGain","Sequential gain (%)");
-        var gain=Slide("gain","Full gain (%)");
-        SettingHelp.Label(Text(side,"Shift pattern",14),"layout");
+        var profileMenu=new Button{MinWidth=118};StyleButton(profileMenu,Cyan);
         var layout=new ComboBox{ItemsSource=Layout.Menu,SelectedItem=Layout.All[initial["layout"]],
-            Margin=new Thickness(0,3,0,6),MinHeight=28,MaxDropDownHeight=410};
-        SettingHelp.Attach(layout,"layout");
-        side.Children.Add(layout);setters.Add("layout",n=>layout.SelectedItem=Layout.All[n]);
+            Margin=new Thickness(0,3,8,3),MinHeight=30,MinWidth=115,MaxDropDownHeight=410};
+        Border HitArea(Button button,string key,string label){
+            var area=new Border{Background=Brushes.Transparent,Child=button};
+            guide.Watch(area,key,label,button);return area;
+        }
+        var patternButton=Picker(layout,"Shift pattern",index=>{
+            int targetId=Array.IndexOf(Layout.All,Layout.Menu[index]);
+            if(changingMode||transferring||autoPending||queued!=null||handoff!=null)return;
+            if(Busy&&!readOnly)ToggleMode(clock.ElapsedMilliseconds,System.Threading.Volatile.Read(ref generation),targetId);
+            else if(CanLoadCar())layout.SelectedIndex=index;
+        });
+
+        titleRow.Children.Add(HitArea(profileMenu,"Profile","Profile"));titleRow.Children.Add(HitArea(patternButton,"layout","Shift pattern"));
+
+        setters.Add("layout",n=>layout.SelectedItem=Layout.All[n]);
+        var motorRow=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
+        void Divider()=>motorRow.Children.Add(new Border{Width=1,Height=22,Background=BrushFor(48,94,108),Margin=new Thickness(13,0,13,0)});
+        Divider();motorRow.Children.Add(Symbol("Motor output"));
+        target=motorRow;
+        var seqGain=Slide("seqGain","Overall force");
+        var sequentialForceRow=motorRow.Children[motorRow.Children.Count-1];
+        var gain=Slide("gain","Overall force");
+        var patternForceRow=motorRow.Children[motorRow.Children.Count-1];
+        target=settingsPanel;
+        Divider();motorRow.Children.Add(pollingRow);
+        titleRow.Children.Add(motorRow);
         lastHPattern=Layout.LastH(prefs.Get("lastHPattern",Layout.SixR,0,Layout.Classic));
         selectPattern=index=>layout.SelectedItem=Layout.All[index];
         layout.SelectionChanged+=(s,e)=>{
             if(layout.SelectedIndex<0)return;
             Change("layout",Array.IndexOf(Layout.All,layout.SelectedItem as Layout));
         };
-        var interval=Slide("pollMs","Active polling delay (ms)");
+        var interval=Field("pollMs","Polling");
         var bindings=KeyMap.Load(prefs);
-        var keyButton=new Button{Content="Configure keys…",Padding=new Thickness(10,7,10,7),Margin=new Thickness(0,3,6,3)};
-        SettingHelp.Attach(keyButton,"Configure keys…");
+        var keyButton=new Button{Content="CONFIGURE KEYS",Padding=new Thickness(10,7,10,7),Margin=new Thickness(0,3,6,3)};
+        StyleButton(keyButton);
         keyButton.Click+=(s,e)=>{
             if(!CanLoadCar()){status="Stop output before configuring keys.";return;}
             bindings=EditKeys(Window.GetWindow(root),bindings);publish();
         };
-        var reverseLock=Box("reverseLock","Enable reverse speed lockout");
-        var reverseSpeed=Slide("reverseSpeed","Lock reverse from (km/h)");
-        var speed=Slide("speed","5+R/6 — sixth from (km/h)");
         var extra=new WrapPanel();
         var detailStack=new StackPanel();
         detailStack.Children.Add(extra);
         var detailsBlock=Text(detailStack,"",12);
-        var diagnostics=new ScrollViewer{Content=detailStack,MaxHeight=220,Margin=new Thickness(9,0,9,6),
+        var diagnostics=new ScrollViewer{Content=detailStack,MaxHeight=260,Margin=new Thickness(9,0,9,6),
             VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
         statusPanel.Children.Add(diagnostics);
         void UpdateDetails(){
@@ -165,117 +259,154 @@ namespace ShiftLab {
         ShowDetails();
         Btn(extra,"Reset DirectInput",MonitorAgain);
         Btn(extra,"Disconnect",Disconnect);
-        Btn(extra,"Copy report",()=>{Clipboard.SetText("ShiftLab 0.74\n"+typeof(Host).Assembly.Location+"\n"+TelemetryText()+"\n"+Diagnostic()+(lastFault==""?"":"\nLast fault\n"+lastFault));});
-        var legend=Text(detailStack,"Amber marks neutral clearance. Red marks grind onset and the clutch threshold. Blue marks the detents. Orange bars mark a push-through gate. Red R indicates reverse is locked.");
-        Title("DirectInput visibility");
-        var visibilityLabel=Text(side,"Current status • Checking…",14);
-        visibilityLabel.FontWeight=FontWeights.SemiBold;
-        var visibilityHint=Text(side,"",13);
-        var visibilityButton=new Button{Padding=new Thickness(8),Visibility=Visibility.Collapsed};
-        side.Children.Add(visibilityButton);
+        Btn(extra,"Copy report",()=>{Clipboard.SetText("ShiftLab 0.83\n"+typeof(Host).Assembly.Location+"\n"+TelemetryText()+"\n"+Diagnostic()+(lastFault==""?"":"\nLast fault\n"+lastFault));});
+        detailsBlock.FontFamily=Digits;
+        var visibilityButton=new Button{HorizontalContentAlignment=HorizontalAlignment.Center};
+        StyleButton(visibilityButton,Cyan);
+        var visibilityRow=new StackPanel{Orientation=Orientation.Horizontal};
+        visibilityRow.Children.Add(Symbol("Visibility"));
+        var actionText=Text(visibilityRow,"",15);
+        actionText.FontFamily=Display;actionText.FontWeight=FontWeights.Bold;actionText.Foreground=Cyan;
+        actionText.Margin=new Thickness(7,0,0,0);visibilityButton.Content=visibilityRow;
+        var devicePanel=new Border{BorderThickness=new Thickness(0,1,0,0),BorderBrush=BrushFor(24,91,105),
+            Margin=new Thickness(0,15,0,0),Padding=new Thickness(0,11,0,0),Child=visibilityButton,Background=Brushes.Transparent};
+        guide.Watch(devicePanel,"visibility","DirectInput visibility");
         VisibilityAction shown=VisibilityAction.None;
         void UpdateVisibilityButton(){
             var state=VisibilityPolicy.Status(visibilityState,!visibilityStarted||visibilityBusy,visibilityUnsafe);
-            string label="Current status • "+state;
-            string hint=state=="Hidden"?"Shift Lab can see the AB9. Restore visibility for other DirectInput applications.":
-                state=="Visible"?(optedIn?"Auto-hide is pending. Close games and restart SimHub to apply it.":
-                "Hiding the AB9 may prevent crashes in some games. It affects normal DirectInput discovery across applications. You can restore visibility here.") :
-                state=="Checking…"?"":visibilityText;
-            if(visibilityLabel.Text!=label)visibilityLabel.Text=label;
-            if(visibilityHint.Text!=hint)visibilityHint.Text=hint;
-            var action=AvailableAction();
-            if(shown==action)return;
-            shown=action;
-            visibilityButton.Visibility=action==VisibilityAction.None?Visibility.Collapsed:Visibility.Visible;
-            if(action==VisibilityAction.None)return;
-            string caption=action==VisibilityAction.Restore?"Restore AB9 visibility":
-                action==VisibilityAction.Cancel?"Cancel auto-hide":"Enable auto-hide on next startup";
-            visibilityButton.Content=caption;
-            SettingHelp.Attach(visibilityButton,caption);
+            shown=AvailableAction();
+            string text=shown==VisibilityAction.Enable?"ENABLE DIRECTINPUT AUTO-HIDE":
+                shown==VisibilityAction.Restore?"RESTORE AB9 VISIBILITY":shown==VisibilityAction.Cancel?"CANCEL AUTO-HIDE":
+                "DIRECTINPUT VISIBILITY • "+state.ToUpperInvariant();
+            if(actionText.Text!=text)actionText.Text=text;
+            visibilityButton.IsEnabled=shown!=VisibilityAction.None;
+            guide.DeviceStatus=state;
+            guide.DeviceHint=shown==VisibilityAction.Enable?"Hiding the AB9 may prevent crashes in some games. This affects DirectInput across all applications. ShiftLab retains access. Click to enable auto-hide on the next SimHub startup.":
+                shown==VisibilityAction.Restore?"The AB9 is hidden from other DirectInput applications. ShiftLab retains access. Click to stop output and restore visibility.":
+                shown==VisibilityAction.Cancel?"Auto-hide is scheduled for the next SimHub startup. Click to cancel this request.":
+                state=="Checking…"?"Checking DirectInput visibility.":visibilityText;
         }
         visibilityButton.Click+=(s,e)=>{SelectVisibility(shown,Window.GetWindow(root));UpdateVisibilityButton();};
         target=settingsPanel;
-        Title("Base effects");
+        Title("Base forces");
         int baseFirst=settingsPanel.Children.Count;
-        var damper=Slide("damper","Damper (%)");
-        var inertia=Slide("inertia","Inertia (%)");
-        var friction=Slide("friction","Friction (%)");
+        var damper=Slide("damper","Damper");
+        var inertia=Slide("inertia","Inertia");
+        var friction=Slide("friction","Friction");
         int seqBaseFirst=settingsPanel.Children.Count;
-        var seqDamper=Slide("seqDamper","Damper (%)");
-        var seqInertia=Slide("seqInertia","Inertia (%)");
-        var seqFriction=Slide("seqFriction","Friction (%)");
+        var seqDamper=Slide("seqDamper","Damper");
+        var seqInertia=Slide("seqInertia","Inertia");
+        var seqFriction=Slide("seqFriction","Friction");
         int clutchFirst=settingsPanel.Children.Count;
-        Title("Clutch effects");
-        var bite=Slide("bite","Clutch threshold (%)");
-        var push=Box("push","Enable clutch pushback and grind");
-        var grind=Slide("grind","Grind strength (%)");
-        var grindRpm=Slide("grindRpm","Grind RPM",50);
-        var torque=Box("torque","Enable torque lock",true);
-        var retention=Slide("retention","Gear retention strength (%)");
-        var load=Slide("load","Throttle influence (%)");
-        int clutchEnd=settingsPanel.Children.Count;
-        Title("Gearbox settings");
-        int geomFirst=settingsPanel.Children.Count;
-        var channel=Slide("channel","Neutral channel width (%)");
-        var width=Slide("width","Pattern width (%)");
-        var depth=Slide("depth","Slot depth (%)");
-        var position=Slide("position","Position left to right (%)");
-        var centre=Slide("centre","Lateral spring X strength (%)");
-        var longitudinal=Slide("longitudinal","Fore/aft spring Y strength (%)");
-        var bias=Slide("xTrim","Neutral X offset (%)");
-        var detent=Slide("detent","Detent spring (%)");
-        var resistance=Slide("resistance","Mechanical resistance (%)");
-        var zone=Slide("zone","Grind zone depth (%)");
-        var size=Slide("size","Detent size (%)");
-        var shapeRow=new DockPanel{Margin=new Thickness(0,5,0,4)};
-        shapeRow.Children.Add(SettingHelp.Label(new TextBlock{Text="Gate entrance shape",Width=174,
-            VerticalAlignment=VerticalAlignment.Center,TextWrapping=TextWrapping.Wrap},"shape"));
-        var shape=new ComboBox{ItemsSource=new[]{"Standard","Rounded","Angled","Angled Wide"},SelectedIndex=initial["shape"],
-            Margin=new Thickness(0,0,43,0),MinHeight=26,MinWidth=70};
-        SettingHelp.Attach(shape,"shape");
-        shapeRow.Children.Add(shape);
-        settingsPanel.Children.Add(shapeRow);
+        Title("Springs");
+        var centre=Slide("centre","Lateral");
+        var longitudinal=Slide("longitudinal","Fore/aft");
+        var resistance=Slide("resistance","Gate resistance");
+        var detent=Slide("detent","Detent strength");
+        var push=Box("push","Clutch effects");
+        var grind=Slide("grind","Grind strength");
+        var grindRpm=Slide("grindRpm","Grind frequency");
+        var torque=Box("torque","Torque lock");
+        var retention=Slide("retention","Gear retention");
+        var load=Slide("load","Throttle influence");
+        var reverseLock=Box("reverseLock","Reverse lockout");
+        var reverseSpeed=Slide("reverseSpeed","Lock reverse from");
+
+        var bite=Slide("bite","Clutch bite",inline:true);
+        hFields.Add(BiteHandle(stage,bite,guide));
+        var channel=Field("channel","Neutral depth",528,226);
+        var width=Field("width","Total width",220,5);
+        var depth=Field("depth","Total depth",0,226);
+        var position=Field("position","Position");
+        var bias=Field("xTrim","X offset");
+        var zone=Field("zone","Grind depth",528,334);
+        var size=Field("size","Gate depth",528,110);
+        var shapeRow=new StackPanel{Orientation=Orientation.Vertical,Background=Brushes.Transparent,VerticalAlignment=VerticalAlignment.Center};
+        var entrance=Text(shapeRow,"GATE ENTRANCE",15);entrance.FontFamily=Display;entrance.FontWeight=FontWeights.Bold;
+        var shape=new ComboBox{ItemsSource=new[]{"Standard","Rounded","Angled","Angled Wide"},SelectedIndex=initial["shape"],MinHeight=28};
+        var shapeButton=Picker(shape,"Gate entrance",preview:n=>guide.PreviewShape(shapeRow,n));shapeButton.Padding=new Thickness(3,2,3,2);shapeButton.Margin=new Thickness(0);shapeButton.FontSize=14;shapeRow.Children.Add(shapeButton);guide.Watch(shapeRow,"shape","Gate entrance");
+        strip.Children.Add(shapeRow);
+        int sharedFirst=settingsPanel.Children.Count;
+        Title("Reverse lockout");
+        var speed=Slide("speed","Sixth from");
+        void VerticalControl(Slider model,string id,string name,double x,Func<double> ordinate,Brush color){
+            var handle=new System.Windows.Controls.Primitives.Thumb{Width=22,Height=38,Cursor=System.Windows.Input.Cursors.SizeNS,
+              Template=Template("Thumb","<Grid Background='Transparent'><Border Width='15' Height='29' CornerRadius='7' BorderBrush='White' BorderThickness='1' Background='"+color+"'><Path Stroke='#062435' StrokeThickness='1.8' Data='M3,10 L6.5,6 L10,10 M3,17 L6.5,21 L10,17'/></Border></Grid>")};
+            Place(stage,handle,x-11,0);hFields.Add(handle);
+            System.Windows.Automation.AutomationProperties.SetName(handle,name);
+            handle.SetBinding(UIElement.IsEnabledProperty,new System.Windows.Data.Binding("IsEnabled"){Source=model});
+            void Sync(){
+                double y=ordinate();Canvas.SetTop(handle,y-19);
+                double labelY=id=="zone"?Math.Max(301,y):id=="size"?Math.Max(141,Math.Min(199,y)):250;
+                Canvas.SetTop(fieldItems[model],labelY-25);
+            }
+            double start=0,value=0;
+            handle.DragStarted+=(s,e)=>{start=System.Windows.Input.Mouse.GetPosition(stage).Y;value=model.Value;};
+            handle.DragDelta+=(s,e)=>{
+                double dy=System.Windows.Input.Mouse.GetPosition(stage).Y-start;
+                double unit=id=="size"?1.64*depth.Value/100:1.64;
+                model.Value=Math.Max(model.Minimum,Math.Min(model.Maximum,Math.Round(value+(id=="channel"?-dy:dy)/unit)));
+            };
+            guide.Watch(handle,id,name);
+            guide.Highlight+=key=>handle.Opacity=key==id?1:.79;
+            model.ValueChanged+=(s,e)=>Sync();depth.ValueChanged+=(s,e)=>Sync();channel.ValueChanged+=(s,e)=>Sync();Sync();
+        }
+        VerticalControl(size,"size","Gate depth",513,()=>250-1.64*depth.Value*(1-size.Value*.01),Brushes.DeepSkyBlue);
+        VerticalControl(zone,"zone","Grind depth",513,()=>250+1.64*zone.Value,Danger);
+        VerticalControl(channel,"channel","Neutral depth",490,()=>250,Brushes.Goldenrod);
         setters.Add("shape",n=>shape.SelectedIndex=n);
         shape.SelectionChanged+=(s,e)=>{if(shape.SelectedIndex>=0)Change("shape",shape.SelectedIndex);};
         int geomEnd=settingsPanel.Children.Count;
-        var travel=Slide("seqThrow","Shifter throw (%)");
-        var snap=Slide("seqSize","Detent size (%)");
-        var resetPoint=Slide("seqReset","Shift reset point (%)");
-        var centering=Slide("seqCentre","Centring spring (%)");
-        var click=Slide("seqDetent","Detent spring (%)");
-        var drag=Slide("seqDrag","Mechanical resistance (%)");
+        Title("Sequential");
+        var travel=Slide("seqThrow","Shifter throw");
+        var snap=Slide("seqSize","Detent size");
+        var resetPoint=Slide("seqReset","Shift reset point");
+        var centering=Slide("seqCentre","Centring spring");
+        var drag=Slide("seqDrag","Gate resistance");
+        var click=Slide("seqDetent","Detent strength");
         Text(settingsPanel,"One 30 ms key press per stroke. RPM vibration settings are shared.",13);
         int seqEnd=settingsPanel.Children.Count;
-        Title("Engine vibration");
-        var rpm=Slide("rpm","Strength (%)");
-        var hz=Slide("hz","Frequency at redline (Hz)");
-        var influence=Slide("influence","RPM amplitude mix (%)");
+        var vibration=Box("vibration","Engine vibration");
+        var rpm=Slide("rpm","Strength");
+        var hz=Slide("hz","Redline frequency");
+        var influence=Slide("influence","RPM mix");
+        settingsPanel.Children.Add(devicePanel);
         void Range(int first,int end,bool show){
             for(int i=first;i<end;i++)settingsPanel.Children[i].Visibility=show?Visibility.Visible:Visibility.Collapsed;
         }
 
-        bar.Children.Add(keyButton);
-        var engageButton=Btn(bar,"Auto-centre & engage",Begin);
-        engageButton.ToolTip="Start force feedback and guide the lever to centre. Keep the lever clear.";
-        engageButton.FontWeight=FontWeights.Bold;
-        var startGreen=new SolidColorBrush(Color.FromRgb(18,116,74));
-        void StyleEngage(){
-            if(engageButton.IsEnabled){
-                engageButton.Background=startGreen;engageButton.Foreground=Brushes.White;
-            }else{
-                engageButton.ClearValue(Control.BackgroundProperty);
-                engageButton.ClearValue(Control.ForegroundProperty);
-            }
-        }
-        engageButton.IsEnabledChanged+=(s,e)=>StyleEngage();
-        StyleEngage();
-        lockSettings=running=>{
-            travel.IsEnabled=snap.IsEnabled=resetPoint.IsEnabled=!running;
-            layout.IsEnabled=!running&&!changingMode;
-            keyButton.IsEnabled=engageButton.IsEnabled=!running&&CanLoadCar();
-            channel.IsEnabled=!running;
+        actions.Children.Add(HitArea(keyButton,"Configure keys…","Configure keys"));
+        bool CanStop()=>Busy&&!readOnly||changingMode||autoPending||queued!=null||transferring||handoff!=null;
+        var engageButton=new Button{Content="START FORCES",IsEnabled=false,MinWidth=125};
+        StyleButton(engageButton,Green);
+        actions.Children.Add(HitArea(engageButton,"engage","Start forces"));
+        engageButton.Click+=(s,e)=>{
+            try{
+                if(CanStop()||Equals(engageButton.Content,"STOP FORCES"))Stop();
+                else Begin();
+            }catch(Exception ex){status=ex.Message;}
         };
-        var hLegend=legend.Text;
+        bool CanEngage(){
+            var sample=lastSample;
+            long stamp=System.Threading.Interlocked.Read(ref heartbeat);
+            return visibilityStarted&&monitorWanted&&connected&&Busy&&readOnly&&!cancel&&sample!=null&&
+                settings!=null&&sample.layout==settings.o.layout&&stamp>0&&clock.ElapsedMilliseconds-stamp<500&&CanLoadCar();
+        }
+
+        lockSettings=running=>{
+            bool adjust=!running||(!cancel&&connected&&lastSample?.sample.phase==0&&!recovering&&!changingMode);
+            travel.IsEnabled=snap.IsEnabled=resetPoint.IsEnabled=adjust;
+            width.IsEnabled=depth.IsEnabled=bias.IsEnabled=size.IsEnabled=channel.IsEnabled=adjust;
+            position.IsEnabled=adjust&&V(width)<100;
+            layout.IsEnabled=adjust&&!changingMode&&!autoPending&&!transferring&&queued==null&&handoff==null&&
+                (running?!ModeBlocked():CanLoadCar());
+            keyButton.IsEnabled=!running&&CanLoadCar();bool stop=CanStop();
+            engageButton.Content=stop?"STOP FORCES":"START FORCES";
+            engageButton.IsEnabled=stop||(!running&&CanEngage());
+            engageButton.Foreground=engageButton.BorderBrush=stop?Danger:engageButton.IsEnabled?Green:Brushes.SlateGray;
+
+        };
+        
         publish=()=>{
             int limit=Profiles.MaxChannel(V(depth),V(size));
             if(channel.Maximum!=limit){
@@ -290,19 +421,27 @@ namespace ShiftLab {
             bool seq=index==Layout.Seq;
             if(!seq){lastHPattern=index;prefs.Set("lastHPattern",index);}
             Range(baseFirst,seqBaseFirst,!seq);Range(seqBaseFirst,clutchFirst,seq);
-            Range(clutchFirst,clutchEnd,!seq);Range(geomFirst,geomEnd,!seq);Range(geomEnd,seqEnd,seq);
-            ((FrameworkElement)seqGain.Parent).Visibility=seq?Visibility.Visible:Visibility.Collapsed;
-            ((FrameworkElement)gain.Parent).Visibility=seq?Visibility.Collapsed:Visibility.Visible;
-            legend.Text=seq?"Push forward for − and pull back for +. Blue marks the shift points. Return inside amber to reset. Higher % needs less return. Stop output to change throw, detent size or reset.":hLegend;
-
-            reverseLock.Visibility=((FrameworkElement)reverseSpeed.Parent).Visibility=Layout.HasLock(index)?Visibility.Visible:Visibility.Collapsed;
-            reverseSpeed.IsEnabled=reverseLock.IsChecked==true;
-            ((FrameworkElement)speed.Parent).Visibility=index==Layout.Shared?Visibility.Visible:Visibility.Collapsed;
+            Range(clutchFirst,geomEnd,!seq);Range(geomEnd,seqEnd,seq);
+            foreach(var field in hFields)field.Visibility=seq?Visibility.Collapsed:Visibility.Visible;
+            sequentialForceRow.Visibility=seq?Visibility.Visible:Visibility.Collapsed;
+            patternForceRow.Visibility=seq?Visibility.Collapsed:Visibility.Visible;
+            void Enable(bool on,params Slider[] sliders){
+                foreach(var slider in sliders)((FrameworkElement)slider.Parent).IsEnabled=on;
+            }
+            Enable(push.IsChecked==true,grind,grindRpm);
+            zone.IsEnabled=push.IsChecked==true;
+            bite.IsEnabled=push.IsChecked==true||torque.IsChecked==true;
+            Enable(torque.IsChecked==true,retention,load);
+            Enable(vibration.IsChecked==true,rpm,hz,influence);
+            position.IsEnabled=width.IsEnabled&&V(width)<100;
+            ((FrameworkElement)reverseLock.Parent).Visibility=((FrameworkElement)((FrameworkElement)reverseSpeed.Parent).Parent).Visibility=Layout.HasLock(index)?Visibility.Visible:Visibility.Collapsed;
+            Enable(reverseLock.IsChecked==true,reverseSpeed);
+            Range(sharedFirst,geomEnd,index==Layout.Shared);
             var next=new Settings{reverseLock=reverseLock.IsChecked==true,reverseSpeed=V(reverseSpeed),delay=V(interval),threshold=V(speed),frequency=V(hz),influence=V(influence),bite=V(bite),
               keys=true,bindings=bindings,
               o=new Options{longitudinal=V(longitudinal),retention=torque.IsChecked==true?V(retention):0,load=V(load),channel=V(channel),mode=2,gain=V(gain),centre=V(centre),width=V(width),depth=V(depth),position=V(position),
                detent=V(detent),size=V(size),resistance=V(resistance),zone=V(zone),bias=V(bias),shape=shape.SelectedIndex,
-               grind=push.IsChecked==true?V(grind):0,grindRpm=V(grindRpm),rpm=V(rpm),damper=V(damper),
+               grind=push.IsChecked==true?V(grind):0,grindRpm=Profiles.GrindRpm(grindRpm.Value),rpm=vibration.IsChecked==true?V(rpm):0,damper=V(damper),
                friction=V(friction),inertia=V(inertia),layout=index,assist=0,reset=V(resetPoint)}};
             if(seq){
                var a=next.o;a.gain=V(seqGain);a.width=100;a.position=50;a.bias=0;a.shape=0;
@@ -312,32 +451,32 @@ namespace ShiftLab {
                next.o=a;
             }
             settings=next;
-            map.InvalidateVisual();
+            map.InvalidateVisual();guide.Changed();
         };
-        // The two sequential fields remain in format 4 for backwards compatibility.
+        // The two sequential fields remain in stored profiles for backwards compatibility.
         if(setters.Count+2!=Profiles.Fields.Count)throw new InvalidOperationException("Profile controls incomplete.");
-        AddProfiles(profilesPanel,values=>{
+        caption=AddProfiles(profileMenu,values=>{
             loading=true;
             try{channel.Maximum=45;foreach(var pair in setters)pair.Value(values[pair.Key]);}
             finally{loading=false;publish();}
         });
         publish();
         void Begin(){
-            if(!CanLoadCar())return;
+            if(!CanEngage())return;
             var win=Window.GetWindow(root);
             if(win==null)throw new InvalidOperationException("Open the SimHub settings window.");
-            var o=settings.o;o.assist=1;
+            var confirmed=settings;int ticket=generation;var o=settings.o;o.assist=1;
             bool send=settings.keys;
             string msg=Layout.All[o.layout].Name+" • The lever may move out of gear and across neutral during centring. Keep clear. Actual force may exceed the requested guide gain."+
               "\nAfter a recoverable interruption or game change the lever may re-centre automatically. STOP cancels recovery."+
-              $"\nFull pattern ramps to {o.gain}%. Forces continue outside SimHub until STOP.";
+              $"\nOutput ramps to {o.gain}%. Forces continue outside SimHub until STOP.";
             {
                 if(o.grind>0)msg+="\nClutch pushback and grind enabled at "+o.grind+"% grind strength.";
                 if(o.retention>0)msg+="\nLoaded detent and Y spring "+o.retention+"%, throttle boost up to "+o.load+" points. Release may be near neutral.";
                 if(MessageBox.Show(win,msg+"\n"+(send?"Keys require a supported foreground game.":"Keys off.")+"\nClear the entire travel and keep a physical cutoff accessible. Start?",
                    "ShiftLab AB9",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
             }
-            if(!root.IsLoaded||!CanLoadCar()||!ReadyForOutput())return;
+            if(settings!=confirmed||generation!=ticket||!root.IsLoaded||!CanEngage()||!ReadyForOutput())return;
             monitorWanted=true;nextProbe=0;
             lockSettings(true);
             Start(InputHandle,o,send,settings.threshold);
@@ -352,15 +491,13 @@ namespace ShiftLab {
             var textTime=clock.ElapsedMilliseconds;
             if(textTime>=nextText||blocked||resetNeeded){
                 nextText=textTime+200;
-                live.Text=CompactStatus();
+                updateStatus();
                 if(expand.IsChecked==true)UpdateDetails();
             }
             bool idle=worker==null||!worker.IsAlive;
             lockSettings(!idle&&!readOnly);
-            channel.IsEnabled=idle||readOnly;
-            bool moving=!idle&&!readOnly&&(lastSample==null||lastSample.sample.phase!=0);
-            width.IsEnabled=depth.IsEnabled=position.IsEnabled=bias.IsEnabled=!moving;
-            map.InvalidateVisual();
+            if(map.IsVisible)guide.Tick();
+            if(map.IsVisible)map.InvalidateVisual();
         };
 
         root.Loaded+=(s,e)=>{

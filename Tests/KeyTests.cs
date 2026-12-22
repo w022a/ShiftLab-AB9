@@ -12,14 +12,14 @@ static class KeyTests {
             string file=Path.Combine(folder.FullName,"prefs");
             var p=new Preferences(file);
             var m=KeyMap.Load(p);
-            check(m[0]=="9"&&m[11]=="0"&&m[8]=="8"&&m.Codes[9]==219&&m.Codes[10]==221,"new default gear and sequential bindings");
+            check(m[0]=="9"&&m[11]=="0"&&m[8]==""&&m.Codes[9]==219&&m.Codes[10]==221,"new default gear and sequential bindings");
             m.Codes[9]=49;m.Codes[10]=50;check(KeyMap.Error(m.Codes)==""&&m[9]==m[1]&&m[10]==m[2],"cross-mode overlap accepted");
             var duplicate=new KeyMap();duplicate.Codes[10]=duplicate.Codes[9];
             check(KeyMap.Error(duplicate.Codes)!="","duplicate sequential pair refused");
             var old=new[]{56,49,50,51,52,53,54,55,57,90,65};
             for(int i=0;i<old.Length;i++)p.Set("binding"+i,old[i]);
             check(KeyMap.Load(p)[11]=="","legacy map keeps neutral silent");
-            check(KeyMap.Load(p)[0]=="8"&&KeyMap.Load(p)[8]=="9","explicit prior mappings retained");
+            check(KeyMap.Load(p)[0]=="8"&&KeyMap.Load(p)[8]=="","explicit prior mappings retained");
             p.Finish();File.Delete(file);p=new Preferences(file);
             p.Set("seqDown",21);p.Set("seqUp",9);
             check(KeyMap.Load(p)[9]=="V"&&KeyMap.Load(p)[10]=="J","migrate sequential pair");

@@ -115,19 +115,18 @@ void SlotGuard::updateSlotGuardEffects(int physicalX) {
 
     const Slot* nearest_slot = slotPattern->getNearestSlot(joyValues);
 
-    // The closed half of a split column is a wall. Never pull into its detent.
-    if ((!nearest_slot->isEnabled() || (!last_nearest_slot && !slotPattern->isUnderSlot(joyValues))) && !slotPattern->isInNeutral(joyValues)) {
+    const bool closed=!nearest_slot->isEnabled();
+    // Preserve the off-rail cold start guard for open slots.
+    if (!closed && !last_nearest_slot && !slotPattern->isUnderSlot(joyValues) && !slotPattern->isInNeutral(joyValues)) {
         slotSpringConditions[0]=noSpring;
         slotSpringConditions[1]=keepFBCentered;
-        slotSpringConditions[1].lOffset=0;
         slotSpringConditions[1].dwPositiveSaturation=slotSpringConditions[1].dwNegativeSaturation=10000;
         detentSpringCondition=noSpring;
         devices->joystick->updateEffect("slotSpring");
         devices->joystick->updateEffect("detentSpring");
-        if(!nearest_slot->isEnabled())last_nearest_slot=nearest_slot;
         return;
     }
-    if (!passed_through_neutral && last_nearest_slot != nearest_slot && (slot_state != SlotState::NEUTRAL && slot_state != SlotState::NEUTRAL_UNDER_SLOT)) {
+    if (!closed && !passed_through_neutral && last_nearest_slot != nearest_slot && (slot_state != SlotState::NEUTRAL && slot_state != SlotState::NEUTRAL_UNDER_SLOT)) {
         // Discard the previous gear's loaded detent for a rejected slot jump.
         detentSpringCondition=noSpring;
         devices->joystick->updateEffect("detentSpring");
@@ -137,14 +136,13 @@ void SlotGuard::updateSlotGuardEffects(int physicalX) {
 
     // Use the same X target through a slot and its adjoining push-through wall.
     // For a seated gear, use all outward travel to load the original spring.
-    double dividerSupport=0.;
     auto railTarget=[&](double centre){
         double delta=joystickPositionToFFBOffset(physicalX)-centre;
-        if(physicalX>joyValues.lr){
+        if(physicalX!=joyValues.lr){
             // Beyond normal rail travel, fade the extra offset back to the
             // original locked target. Never amplify a full reverse-column throw.
             double gap=slotPattern->getSlotSpacingAsJoystick();
-            double distance=physicalX-joyValues.lr;
+            double distance=std::abs(double(physicalX)-joyValues.lr);
             double reach=slotPattern->roundingFactorAsJoystick();
             if(distance>reach)
                 delta*=reach/distance*(1.-scaleRangeValue(distance,reach,gap));
@@ -173,10 +171,15 @@ void SlotGuard::updateSlotGuardEffects(int physicalX) {
             slotSpringConditions[0] = noSpring;
         // At the divider centre the spring always targets neutral. Near a lip
         // only overtravel gets the full stiffness. Both sides meet continuously.
-        const double weight=slotPattern->dividerWeight(*nearest_slot,joyValues,dividerSupport);
+        const double weight=slotPattern->dividerWeight(*nearest_slot,joyValues);
         slotSpringConditions[1] = keepFBCentered;
         auto& wall=slotSpringConditions[1];
-        if(slotPattern->isInNeutral(joyValues)){
+        if(closed){
+            // Same spring on either side of the lip. At the column centre
+            // the deadband spans neutral, narrowing towards the divider.
+            wall.lDeadBand=std::lround(slotPattern->channelPercent*100*(1.-weight));
+            wall.dwPositiveSaturation=wall.dwNegativeSaturation=FFB_MAX;
+        }else if(slotPattern->isInNeutral(joyValues)){
             wall.lPositiveCoefficient=wall.lNegativeCoefficient=std::lround(FFB_MAX*weight);
         }else{
             const int sign=joyValues.fb<JOY_MIDPOINT?-1:1;
@@ -191,38 +194,16 @@ void SlotGuard::updateSlotGuardEffects(int physicalX) {
         slotSpringConditions[0].lNegativeCoefficient*=scale;
     }
 
-    if (slotPattern->hasSlotWall(SLOT_WALL_LEFT)) {
-        const Slot* left_wall_slot = slotPattern->getWallSlot(SLOT_WALL_LEFT);
-        double left_pattern_limit = slotPattern->getPatternLeftMinimumAsJoystick();
-        double wall_taper_range = slotPattern->getSlotSpacingAsJoystick() / 5.0;
-        if (joyValues.lr < slotPattern->slotPositionAsJoystick(*left_wall_slot) && joyValues.lr >= left_pattern_limit + wall_taper_range && (slot_state == SlotState::NEUTRAL || slot_state == SlotState::NEUTRAL_UNDER_SLOT)) {
-            double left_wall_slot_pos_ffb = slotPattern->slotPositionAsFFBOffset(*left_wall_slot);
-            slotSpringConditions[0] = keepLRCentered;
-            slotSpringConditions[0].lOffset = left_wall_slot_pos_ffb + ((joystickPositionToFFBOffset(joyValues.lr) - left_wall_slot_pos_ffb) * -1.3);
-
-            if (slot_state == SlotState::NEUTRAL || slot_state == SlotState::NEUTRAL_UNDER_SLOT) {
-
-                double wall_scaling_range = slotPattern->getSlotSpacingAsJoystick() / 2.5;
-                slotSpringConditions[0].lNegativeCoefficient = slotSpringConditions[0].lNegativeCoefficient * scaleRangeValue(joyValues.lr, left_pattern_limit + wall_taper_range, left_pattern_limit + wall_scaling_range);
-                slotSpringConditions[0].lPositiveCoefficient = slotSpringConditions[0].lPositiveCoefficient * scaleRangeValue(joyValues.lr, left_pattern_limit + wall_taper_range, left_pattern_limit + wall_scaling_range);
-
-            }
-        }
-    }
-    if (slotPattern->hasSlotWall(SLOT_WALL_RIGHT)) {
-        const Slot* right_wall_slot = slotPattern->getWallSlot(SLOT_WALL_RIGHT);
-        double right_pattern_limit = slotPattern->getPatternRightMaximumAsJoystick();
-        double wall_taper_range = slotPattern->getSlotSpacingAsJoystick() / 5.0;
-        if (joyValues.lr > slotPattern->slotPositionAsJoystick(*right_wall_slot) && joyValues.lr <= right_pattern_limit - wall_taper_range && (slot_state == SlotState::NEUTRAL || slot_state == SlotState::NEUTRAL_UNDER_SLOT)) {
-            double right_wall_slot_pos_ffb = slotPattern->slotPositionAsFFBOffset(*right_wall_slot);
-            slotSpringConditions[0] = keepLRCentered;
-            slotSpringConditions[0].lOffset = railTarget(right_wall_slot_pos_ffb);
-
-            if (slot_state == SlotState::NEUTRAL || slot_state == SlotState::NEUTRAL_UNDER_SLOT) {
-
-                double wall_scaling_range = slotPattern->getSlotSpacingAsJoystick() / 2.5;
-                slotSpringConditions[0].lNegativeCoefficient = slotSpringConditions[0].lNegativeCoefficient * scaleRangeValue(joyValues.lr, right_pattern_limit - wall_taper_range, right_pattern_limit - wall_scaling_range);
-                slotSpringConditions[0].lPositiveCoefficient = slotSpringConditions[0].lPositiveCoefficient * scaleRangeValue(joyValues.lr, right_pattern_limit - wall_taper_range, right_pattern_limit - wall_scaling_range);
+    if (closed || slot_state==SlotState::NEUTRAL || slot_state==SlotState::NEUTRAL_UNDER_SLOT) {
+        const bool left=slotPattern->hasSlotWall(SLOT_WALL_LEFT);
+        if(const Slot* edge=slotPattern->getWallSlot(left?SLOT_WALL_LEFT:SLOT_WALL_RIGHT)){
+            const double gap=slotPattern->getSlotSpacingAsJoystick();
+            const double travel=(left?-1.:1.)*(joyValues.lr-slotPattern->slotPositionAsJoystick(*edge));
+            if(travel>0 && travel<=gap*.8){
+                auto& rail=slotSpringConditions[0];
+                rail=keepLRCentered;
+                rail.lOffset=railTarget(slotPattern->slotPositionAsFFBOffset(*edge));
+                rail.lPositiveCoefficient=rail.lNegativeCoefficient=FFB_MAX*scaleRangeValue(travel,gap*.8,gap*.6);
             }
         }
     }
@@ -247,11 +228,9 @@ void SlotGuard::updateSlotGuardEffects(int physicalX) {
         }
     }
 
-    // Use the idle single-axis Y effect as a fixed neutral spring only
-    // between forward slots. No gear detent or drag at the channel edge.
-    if(!slotPattern->isUnderSlot(joyValues)){
-        const long k=-std::lround(6000*dividerSupport);
-        detentSpringCondition=k ? DICONDITION{0,k,k,2500,2500,0} : noSpring;
+    // The two-axis spring alone owns the divider. Reserve detents for gears.
+    if(closed || !slotPattern->isUnderSlot(joyValues)){
+        detentSpringCondition=noSpring;
         devices->joystick->updateEffect("slotSpring");
         devices->joystick->updateEffect("detentSpring");
         return;

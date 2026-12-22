@@ -67,9 +67,10 @@ namespace ShiftLab {
     volatile bool changingMode;
     bool ModeBlocked()=>ended||blocked||resetNeeded||recovering||visibilityBusy||visibilityUnsafe||
         stalled||autoPending||handoff!=null||transferring||!monitorWanted;
-    void ToggleMode(long sent,int ticket){
+    void ToggleMode(long sent,int ticket,int requestedLayout=-1,Action loadProfile=null){
         var ui=Application.Current?.Dispatcher;
         var before=settings;
+        if(requestedLayout!=-1&&(!Layout.Supported(requestedLayout)||(loadProfile==null&&before?.o.layout==requestedLayout)))return;
         var old=worker;
         bool restart=!readOnly;
         lock(buttonGate){
@@ -92,8 +93,8 @@ namespace ShiftLab {
                                 (!connected||!readOnly||cancel||!Busy))){
                         Reject("Mode change expired, cancelled or release unconfirmed");return;
                     }
-                    int target=before.o.layout==Layout.Seq?lastHPattern:Layout.Seq;
-                    selectPattern(target);
+                    int target=requestedLayout!=-1?requestedLayout:before.o.layout==Layout.Seq?lastHPattern:Layout.Seq;
+                    if(loadProfile==null)selectPattern(target);else loadProfile();
                     var next=settings;
                     if(next==null||next.o.layout!=target||generation!=ticket||ModeBlocked()){
                         Reject("Mode selection cancelled");return;

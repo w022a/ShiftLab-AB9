@@ -1,4 +1,5 @@
 // Shift Lab 0.20. Named profiles are explicit snapshots, independent of SimHub game selection.
+using System.Windows.Media;
 using System;
 using System.Collections.Generic;
 using System.Windows;
@@ -10,81 +11,98 @@ namespace ShiftLab {
         visibilityBusy||recovering,visibilityUnsafe||blocked||resetNeeded,ended);
     string NewProfileName(Window owner){
         var panel=new StackPanel{Margin=new Thickness(16)};
-        var dialog=new Window{Title="Save profile as",Width=370,SizeToContent=SizeToContent.Height,
+        var dialog=new Window{FontFamily=Display,FontSize=16,Title="Save profile as",Width=370,SizeToContent=SizeToContent.Height,
             ResizeMode=ResizeMode.NoResize,WindowStartupLocation=WindowStartupLocation.CenterOwner,
             Owner=owner,Content=panel,ShowInTaskbar=false};
         var name=new TextBox{MaxLength=60,MinHeight=28,Margin=new Thickness(0,6,0,12)};
         panel.Children.Add(new TextBlock{Text="Profile name"});panel.Children.Add(name);
         var actions=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right};
-        var save=new Button{Content="Save",IsDefault=true,MinWidth=85,Padding=new Thickness(6)};
+        var save=new Button{FontFamily=Display,FontWeight=FontWeights.Bold,Content="Save",IsDefault=true,MinWidth=85,Padding=new Thickness(6)};
         save.Click+=(s,e)=>{if(name.Text.Trim().Length>0)dialog.DialogResult=true;};
-        actions.Children.Add(new Button{Content="Cancel",IsCancel=true,MinWidth=85,Padding=new Thickness(6),Margin=new Thickness(0,0,8,0)});
+        actions.Children.Add(new Button{FontFamily=Display,FontWeight=FontWeights.Bold,Content="Cancel",IsCancel=true,MinWidth=85,Padding=new Thickness(6),Margin=new Thickness(0,0,8,0)});
         actions.Children.Add(save);panel.Children.Add(actions);
         dialog.ContentRendered+=(s,e)=>name.Focus();
         return dialog.ShowDialog()==true?name.Text.Trim():null;
     }
-    void AddProfiles(StackPanel panel,Action<Dictionary<string,int>> apply){
+    Action AddProfiles(Button anchor,Action<Dictionary<string,int>> apply){
         var store=prefs.Cars;
-        var list=new ComboBox{ToolTip="Car profile",MinHeight=28,Margin=new Thickness(0,3,0,4)};
-        SettingHelp.Attach(list,"Profile");
-        var note=new TextBlock{TextWrapping=TextWrapping.Wrap,FontSize=12,Margin=new Thickness(0,2,0,2)};
-        var buttons=new WrapPanel();
-        panel.Children.Add(list);panel.Children.Add(buttons);panel.Children.Add(note);
-        void RefreshList(string name){
-            list.ItemsSource=store.Names();list.SelectedItem=name;
-            if(list.SelectedIndex<0)list.SelectedIndex=0;
-        }
-        string Choice()=>list.SelectedItem as string;
-        Window Owner()=>Window.GetWindow(panel);
-        bool Confirm(string text)=>MessageBox.Show(Owner(),text,"Shift Lab profiles",MessageBoxButton.YesNo,
+        var menu=new StackPanel();
+        var popup=Flyout(anchor,menu);
+        string active=Profiles.BuiltIn,choice=active;
+        var baseline=Profiles.Snapshot();
+        Window Owner()=>Window.GetWindow(anchor);
+        bool Confirm(string text)=>MessageBox.Show(Owner(),text,"ShiftLab AB9",MessageBoxButton.YesNo,
             MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes;
-        Button Add(string title,Action action){
-            var button=new Button{Content=title,Padding=new Thickness(9,5,9,5),Margin=new Thickness(0,2,5,2)};
-            SettingHelp.Attach(button,title);
-            button.Click+=(s,e)=>{
-                try{if(!ended)action();}
-                catch(Exception ex){note.Text=ex.Message;}
-            };
-            buttons.Children.Add(button);return button;
+        void Caption(){
+            var now=Profiles.Snapshot(prefs);
+            bool dirty=false;
+            foreach(var pair in baseline)if(pair.Key!="seqDown"&&pair.Key!="seqUp"&&now[pair.Key]!=pair.Value){dirty=true;break;}
+            anchor.Content=(active.Length>21?active.Substring(0,20)+"…":active)+(dirty?" *":"")+"   ▾";
         }
-        var save=Add("Save",()=>{
-            var name=Choice();
-            if(!Confirm("Overwrite “"+name+"” with the current settings?"))return;
-            store.Save(name,Profiles.Snapshot(prefs),true);note.Text="Saved • "+name;
-        });
-        Add("Save As",()=>{
-            var name=NewProfileName(Owner());if(name==null||ended)return;
-            store.Save(name,Profiles.Snapshot(prefs),false);
-            RefreshList(name);note.Text="Saved • "+name;
-        });
-        Add("Load",()=>{
-            if(!CanLoadCar()){note.Text="Stop output and wait for monitoring before loading.";return;}
-            var name=Choice();var data=store.Load(name);
+        void Select(string name){active=choice=name;baseline=Profiles.Snapshot(prefs);Caption();}
+        void Fail(string reason)=>MessageBox.Show(Owner(),reason,"ShiftLab profiles",MessageBoxButton.OK,MessageBoxImage.Information);
+        bool ActiveReady()=>Busy&&!readOnly&&!cancel&&connected&&!ModeBlocked()&&!changingMode&&queued==null&&lastSample?.sample.phase==0;
+        bool CanSwitch()=>CanLoadCar()||ActiveReady();
+        void Load(){
+            if(!CanSwitch()){Fail("Wait for monitoring or a settled pattern.");return;}
+            bool restart=ActiveReady();
+            int ticket=generation;
+            string name=choice;var data=store.Load(name);
             int layout=data["layout"],gain=data[layout==Layout.Seq?"seqGain":"gain"];
-            if(!Confirm($"Load “{name}” • {Layout.All[layout].Name} • {gain}% gain?\nThis replaces current tuning. Forces stay off."))return;
-            // Reject any handover queued while the confirmation was visible.
-            lock(buttonGate){
-                if(!CanLoadCar()){note.Text="Session changed. Stop output and retry.";return;}
-                System.Threading.Interlocked.Increment(ref generation);
-                // Keep legacy profile fields readable without overriding global bindings.
-                var existing=Profiles.Snapshot(prefs);
-                data["seqDown"]=existing["seqDown"];data["seqUp"]=existing["seqUp"];
-                prefs.Apply(data);
-                apply(data);
+            var note=restart?"Forces will stop, then the lever will automatically re-centre and re-engage. Keep clear.":"Forces stay off.";
+            if(!Confirm($"Load “{name}” • {Layout.All[layout].Name} • {gain}% overall force?\nThis replaces current tuning. "+note))return;
+            void Install(){
+                var current=Profiles.Snapshot(prefs);
+                data["seqDown"]=current["seqDown"];data["seqUp"]=current["seqUp"];
+                prefs.Apply(data);apply(data);Select(name);
             }
-            note.Text="Loaded • "+name;
-        });
-        var delete=Add("Delete",()=>{
-            var name=Choice();
-            if(!Confirm("Delete “"+name+"”? Current settings will be kept."))return;
-            store.Delete(name);RefreshList(Profiles.BuiltIn);note.Text="Deleted • "+name;
-        });
-        list.SelectionChanged+=(s,e)=>{
-            save.IsEnabled=delete.IsEnabled=list.SelectedIndex>0;
-            note.Text="Load applies the selected profile.";
+            if(ticket!=generation||!(restart?ActiveReady():CanLoadCar())){Fail("Session changed. Select the profile again.");return;}
+            if(restart){
+                ToggleMode(clock.ElapsedMilliseconds,ticket,layout,Install);
+                return;
+            }
+            lock(buttonGate){
+                if(ticket!=generation||!CanLoadCar())throw new InvalidOperationException("Session changed. Select the profile again.");
+                System.Threading.Interlocked.Increment(ref generation);
+                Install();
+            }
+        }
+        void Save(bool overwrite){
+            string name=overwrite?choice:NewProfileName(Owner());
+            if(name==null||ended)return;
+            if(overwrite&&!Confirm("Overwrite “"+name+"” with the current settings?"))return;
+            store.Save(name,Profiles.Snapshot(prefs),overwrite);Select(name);
+        }
+        void Delete(){
+            if(!Confirm("Delete “"+choice+"”? Current tuning will be kept."))return;
+            store.Delete(choice);
+            if(choice==active){active=Profiles.BuiltIn;baseline=Profiles.Snapshot();Caption();}
+        }
+        void Populate(){
+            menu.Children.Clear();
+            foreach(string name in store.Names()){
+                var item=Entry(menu,(name==active?"✓   ":"      ")+name,()=>{choice=name;Populate();});
+                if(name==choice)item.Background=Slate;
+                if(name==active)item.Foreground=Cyan;
+            }
+            menu.Children.Add(new Border{Background=Cyan,Height=1,Margin=new Thickness(7,5,7,5)});
+            void Command(string title,Action run,bool allowed=true){
+                var b=Entry(menu,title,()=>{
+                    popup.IsOpen=false;
+                    try{if(!ended)run();}catch(Exception ex){Fail(ex.Message);}
+                });
+                b.IsEnabled=allowed;
+            }
+            Command("Load",Load,CanSwitch());
+            if(!CanSwitch())menu.Children.Add(new TextBlock{Foreground=Brushes.LightSlateGray,Text="Wait for monitoring or a settled pattern.",Margin=new Thickness(9,0,5,4)});
+            Command("Save",()=>Save(true),choice!=Profiles.BuiltIn);
+            Command("Save as…",()=>Save(false));
+            Command("Delete…",Delete,choice!=Profiles.BuiltIn);
+        }
+        anchor.Click+=(s,e)=>{
+            try{choice=active;Populate();popup.IsOpen=true;}catch(Exception ex){Fail(ex.Message);}
         };
-        try{RefreshList(Profiles.BuiltIn);}
-        catch(Exception ex){note.Text=ex.Message;buttons.IsEnabled=false;}
+        Caption();return Caption;
     }
     string CompactStatus(){
         var full=Diagnostic();
