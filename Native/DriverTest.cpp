@@ -140,7 +140,7 @@ int main(){
    mockId=0x1000346e;
  }
  std::cout<<"PASS visible and hidden AB9 identity checks and rejection of mismatched hardware IDs\n";
- assert(SlAbi()==169);
+ assert(SlAbi()==174);
  Options monitor=o;monitor.mode=monitor.gain=0;noFFB=true;
  for(int scenario=0;scenario<3;scenario++){
     unplugged=scenario==1;mockId=scenario==2?0x1002346e:0x1000346e;
@@ -195,7 +195,10 @@ int main(){
     int radius=o.channel*32767/100;
     for(int d:{-1,0,1,0,-1,1}){
        shift(x,32767+dir*(radius+d),0,0);
-       assert(!sent("detentSpring").lPositiveCoefficient&&!s.grind);
+       auto support=sent("detentSpring");
+       assert(!support.lOffset && !support.lDeadBand && !s.grind);
+       assert(support.lPositiveCoefficient==-60*s.gain && support.lNegativeCoefficient==-60*s.gain);
+       assert(support.dwPositiveSaturation==25u*s.gain && support.dwNegativeSaturation==25u*s.gain);
     }
  }
  std::cout<<"PASS gain-scaled edge output and no mechanical resistance switching across four divider boundaries\n";

@@ -75,7 +75,9 @@ int main(){
     for(int extra:{-2,-1,0,1,0,1,100,1000,18000,100}){
        assert(!step(divider,std::min(32767,radius+extra)));
        assert(y().lOffset==0&&y().lPositiveCoefficient==10000&&y().lNegativeCoefficient==10000);
-       assert(!static_cast<DICONDITION*>(c.output.effects.at("detentSpring").params->lpvTypeSpecificParams)->lPositiveCoefficient);
+       auto support=static_cast<DICONDITION*>(c.output.effects.at("detentSpring").params->lpvTypeSpecificParams);
+       assert(!support->lOffset&&!support->lDeadBand&&support->lPositiveCoefficient==-6000&&support->lNegativeCoefficient==-6000);
+       assert(support->dwPositiveSaturation==2500&&support->dwNegativeSaturation==2500);
     }
     assert(!step(divider,radius)&&y().lOffset==0&&y().lPositiveCoefficient==10000);
     assert(!step(home,0)&&!step(home,18000));
@@ -674,6 +676,25 @@ int main(){
     }
  }
  std::cout<<"PASS 6+R 589824 withdrawal samples, expected loaded exit, monotonic spring and unchanged rails\n";
+ for(int dir:{-1,1})for(int throttle:{0,100})for(int vibration:{0,500}){
+    Options v{2,100,100,90,50,30,15,75,39,100,5};
+    v.layout=13;v.channel=38;v.longitudinal=15;v.damper=25;v.retention=50;v.load=40;v.size=35;v.shape=3;
+    Core c(v);int t=0;
+    auto step=[&](int pct,int clutch){
+       return c.tick(c.homeX(),32767+dir*(32767*pct/100),clutch,vibration,20000,throttle,0,t+=5);
+    };
+    int gear=dir<0?3:4;
+    assert(!step(0,100)&&step(90,100)==gear);
+    for(int i=0;i<60;i++)assert(step(90,0)==gear);
+    for(int pct:{89,88,87,88,89,90,91,90,87}){
+       assert(step(pct,0)==gear);
+       assert(c.torqueCondition.lOffset==(pct<90?dir*9000:0));
+       if(pct==87)assert(c.lockPercent==(throttle?90:50));
+    }
+    assert(step(87,100)==gear&&!c.lockPercent&&!c.torqueCondition.lOffset);
+    assert(!step(0,100));
+ }
+ std::cout<<"PASS 90% third/fourth torque target, overtravel, throttle, vibration and clutch release\n";
  for(int depth=65;depth<=100;depth++)for(int size=5;size<=40;size++)for(int dir:{-1,1})for(int channel:{5,20,30}){
     Options v=o;v.depth=depth;v.retention=100;v.size=size;v.grind=0;v.channel=channel;
     Core spring(v);
@@ -688,7 +709,7 @@ int main(){
     int gear=pull(normal,2);assert(gear);
     assert(pull(0,300)==gear&&!condition.lPositiveCoefficient);
     assert(pull(last,310)==gear&&condition.lPositiveCoefficient==-10000);
-    assert(dir*condition.lOffset==std::min(10000L,std::lround((end+1.3*last)*10000./32767)));
+    assert(dir*condition.lOffset==depth*100);
     assert(!pull(last+1,350)&&spring.released&&!condition.lPositiveCoefficient&&!condition.lOffset);
     assert(!pull(0,370)&&!condition.lPositiveCoefficient);
     pull(end,380);assert(pull(0,400)==gear);

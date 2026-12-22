@@ -253,3 +253,21 @@ Between slots the mechanical resistance and detent channel now stays silent on e
 ## 0.69 community profile · ABI 169
 
 I completed a race on 0.68 without a missed shift. This is a single observation on one rig. The built-in profile now uses 0% friction, 30% lateral spring, 15% fore/aft spring, 15% mechanical resistance and 5% engine vibration. Both gain defaults remain at 5%. The force calculations are unchanged from 0.68.
+
+## 0.71 private torque lock test · ABI 171
+
+Based directly on 0.69. The torque spring target is limited to the configured H slot depth. The 0.69 detent, end stop, throttle and clutch response, and gear recognition are retained. The 0.70 experiment is excluded. A smaller target displacement may reduce the pull during withdrawal at shorter depths.
+
+Tests cover both directions and depths from 65% through 100%. At 90% the torque target stays within the slot during simulated withdrawal and rebound with zero and full throttle. The separate full-depth comparison matched 0.69 for 786,420 samples across six gears for gear output and fore/aft slot, detent and torque spring conditions. Prescribed movement cannot establish physical stability.
+
+## 0.73 private forward-gear divider test · ABI 173
+
+I used 0.71 as the baseline. The neutral-facing wall gains a flat central quarter between neighbouring forward slots. The existing single-axis detent channel provides extra support there with its anchor at neutral, a maximum coefficient magnitude of 6000 and saturation 2500 before gain. The added contribution fades to zero before either slot lip. The detent and mechanical resistance remain separate from this support. No new effect, setting or polling loop. The built-in retention and throttle defaults change to 40% and 30%. The 0.71 torque ramp and target cap remain in place.
+
+With 6+R at full width, 38% neutral channel and 90% depth, the 3/5 divider has peak coefficients at 45%, 50% and 55% across. At the channel boundary this gives a nominal 38% plus 22.8% if both conditions add as intended. These are software requests. Hardware mixing, stability and feel remain unverified.
+
+Comparisons against 0.71 matched for 6,480 cross-column scenarios, 2,430 fast downshifts and 33 centre-shift timing cases. The replays prescribe fore/aft movement. A separate sweep matched 124,512 samples of selected gear and Y spring parameters in slot mouths and across excluded dividers at the neutral boundary, spanning 17 H layouts, four shapes, two widths, two depths and both directions.
+
+## 0.74 community release - ABI 174
+
+The 0.73 force model is unchanged. The settings page checks GitHub for a newer stable release. I verified version comparisons using the public response and simulated local versions. The 0.72 ramp experiment was excluded.

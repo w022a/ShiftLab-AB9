@@ -17,7 +17,7 @@ internal static class ProfilesTest {
             Profiles.Validate(initial);
             test(initial["channel"]==38&&initial["zone"]==39&&initial["size"]==35&&initial["centre"]==30&&
                 initial["longitudinal"]==15&&initial["detent"]==75&&initial["resistance"]==15&&
-                initial["friction"]==0&&initial["damper"]==25&&initial["retention"]==50&&initial["load"]==40,
+                initial["friction"]==0&&initial["damper"]==25&&initial["retention"]==40&&initial["load"]==30,
                 "Nordschleife defaults");
             test(profiles.Names().SequenceEqual(new[]{"Default"}),"clean profile directory");
             test(initial["reverseLock"]==1&&initial["reverseSpeed"]==16&&Layout.All[Layout.SixR].Name=="6+R","6+R defaults");

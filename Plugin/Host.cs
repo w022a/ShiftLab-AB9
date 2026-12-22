@@ -194,7 +194,7 @@ namespace ShiftLab {
 
         Timer timeout=null;
         try{
-            if(IntPtr.Size!=4||SlAbi()!=169)throw new InvalidOperationException("Requires 32-bit SimHub and the matching ShiftLabNative DLL.");
+            if(IntPtr.Size!=4||SlAbi()!=174)throw new InvalidOperationException("Requires 32-bit SimHub and the matching ShiftLabNative DLL.");
             if(cancel||blocked||ended)return;
             close=true;
             DriverEvents.Record(readOnly?"opening monitor":"opening exclusive");

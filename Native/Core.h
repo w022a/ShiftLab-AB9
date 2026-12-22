@@ -206,13 +206,13 @@ struct Core {
  void updateTorqueSpring(){
    if(!config.mode)return;
    // No preload. Mirror the withdrawal 1.3x beyond the seated reference.
-   // At full slot depth the anchor must stop at the DirectInput boundary.
+   // Limit the target to the slot end, including on shorter throws.
    long offset=0;
    long k=-100L*lockPercent;
    if(k){
       const int withdrawal=std::max(0,peak-std::abs(int(devices.joy.fb)-JOY_MIDPOINT));
       const double anchor=peak+1.3*withdrawal;
-      offset=std::min(10000L,std::lround(anchor*10000./JOY_MIDPOINT));
+      offset=std::min(100L * config.depth,std::lround(anchor*10000./JOY_MIDPOINT));
       if(devices.joy.fb<JOY_MIDPOINT)offset=-offset;
    }
    if(torqueCondition.lOffset==offset&&torqueCondition.lPositiveCoefficient==k)return;

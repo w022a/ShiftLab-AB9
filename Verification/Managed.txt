@@ -11,6 +11,14 @@ PASS inhibit engagement • invalid gain
 PASS inhibit engagement • mute rejected
 PASS inhibit engagement • spring readback failed
 PASS inhibit engagement • stop during setup
+PASS new stable release and exact GitHub destination
+PASS cache reused across page openings
+PASS updated installation ignores cached notice
+PASS expired cache, silent timeout and retry limit
+PASS current and older releases hidden
+PASS numeric release comparison
+PASS unpublished and preview releases ignored
+PASS invalid JSON and unsafe tags ignored
 PASS cold start never engages
 PASS no handoff after uncertain release
 PASS no switch without original configuration

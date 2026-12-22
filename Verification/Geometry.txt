@@ -42,6 +42,7 @@ PASS gate 4 settle, Y spring, unchanged friction, clutch, independent gear and d
 PASS gate 5 settle, Y spring, unchanged friction, clutch, independent gear and detent, no exit grind, fallback
 PASS gate 6 settle, Y spring, unchanged friction, clutch, independent gear and detent, no exit grind, fallback
 PASS 6+R 589824 withdrawal samples, expected loaded exit, monotonic spring and unchanged rails
+PASS 90% third/fourth torque target, overtravel, throttle, vibration and clutch release
 PASS 7776 depth, size, neutral width and direction combinations, normal entry, clearance, clutch release, no relatch
 PASS 250ms settle, stationary cap updates, clutch contraction, throttle lift, fallback and rearm
 PASS sideways motion retains third and its detent until withdrawal

@@ -129,11 +129,24 @@ double SlotPattern::railScale(const Slot& slot,JoystickValues joy) {
 
 // An open mouth has no divider force. Blend from its actual edge to the
 // midpoint between rails, without creating extra dividers outside the pattern.
-double SlotPattern::dividerWeight(const Slot& slot,JoystickValues joy) {
+double SlotPattern::dividerWeight(const Slot& slot,JoystickValues joy,double& support) {
+    support=0.;
     if(joy.lr<getPatternLeftMinimumAsJoystick() || joy.lr>getPatternRightMaximumAsJoystick())return 0.;
-    const double distance=std::abs(joy.lr-slotPositionAsJoystick(slot));
-    const double t=scaleRangeValue(distance,roundingFactorAsJoystick(),getSlotSpacingAsJoystick()*.5);
-    return t*t*(3.-2.*t);
+    const double delta=joy.lr-slotPositionAsJoystick(slot);
+    const double t=scaleRangeValue(std::abs(delta),roundingFactorAsJoystick(),getSlotSpacingAsJoystick()*.5);
+    const double wall=t*t*(3.-2.*t);
+    // Leave the lip, blank slots, reverse and push-through columns alone.
+    if(t<=.25 || slot.number<=0)return wall;
+    const int last=int(slot_list.size()/2)-1;
+    const int col=int(std::lround(slot.position_pct_nominal*last));
+    const int next=col+(delta>0?1:-1);
+    if(next<0 || next>last || slot_list[2*next+slot.isOrientationBack()].number<=0 ||
+       (hasSlotWall(SLOT_WALL_RIGHT) && std::max(col,next)==last) ||
+       (hasSlotWall(SLOT_WALL_LEFT) && std::min(col,next)==0))return wall;
+    // Smooth shoulders with a flat central quarter of the divider.
+    const double u=scaleRangeValue(t,.25,.75);
+    support=u*u*(3.-2.*u);
+    return wall+(1.-wall)*support;
 }
 
 double SlotPattern::roundingFactorAsJoystick() {

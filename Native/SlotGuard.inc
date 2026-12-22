@@ -137,6 +137,7 @@ void SlotGuard::updateSlotGuardEffects(int physicalX) {
 
     // Use the same X target through a slot and its adjoining push-through wall.
     // For a seated gear, use all outward travel to load the original spring.
+    double dividerSupport=0.;
     auto railTarget=[&](double centre){
         double delta=joystickPositionToFFBOffset(physicalX)-centre;
         if(physicalX>joyValues.lr){
@@ -172,7 +173,7 @@ void SlotGuard::updateSlotGuardEffects(int physicalX) {
             slotSpringConditions[0] = noSpring;
         // At the divider centre the spring always targets neutral. Near a lip
         // only overtravel gets the full stiffness. Both sides meet continuously.
-        const double weight=slotPattern->dividerWeight(*nearest_slot,joyValues);
+        const double weight=slotPattern->dividerWeight(*nearest_slot,joyValues,dividerSupport);
         slotSpringConditions[1] = keepFBCentered;
         auto& wall=slotSpringConditions[1];
         if(slotPattern->isInNeutral(joyValues)){
@@ -246,11 +247,11 @@ void SlotGuard::updateSlotGuardEffects(int physicalX) {
         }
     }
 
-    // No end stop or detent belongs to the space between slots.
-    // Keep mechanical resistance off on BOTH sides of the neutral boundary
-    // between slots. A stale slot state alone cannot establish alignment.
+    // Use the idle single-axis Y effect as a fixed neutral spring only
+    // between forward slots. No gear detent or drag at the channel edge.
     if(!slotPattern->isUnderSlot(joyValues)){
-        detentSpringCondition=noSpring;
+        const long k=-std::lround(6000*dividerSupport);
+        detentSpringCondition=k ? DICONDITION{0,k,k,2500,2500,0} : noSpring;
         devices->joystick->updateEffect("slotSpring");
         devices->joystick->updateEffect("detentSpring");
         return;

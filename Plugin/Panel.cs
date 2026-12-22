@@ -19,7 +19,32 @@ namespace ShiftLab {
             var t=new TextBlock{Text=text,TextWrapping=TextWrapping.Wrap,FontSize=size,Margin=new Thickness(2,4,2,4)};
             p.Children.Add(t);return t;
         }
-        Text(head,"SHIFT LAB    /    AB9     •     0.69",18).FontWeight=FontWeights.Bold;
+        var titleRow=new WrapPanel();head.Children.Add(titleRow);
+        Text(titleRow,"SHIFT LAB    /    AB9     •     "+ReleaseCheck.Installed.ToString(2),18).FontWeight=FontWeights.Bold;
+        var notice=Text(titleRow,"");
+        notice.Margin=new Thickness(20,6,2,4);
+        notice.Visibility=Visibility.Collapsed;
+        bool checking=false;
+        async void ShowRelease(){
+            if(checking||!root.IsLoaded||!root.IsVisible)return;
+            checking=true;
+            try{
+                var tag=await System.Threading.Tasks.Task.Run(ReleaseCheck.Check);
+                notice.Inlines.Clear();
+                notice.Visibility=Visibility.Collapsed;
+                if(tag==null)return;
+                var link=new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run(
+                    tag.Substring(1)+" available · View release ↗")){Foreground=Brushes.Turquoise};
+                link.Click+=(sender,args)=>{
+                    try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                        ReleaseCheck.Link(tag)){UseShellExecute=true});}catch(Exception){}
+                };
+                notice.Inlines.Add(link);
+                notice.Visibility=Visibility.Visible;
+            }catch(Exception){} // A failed check must never interrupt SimHub.
+            finally{checking=false;}
+        }
+        root.IsVisibleChanged+=(s,e)=>ShowRelease();
         var bar=new WrapPanel();head.Children.Add(bar);
         Button Btn(Panel p,string name,Action action,bool stop=false){
             var b=new Button{Content=name,Padding=new Thickness(10,7,10,7),Margin=new Thickness(0,3,6,3)};
@@ -140,7 +165,7 @@ namespace ShiftLab {
         ShowDetails();
         Btn(extra,"Reset DirectInput",MonitorAgain);
         Btn(extra,"Disconnect",Disconnect);
-        Btn(extra,"Copy report",()=>{Clipboard.SetText("ShiftLab 0.69\n"+typeof(Host).Assembly.Location+"\n"+TelemetryText()+"\n"+Diagnostic()+(lastFault==""?"":"\nLast fault\n"+lastFault));});
+        Btn(extra,"Copy report",()=>{Clipboard.SetText("ShiftLab 0.74\n"+typeof(Host).Assembly.Location+"\n"+TelemetryText()+"\n"+Diagnostic()+(lastFault==""?"":"\nLast fault\n"+lastFault));});
         var legend=Text(detailStack,"Amber marks neutral clearance. Red marks grind onset and the clutch threshold. Blue marks the detents. Orange bars mark a push-through gate. Red R indicates reverse is locked.");
         Title("DirectInput visibility");
         var visibilityLabel=Text(side,"Current status • Checking…",14);
@@ -339,7 +364,7 @@ namespace ShiftLab {
         };
 
         root.Loaded+=(s,e)=>{
-            panelLoaded=true;InstallWatcher();timer.Start();
+            panelLoaded=true;InstallWatcher();timer.Start();ShowRelease();
 
         };
         root.Unloaded+=(s,e)=>{timer.Stop();panelLoaded=false;prefs.Flush();};

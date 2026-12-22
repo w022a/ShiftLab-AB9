@@ -17,6 +17,7 @@ class Program {
  }
  static void Main(){
     BaseTests.Run(Test);
+    ReleaseTests.Run(Test);
     Host.CheckActions(Test);
     KeyTests.Run(Test);
     ProfilesTest.Run(Test);
