@@ -28,7 +28,25 @@ namespace ShiftLab {
           <Setter TargetName='knob' Property='HorizontalAlignment' Value='Right'/>
         </Trigger>
       </ControlTemplate.Triggers>");
-    static ControlTemplate RailSkin(bool motor=false){var xml=@"
+    static readonly string[] ShapeNames={"Standard","Rounded","Angled","Angled Wide"};
+    static FrameworkElement OffsetRail(Slider slider){
+        // Keep the standard thumb, keyboard and track hit targets above a bipolar fill.
+        var rail=new Grid();
+        var bar=new Canvas{IsHitTestVisible=false,Height=12,VerticalAlignment=VerticalAlignment.Center};
+        var fill=new System.Windows.Shapes.Line{Stroke=Cyan,StrokeThickness=2,Y1=6,Y2=6};
+        var zero=new System.Windows.Shapes.Line{Stroke=Brushes.LightSlateGray,Y1=1,Y2=11};
+        bar.Children.Add(fill);bar.Children.Add(zero);
+        rail.Children.Add(slider);rail.Children.Add(bar);
+        void Sync(){
+            double centre=slider.ActualWidth/2;
+            zero.X1=zero.X2=fill.X1=centre;
+            double travel=Math.Max(0,centre-9.5)*slider.Value/slider.Maximum;
+            fill.X2=centre+Math.Sign(travel)*Math.Max(0,Math.Abs(travel)-7);
+            zero.Visibility=Math.Abs(travel)<8?Visibility.Hidden:Visibility.Visible;
+        }
+        slider.ValueChanged+=(s,e)=>Sync();slider.SizeChanged+=(s,e)=>Sync();return rail;
+    }
+    static ControlTemplate RailSkin(bool motor=false,bool bipolar=false){var xml=@"
       <Grid Height='22' Background='Transparent'>
         <Grid.Resources>
           <ControlTemplate TargetType='RepeatButton' x:Key='bar' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
@@ -57,6 +75,7 @@ namespace ShiftLab {
           <Setter TargetName='grip' Property='Background' Value='#FFAD42'/>
         </Trigger>
       </ControlTemplate.Triggers>";
+        if(bipolar)xml=xml.Replace("#21DCE6","#608093");
         return Template("Slider",motor?xml.Replace("#21DCE6","#FFAD42").Replace("#13BDC9","#FFAD42").Replace("#5521DCE6","#55FFAD42").Replace("Height='2'","Height='6'").Replace("Radius='1'","Radius='3'"):xml);
     }
     static readonly Brush Cyan=BrushFor(41,231,239),Night=BrushFor(3,15,25),Slate=BrushFor(12,37,51);
@@ -113,9 +132,10 @@ namespace ShiftLab {
         public string DeviceHint="",DeviceStatus="";
         static string Section(string key){
             switch(key){
+                case "shape":return "GATE ENTRANCE";
                 case "gain":case "seqGain":case "pollMs":return "MOTOR OUTPUT";
                 case "damper":case "friction":case "inertia":return "BASE FORCES";
-                case "centre":case "longitudinal":case "detent":case "resistance":return "SPRINGS";
+                case "seqCentre":case "seqDrag":case "seqDetent":case "xTrim":case "centre":case "longitudinal":case "detent":case "resistance":return "SPRINGS";
                 case "grind":case "grindRpm":return "CLUTCH EFFECTS";
                 case "load":case "retention":return "TORQUE LOCK";
                 case "speed":case "reverseSpeed":return "REVERSE LOCKOUT";
@@ -143,14 +163,6 @@ namespace ShiftLab {
             Show("","");
         }
         public event Action<string> Highlight;
-        // A Popup has its own visual tree. Keep the guide pinned until it closes.
-        bool shapeOpen;
-        public void PreviewShape(FrameworkElement row,int index){
-            shapeOpen=index>=0;art.Preview=index;
-            if(shapeOpen||row.IsMouseOver){
-                watched=row;enabled=()=>row.IsEnabled;Show("shape","Gate entrance");
-            }else if(watched==row){watched=null;enabled=null;Show("","");}
-        }
         void Show(string key,string text){
             if(key=="seqDamper"||key=="seqFriction"||key=="seqInertia")key=key.Substring(3).ToLowerInvariant();
             Visibility=key==""?Visibility.Hidden:Visibility.Visible;
@@ -179,8 +191,14 @@ namespace ShiftLab {
                 case "engage":return hStopping()?"Stop force output and cancel pending engagement or recovery.":"Guides the lever to centre and starts force feedback. Keep the entire travel clear. Map a button or key in SimHub’s Controls and events menu.";
                 case "layout":return "Selecting a different layout while active releases the forces and automatically re-centres. Keep clear. In monitoring, forces stay off.";
                 case "bite":return "Drag the orange line up or down, or click its percentage to type. Press the clutch to this point to release pushback and torque lock.";
-                case "shape":return "Hover to preview. Select to apply. Standard has square corners. Rounded softens the turn. Angled and Angled Wide add a bidirectional chamfer for cross-column shifts.";
-                case "seqThrow":case "seqSize":case "seqReset":return SettingHelp.Copy[id]+" Changes apply when the lever returns to centre.";
+                case "shape":
+                    switch(art.Preview){
+                        case 0:return "Square corners give the slot a straight entrance. Click to select Standard.";
+                        case 1:return "A curved entrance smooths the turn between neutral and the slot. Click to select Rounded.";
+                        case 2:return "A short chamfer guides diagonal shifts into and out of the slot. Click to select Angled.";
+                        default:return "A wider chamfer gives diagonal shifts more room at the slot entrance. Click to select Angled Wide.";
+                    }
+                case "seqThrow":case "seqSize":case "seqReset":return SettingHelp.Copy[id]+" Drag the handle vertically or click the value to type. Changes apply on return to centre.";
                 default:return SettingHelp.Copy.TryGetValue(id,out var description)?description:
                     "Hover over a setting to explore it. Drag a cyan value sideways, or click and type. Enter applies your edit. Esc cancels it.";
             }
@@ -197,9 +215,9 @@ namespace ShiftLab {
             section.Visibility=section.Text==""||section.Text==title.ToUpperInvariant()?Visibility.Collapsed:Visibility.Visible;
             caption.Text=id=="engage"&&hStopping()?"STOP FORCES":id=="visibility"?"DIRECTINPUT • "+DeviceStatus.ToUpperInvariant():title.ToUpperInvariant();copy.Text=message;
         }
-        public void Watch(FrameworkElement row,string key,string name,FrameworkElement control=null){
-            row.MouseEnter+=(s,e)=>{if(shapeOpen)return;watched=row;enabled=()=>(control??row).IsEnabled;Show(key,name);};
-            void Leave(){if(shapeOpen||watched!=row||row.IsMouseCaptureWithin||row.IsMouseOver)return;watched=null;enabled=null;Show("","");}
+        public void Watch(FrameworkElement row,string key,string name,FrameworkElement control=null,int preview=-1){
+            row.MouseEnter+=(s,e)=>{art.Preview=preview;watched=row;enabled=()=>(control??row).IsEnabled;Show(key,name);};
+            void Leave(){if(watched!=row||row.IsMouseCaptureWithin||row.IsMouseOver)return;watched=null;enabled=null;Show("","");}
             row.MouseLeave+=(s,e)=>Leave();
             row.LostMouseCapture+=(s,e)=>Leave();
             row.IsEnabledChanged+=(s,e)=>row.Opacity=row.IsEnabled?1:.43;

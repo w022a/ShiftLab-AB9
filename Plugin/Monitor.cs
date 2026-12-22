@@ -1,5 +1,6 @@
 // GPL-3.0. Draw from the same travel fractions used by the native slot pattern.
 using System;
+using static ShiftLab.DesignerGeometry;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -9,6 +10,8 @@ namespace ShiftLab {
  public sealed partial class Host {
     sealed class Diagram : FrameworkElement {
         readonly Host h;
+        static readonly FontFamily GearFont=new FontFamily(new Uri("pack://application:,,,/"),
+            "/ShiftLab;component/Fonts/BarlowCondensed_700Bold.ttf#Barlow Condensed, Segoe UI");
         static readonly Brush ink=Paint(16,31,47), rail=Paint(189,207,221), soft=Paint(143,166,187),
            aqua=Paint(65,236,202),red=Paint(255,102,121),blue=Paint(96,166,255),well=Paint(40,61,80);
         static Brush Paint(byte r,byte g,byte b){var p=new SolidColorBrush(Color.FromRgb(r,g,b));p.Freeze();return p;}
@@ -18,9 +21,9 @@ namespace ShiftLab {
             void Line(double x,double y,double a,double b,Brush color,double thick=1){
                 d.DrawLine(new Pen(color,thick),new Point(x,y),new Point(a,b));
             }
-            void Label(string text,double x,double y,Brush color,double size=12){
+            void Label(string text,double x,double y,Brush color,double size=12,FontFamily family=null){
                 var f=new FormattedText(text,CultureInfo.CurrentCulture,FlowDirection.LeftToRight,
-                   new Typeface(Display,FontStyles.Normal,FontWeights.Bold,FontStretches.Normal),
+                   new Typeface(family??Display,FontStyles.Normal,FontWeights.Bold,FontStretches.Normal),
                    size,color,VisualTreeHelper.GetDpi(this).PixelsPerDip);
                 d.DrawText(f,new Point(x-f.Width/2,y-f.Height/2));
             }
@@ -45,18 +48,26 @@ namespace ShiftLab {
                 foreach(int sign in new[]{-1,1})Line(a,b,a-dir.X*8+sign*dir.Y*5,b-dir.Y*8-sign*dir.X*5,color,2.5);
             }
             if(seq){
-                double mark=o.depth*.01*(1-o.size*.01);
+                double shiftDistance=Shift(o.depth,o.size),resetDistance=Reset(o.depth,o.size,o.reset);
                 for(int i=0;i<6;i++)
-                    d.DrawRoundedRectangle(null,new Pen(i==0?Cyan:mesh,i==0?2:1),new Rect(271+i*4,top,52-i*8,bottom-top),8,8);
+                    d.DrawRoundedRectangle(null,new Pen(i==0?Cyan:mesh,i==0?2:1),new Rect(SeqX-26+i*4,top,52-i*8,bottom-top),8,8);
                 if(!active&&fresh)limit=t.Limit(h.clock.Elapsed.Ticks);
+                var ruler=id=="seqThrow"?Cyan:soft;
+                Arrow(ThrowX,top,ThrowX,bottom,ruler);
+                Line(ThrowX-14,top,ThrowX+14,top,ruler);
+                Line(ThrowX-14,bottom,ThrowX+14,bottom,ruler);
                 foreach(int sign in new[]{-1,1}){
-                    double reset=Y(sign*mark*o.reset*.01),shift=Y(sign*mark);
-                    Line(212,reset,382,reset,Brushes.Orange,id=="seqReset"?4:1);
-                    Line(222,shift,372,shift,limit==sign?red:blue,id=="seqSize"?5:2);
-                    Label(limit==sign?"BLOCKED":sign<0?"−   DOWN":"+   UP",297,sign<0?top-27:bottom+27,limit==sign?red:rail,19);
-                    if(id.StartsWith("seq"))Arrow(392,mid+sign*13,392,mid+sign*(22+24*pulse),aqua);
+                    double reset=mid+sign*resetDistance,shift=mid+sign*shiftDistance;
+                    var shiftInk=limit==sign?red:blue;
+                    Line(SeqX-85,reset,SeqX+85,reset,Amber,id=="seqReset"?3:1.5);
+                    Line(SeqX-75,shift,SeqX+75,shift,shiftInk,id=="seqSize"?4:2);
+                    var leader=new Pen(sign<0?shiftInk:Amber,1.4){DashStyle=DashStyles.Dot};
+                    double y=sign<0?shift:reset;
+                    d.DrawLine(leader,new Point(SeqX+(sign<0?75:85),y),new Point(PointX,y));
+                    Label(limit==sign?(sign<0?"REVERSE LIMIT":"TOP GEAR"):sign<0?"−   DOWN":"+   UP",
+                        SeqX,sign<0?top-26:bottom+26,limit==sign?red:rail,19);
                 }
-                Label(!active||s.sample.phase!=0?"—":s.sample.gear>0?"UP":s.sample.gear<0?"DOWN":s.sample.ready==1?"READY":"RETURN",297,449,rail,18);
+                Label(!active||s.sample.phase!=0?"—":s.sample.gear>0?"UP":s.sample.gear<0?"DOWN":s.sample.ready==1?"READY":"RETURN",SeqX,bottom+50,rail,17);
             }else{
                 double band=164*o.channel*.01,det=164*o.depth*.01*(1-o.size*.01),grind=164*Math.Max(o.channel,o.zone)*.01;
                 int columns=pattern.Slots.Length/2;
@@ -138,6 +149,14 @@ namespace ShiftLab {
                     Arrow(x,y,a,b,color);Arrow(a,b,x,y,color);
                 }
                 Measure(left,40,left+w,40,"width");
+                // Stop before the gate numbers and never cross the gearbox interior.
+                double axis=Centre(o.width,o.position);
+                var dotted=new Pen(soft,1.25){DashStyle=DashStyles.Dot};
+                d.PushOpacity(o.width==100 ? .2 : id=="position" ? .62 : .36);
+                double gap=columns%2==0?5:34;
+                d.DrawLine(dotted,new Point(axis,42),new Point(axis,top-gap));
+                d.DrawLine(dotted,new Point(axis,bottom+gap),new Point(axis,PositionY-9));
+                d.Pop();
                 Measure(100,top,100,bottom,"depth");
                 void Leader(double from,double y,double to,Brush color,bool focus){
                     var pen=new Pen(color,focus?2:1.3);
@@ -168,18 +187,20 @@ namespace ShiftLab {
                 }
                 int gear=s?.mapped??0;
                 d.DrawRoundedRectangle(Night,new Pen(mesh,1),new Rect(526,4,112,86),7,7);
-                Label(!active?"—":s.sample.phase!=0?"…":gear==-1?"R":gear==0?(s.sample.gear==-1&&o.layout==Layout.Shared?"R/6":s.sample.neutral!=0?"N":"—"):gear.ToString(),582,47,Amber,gear==0&&o.layout==Layout.Shared?40:56);
+                string gearText=!active?"—":s.sample.phase!=0?"…":gear==-1?"R":gear==0?(s.sample.gear==-1&&o.layout==Layout.Shared?"R/6":s.sample.neutral!=0?"N":"—"):gear.ToString();
+                Label(gearText,582,47,Amber,gearText=="R/6"?40:64,GearFont);
             }
             if(Hit("rpm","hz")){
                 for(int n=0;n<100;n++){
                     double Wave(int k)=>mid+Math.Sin(k*.32+pulse*6)*(5+o.rpm*.12);
-                    Line(160+n*2.7,Wave(n),160+(n+1)*2.7,Wave(n+1),Brushes.Gold,2);
+                    Line((seq?SeqX-135:160)+n*2.7,Wave(n),(seq?SeqX-135:160)+(n+1)*2.7,Wave(n+1),Brushes.Gold,2);
                 }
             }
             if(active){
-                var p=new Point(134+span*s.sample.x/65535.0,Y(s.sample.y/32767.5-1));
+                var p=new Point((seq?SeqX-297:0)+134+span*s.sample.x/65535.0,Y(s.sample.y/32767.5-1));
                 d.DrawEllipse(glow,new Pen(glow,7),p,15,15);d.DrawEllipse(Cyan,new Pen(Brushes.White,3),p,11,11);
             }
+            if(seq)return;
             void Meter(double x,string name,double raw,bool clutch){
                 bool valid=fresh&&raw>=0&&raw<=100;
                 double v=valid?raw:0;
@@ -199,7 +220,7 @@ namespace ShiftLab {
                 for(int j=0;j<=10;j++)Line(x+15,406-17.5*j,x+(j%5==0?22:19),406-17.5*j,soft);
                 Label(valid?$"{v:0}%":"—",x,434,valid?fill:soft,18);
             }
-            d.DrawRoundedRectangle(Night,new Pen(mesh,1),new Rect(652,4,150,261),6,6);
+            d.DrawRoundedRectangle(Night,new Pen(mesh,1),new Rect(ColumnX,4,ColumnWidth,261),6,6);
             d.PushTransform(new TranslateTransform(0,-181));
             Meter(687,"CLUTCH",t?.clutch??0,true);Meter(767,"THROTTLE",t?.throttle??0,false);d.Pop();
         }

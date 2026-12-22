@@ -55,7 +55,7 @@ namespace ShiftLab {
         {"seqSize",new Field(5,40,25)},
         {"seqReset",new Field(10,85,50)},
         {"seqCentre",new Field(0,100,30)},
-        {"seqDetent",new Field(0,100,41)},
+        {"seqDetent",new Field(0,100,0)},
         {"seqDrag",new Field(0,100,26)},
         {"seqDamper",new Field(0,100,20)},
         {"seqInertia",new Field(0,100,0)},

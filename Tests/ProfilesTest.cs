@@ -12,9 +12,34 @@ internal static class ProfilesTest {
             var initial=Profiles.Snapshot(prefs);
             test(initial.Count==42&&initial["gain"]==5&&initial["seqGain"]==5&&
                 initial["grindRpm"]==1800&&initial["bite"]==70&&initial["rpm"]==50&&initial["hz"]==150&&
-                initial["push"]==1&&initial["layout"]==Layout.SixR&&initial["seqThrow"]==86&&initial["seqDetent"]==41,
+                initial["push"]==1&&initial["layout"]==Layout.SixR&&initial["seqThrow"]==86&&initial["seqDetent"]==0,
                 "clean installation and preset defaults");
             Profiles.Validate(initial);
+            var prior=Profiles.Snapshot();
+            prior["seqDetent"]=41;
+            profiles.Save("Previous",prior,false);
+            test(profiles.Load("Previous")["seqDetent"]==41,"existing sequential detent strength survives 0.85 defaults");
+            profiles.Delete("Previous");
+            bool geometry=true;
+            for(int travel=20;travel<=100;travel++)for(int size=5;size<=40;size++)for(int reset=10;reset<=85;reset++){
+                int threshold=32767*travel*(100-size)/10000;
+                int rearm=threshold*reset/100;
+                double shiftY=DesignerGeometry.Shift(travel,size);
+                double resetY=DesignerGeometry.Reset(travel,size,reset);
+                geometry &= resetY>0&&resetY<shiftY&&shiftY<DesignerGeometry.Stroke(travel)
+                    &&Math.Abs(shiftY-threshold*164.0/32767)<.006
+                    &&Math.Abs(resetY-rearm*164.0/32767)<.011;
+            }
+            test(geometry,"sequential handle positions match native shift and rearm distances across all slider combinations");
+            bool centres=true;
+            for(int width=60;width<=100;width++)for(int pos=0;pos<=100;pos++){
+                double centre=DesignerGeometry.Centre(width,pos);
+                double half=326*width/200.0;
+                centres &= centre-half>=133.9999&&centre+half<=460.0001
+                    &&Math.Abs(centre+DesignerGeometry.Centre(width,100-pos)-594)<.0001;
+                if(width==100)centres &= centre==297;
+            }
+            test(centres,"position tracks the whole pattern and stays centred at full width");
             test(initial["channel"]==38&&initial["zone"]==39&&initial["size"]==35&&initial["centre"]==30&&
                 initial["longitudinal"]==15&&initial["detent"]==75&&initial["resistance"]==15&&
                 initial["friction"]==0&&initial["damper"]==25&&initial["retention"]==40&&initial["load"]==30,

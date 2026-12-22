@@ -410,6 +410,9 @@ PASS no sequential replay on resume
 PASS fresh sequential input accepted
 PASS sequential centre and cleared upshift send nothing
 PASS clean installation and preset defaults
+PASS existing sequential detent strength survives 0.85 defaults
+PASS sequential handle positions match native shift and rearm distances across all slider combinations
+PASS position tracks the whole pattern and stays centred at full width
 PASS Nordschleife defaults
 PASS clean profile directory
 PASS frequency profile round-trip 1500

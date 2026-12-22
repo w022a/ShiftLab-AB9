@@ -85,16 +85,10 @@ namespace ShiftLab {
         StyleButton(b);b.BorderBrush=Brushes.Transparent;b.Margin=new Thickness(0);b.Click+=(s,e)=>go();
         parent.Children.Add(b);return b;
     }
-    static Button Picker(ComboBox model,string label,Action<int> picked=null,Action<int> preview=null){
+    static Button Picker(ComboBox model,string label,Action<int> picked=null){
         var b=new Button{MinWidth=102};StyleButton(b);
         System.Windows.Automation.AutomationProperties.SetName(b,label);
         var list=new StackPanel();var pop=Flyout(b,list);
-        if(preview!=null){
-            pop.Placement=PlacementMode.Top; // Keep the illustration underneath unobstructed.
-            pop.Opened+=(s,e)=>preview(model.SelectedIndex);
-            pop.Closed+=(s,e)=>preview(-1);
-            list.MouseLeave+=(s,e)=>{if(pop.IsOpen)preview(model.SelectedIndex);};
-        }
         void Sync()=>b.Content=(model.SelectedItem?.ToString()??"").ToUpperInvariant()+"    ▾";
         Sync();model.SelectionChanged+=(s,e)=>Sync();
         b.SetBinding(UIElement.IsEnabledProperty,new System.Windows.Data.Binding("IsEnabled"){Source=model});
@@ -103,10 +97,6 @@ namespace ShiftLab {
             for(int i=0;i<model.Items.Count;i++){
                 int n=i;bool chosen=i==model.SelectedIndex;
                 var option=Entry(list,(chosen?"✓  ":"     ")+model.Items[i],()=>{pop.IsOpen=false;if(!b.IsEnabled)return;if(picked==null)model.SelectedIndex=n;else picked(n);});
-                if(preview!=null){
-                    option.MouseEnter+=(sender,args)=>{if(pop.IsOpen)preview(n);};
-                    option.GotKeyboardFocus+=(sender,args)=>{if(pop.IsOpen)preview(n);};
-                }
                 if(chosen)option.Background=Slate;
             }
             pop.IsOpen=true;
@@ -139,7 +129,7 @@ namespace ShiftLab {
             string first=split<0?text:text.Substring(0,split);
             int coords=first.IndexOf("   •   X ",StringComparison.Ordinal);
             if(normal&&coords>=0){
-                state.Text=(readOnly?"MONITORING":"FULL PATTERN")+"   "+Layout.All[sample.layout].Name+"    |    "+
+                state.Text=(sample.layout==Layout.Seq?(readOnly?"MONITORING   SEQUENTIAL":"SEQUENTIAL"):(readOnly?"MONITORING":"FULL PATTERN")+"   "+Layout.All[sample.layout].Name)+"    |    "+
                     (readOnly?"Forces off":"FORCE "+sample.sample.gain+"%")+
                     (sample.sample.geometryPending!=0?"    ·    Return to centre to apply":"");
                 info.Text=first.Substring(coords+7)+(split<0?"":"   ·   "+text.Substring(split+1));

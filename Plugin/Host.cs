@@ -343,8 +343,8 @@ namespace ShiftLab {
                 }
                 if(ms>=next){
                     string mode=s.phase==4?(automatic?"RECOVERY • waiting for still lever":"MODE SWITCH • waiting for still lever"):s.phase==1?"GUIDE • withdrawing":s.phase==2?"GUIDE • lateral":s.phase==3?"SETTLING":
-                         o.mode==0?"MONITORING":"FULL PATTERN";
-                    mode+=" • "+Layout.All[o.layout].Name;
+                         o.mode==0?"MONITORING":seq?"SEQUENTIAL":"FULL PATTERN";
+                    if(mode!="SEQUENTIAL")mode+=" • "+Layout.All[o.layout].Name;
                     string key=keys&&s.phase==0?$"Game keys • {route.Status} • sent {router.Presses}":"Keys off";
 
                     string engine=o.rpm==0?"off":(s.unavailable&1)!=0?"unavailable":s.buzz==0?"waiting":$"{1000000.0/v.PeriodMicroseconds:F0} Hz at {s.buzz/100.0:F1}%";

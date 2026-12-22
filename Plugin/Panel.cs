@@ -1,5 +1,6 @@
 // GPL-3.0. UI actions publish immutable settings to the polling worker.
 using System;
+using static ShiftLab.DesignerGeometry;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
@@ -59,7 +60,9 @@ namespace ShiftLab {
         
         
         var statusPanel=new StackPanel{Background=Brushes.Transparent,Margin=new Thickness(0,4,0,4)};
-        head.Children.Add(statusPanel);
+        var leftPane=new DockPanel();
+        DockPanel.SetDock(statusPanel,Dock.Top);
+        leftPane.Children.Add(statusPanel);
         var summary=new DockPanel();
         statusPanel.Children.Add(summary);
         var expand=new System.Windows.Controls.Primitives.ToggleButton{
@@ -75,10 +78,11 @@ namespace ShiftLab {
         body.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(63,GridUnitType.Star)});
         body.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(37,GridUnitType.Star)});
         var map=new Diagram(this);
-        var stage=new Canvas{Width=816,Height=718,Background=Brushes.Transparent};
+        var stage=new Canvas{Width=816,Height=760,Background=Brushes.Transparent};
         Place(stage,map,0,0);
-        var guide=new Guide(map,this);Place(stage,guide,0,460);
-        body.Children.Add(new Viewbox{Child=stage,Stretch=Stretch.Uniform,VerticalAlignment=VerticalAlignment.Top});
+        var guide=new Guide(map,this);Place(stage,guide,0,504);
+        body.Children.Add(leftPane);
+        leftPane.Children.Add(new Viewbox{Child=stage,Stretch=Stretch.Uniform,VerticalAlignment=VerticalAlignment.Top});
         var settingsPanel=new StackPanel{Margin=new Thickness(12,0,12,0)};
         var scroll=new ScrollViewer{Content=settingsPanel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Background=BrushFor(6,22,34)};
         Grid.SetColumn(scroll,1);body.Children.Add(scroll);
@@ -134,7 +138,7 @@ namespace ShiftLab {
             bool frequency=id=="grindRpm",motor=id=="gain"||id=="seqGain";
             string unit=frequency?" Hz":id=="hz"?" Hz":id=="speed"||id=="reverseSpeed"?" km/h":poll?" ms":"%";
             var slider=new Slider{Minimum=low,Maximum=high,Value=value,TickFrequency=step,IsSnapToTickEnabled=true,SmallChange=step,LargeChange=step*5,MinWidth=60,Foreground=Cyan,VerticalAlignment=VerticalAlignment.Center};
-            if(railSkin!=null){slider.Template=motor?RailSkin(true):railSkin;slider.FocusVisualStyle=null;}
+            if(railSkin!=null){slider.Template=motor?RailSkin(true):trim?RailSkin(bipolar:true):railSkin;slider.FocusVisualStyle=null;}
             if(frequency){
                 slider.Minimum=10;slider.Maximum=200;slider.Value=Profiles.GrindHz(value);
             }
@@ -149,7 +153,8 @@ namespace ShiftLab {
             Update();slider.ValueChanged+=(s,e)=>Update();
             DockPanel.SetDock(v,Dock.Right);row.Children.Add(v);
             row.Children.Add(new TextBlock{Text=label.ToUpperInvariant(),FontFamily=Display,FontWeight=FontWeights.Bold,Width=motor?104:132,FontSize=15,Foreground=Brushes.AliceBlue,VerticalAlignment=VerticalAlignment.Center,TextWrapping=TextWrapping.Wrap});
-            row.Children.Add(slider);
+            if(trim)row.Children.Add(OffsetRail(slider));
+            else row.Children.Add(slider);
             var hit=new Border{Background=Brushes.Transparent,Child=row};
             if(motor){row.Margin=new Thickness(7,2,0,2);slider.Width=180;}
             target.Children.Add(hit);guide.Watch(hit,id,label,row);
@@ -157,15 +162,16 @@ namespace ShiftLab {
             return slider;
         }
         var hFields=new System.Collections.Generic.List<FrameworkElement>();
+        var seqFields=new List<FrameworkElement>();
         var strip=new StackPanel();
-        var geometryBar=new Border{Child=strip,Width=150,Padding=new Thickness(8),Background=Night,BorderThickness=new Thickness(1),BorderBrush=BrushFor(29,110,122),CornerRadius=new CornerRadius(6)};
-        Place(stage,geometryBar,652,273);hFields.Add(geometryBar);
+        var geometryBar=new Border{Child=strip,Width=ColumnWidth,Padding=new Thickness(8),Background=Night,BorderThickness=new Thickness(1),BorderBrush=BrushFor(29,110,122),CornerRadius=new CornerRadius(6)};
+        Place(stage,geometryBar,ColumnX,273);hFields.Add(geometryBar);
         var fieldItems=new Dictionary<Slider,StackPanel>();
         Slider Field(string id,string label,double x=0,double y=-1){
             var slider=Slide(id,label,inline:true);
             var item=new StackPanel{Background=Brushes.Transparent,Margin=new Thickness(0),Width=108};
             var title=Text(item,label.ToUpperInvariant(),15);title.FontFamily=Display;title.FontWeight=FontWeights.Bold;title.TextAlignment=TextAlignment.Center;
-            var number=Dimension(slider,label,id=="pollMs"?" ms":id=="speed"?" km/h":"%",id=="depth",id=="zone"||id=="size"||id=="channel");
+            var number=Dimension(slider,label,id=="pollMs"?" ms":id=="speed"?" km/h":"%",id=="depth",id=="zone"||id=="size"||id=="channel"||id.StartsWith("seq")||id=="position");
             item.Children.Add(number);
             title.VerticalAlignment=VerticalAlignment.Center;
             title.Margin=new Thickness(2,0,2,0);
@@ -173,25 +179,22 @@ namespace ShiftLab {
                 title.Width=61;title.TextAlignment=TextAlignment.Left;
                 number.TextAlignment=TextAlignment.Left;number.Padding=new Thickness(0);
             }
+            if(id=="position"){item.Width=132;title.Width=72;item.Orientation=Orientation.Horizontal;}
+            if(id=="seqReset"||id=="seqSize")item.Width=144;
             if(id=="width"){item.Width=196;item.Orientation=Orientation.Horizontal;}
             guide.Highlight+=key=>{
                 bool active=key==id;
-                var ink=id=="zone"?Danger:id=="size"?Brushes.DeepSkyBlue:id=="channel"?Brushes.Goldenrod:Cyan;
+                var ink=id=="zone"?Danger:(id=="size"||id=="seqSize")?Brushes.DeepSkyBlue:(id=="channel"||id=="seqReset")?Brushes.Goldenrod:Cyan;
                 title.Foreground=active?ink:Brushes.AliceBlue;
                 number.Foreground=active?Brushes.White:Cyan;
                 number.Background=active&&slider.IsEnabled?Slate:Brushes.Transparent;
             };
             guide.Watch(item,id,label,slider);
             slider.IsEnabledChanged+=(s,e)=>item.Opacity=slider.IsEnabled?1:.42;
-            if(id=="position"||id=="xTrim"){
-                item.Orientation=Orientation.Horizontal;item.Width=132;item.Margin=new Thickness(0,1,0,1);
-                title.TextAlignment=TextAlignment.Left;title.Width=64;
-                number.Width=62;number.TextAlignment=TextAlignment.Right;
-                strip.Children.Add(item);
-            }else if(y<0){
+            if(y<0){
                 item.Orientation=Orientation.Horizontal;item.Width=double.NaN;item.Margin=new Thickness(0,2,5,2);
                 pollingRow.Children.Add(item);
-            }else{Place(stage,item,x,y);hFields.Add(item);}
+            }else{Place(stage,item,x,y);(id.StartsWith("seq")?seqFields:hFields).Add(item);}
             fieldItems.Add(slider,item);
             return slider;
         }
@@ -259,7 +262,7 @@ namespace ShiftLab {
         ShowDetails();
         Btn(extra,"Reset DirectInput",MonitorAgain);
         Btn(extra,"Disconnect",Disconnect);
-        Btn(extra,"Copy report",()=>{Clipboard.SetText("ShiftLab 0.84\n"+typeof(Host).Assembly.Location+"\n"+TelemetryText()+"\n"+Diagnostic()+(lastFault==""?"":"\nLast fault\n"+lastFault));});
+        Btn(extra,"Copy report",()=>{Clipboard.SetText("ShiftLab 0.88\n"+typeof(Host).Assembly.Location+"\n"+TelemetryText()+"\n"+Diagnostic()+(lastFault==""?"":"\nLast fault\n"+lastFault));});
         detailsBlock.FontFamily=Digits;
         var visibilityButton=new Button{HorizontalContentAlignment=HorizontalAlignment.Center};
         StyleButton(visibilityButton,Cyan);
@@ -299,8 +302,9 @@ namespace ShiftLab {
         var seqFriction=Slide("seqFriction","Friction");
         int clutchFirst=settingsPanel.Children.Count;
         Title("Springs");
-        var centre=Slide("centre","Lateral");
-        var longitudinal=Slide("longitudinal","Fore/aft");
+        var centre=Slide("centre","Lateral strength");
+        var bias=Slide("xTrim","Lateral offset");
+        var longitudinal=Slide("longitudinal","Fore/aft strength");
         var resistance=Slide("resistance","Gate resistance");
         var detent=Slide("detent","Detent strength");
         var push=Box("push","Clutch effects");
@@ -317,54 +321,103 @@ namespace ShiftLab {
         var channel=Field("channel","Neutral depth",528,226);
         var width=Field("width","Total width",220,5);
         var depth=Field("depth","Total depth",0,226);
-        var position=Field("position","Position");
-        var bias=Field("xTrim","X offset");
+        var position=Field("position","Position",0,470);
         var zone=Field("zone","Grind depth",528,334);
         var size=Field("size","Gate depth",528,110);
-        var shapeRow=new StackPanel{Orientation=Orientation.Vertical,Background=Brushes.Transparent,VerticalAlignment=VerticalAlignment.Center};
-        var entrance=Text(shapeRow,"GATE ENTRANCE",15);entrance.FontFamily=Display;entrance.FontWeight=FontWeights.Bold;
-        var shape=new ComboBox{ItemsSource=new[]{"Standard","Rounded","Angled","Angled Wide"},SelectedIndex=initial["shape"],MinHeight=28};
-        var shapeButton=Picker(shape,"Gate entrance",preview:n=>guide.PreviewShape(shapeRow,n));shapeButton.Padding=new Thickness(3,2,3,2);shapeButton.Margin=new Thickness(0);shapeButton.FontSize=14;shapeRow.Children.Add(shapeButton);guide.Watch(shapeRow,"shape","Gate entrance");
-        strip.Children.Add(shapeRow);
+        var entrance=Text(strip,"GATE ENTRANCE",15);
+        entrance.FontFamily=Display;entrance.FontWeight=FontWeights.Bold;
+        int shape=initial["shape"];
+        var choices=new List<Button>();
+        void SelectShape(int n){
+            bool changed=shape!=n;shape=n;
+            for(int j=0;j<choices.Count;j++){
+                var b=choices[j];
+                b.Background=j==n?Slate:Night;
+                b.BorderBrush=j==n?Cyan:Brushes.Transparent;
+                b.Foreground=j==n?Cyan:Brushes.AliceBlue;
+            }
+            if(changed)Change("shape",n);
+        }
+        string[] paths={"M0,14 H7 V1 M16,1 V14 H23","M0,14 Q7,14 7,7 V1 M16,1 V7 Q16,14 23,14",
+            "M0,14 H3 L7,10 V1 M16,1 V10 L20,14 H23","M0,14 L7,7 V1 M16,1 V7 L23,14"};
+        for(int i=0;i<paths.Length;i++){
+            int n=i;
+            var b=Entry(strip,ShapeNames[n],()=>SelectShape(n));
+            b.Padding=new Thickness(4,2,4,2);b.FontSize=14;
+            var content=new StackPanel{Orientation=Orientation.Horizontal};
+            var icon=new System.Windows.Shapes.Path{Data=Geometry.Parse(paths[n]),StrokeThickness=1.4,Margin=new Thickness(0,1,8,0)};
+            icon.SetBinding(System.Windows.Shapes.Shape.StrokeProperty,new System.Windows.Data.Binding("Foreground"){Source=b});
+            content.Children.Add(icon);content.Children.Add(new TextBlock{Text=ShapeNames[n].ToUpperInvariant()});
+            b.Content=content;choices.Add(b);
+            System.Windows.Automation.AutomationProperties.SetName(b,ShapeNames[n]);
+            guide.Watch(b,"shape",ShapeNames[n],preview:n);
+        }
+        SelectShape(shape);
+        setters.Add("shape",SelectShape);
         int sharedFirst=settingsPanel.Children.Count;
         Title("Reverse lockout");
         var speed=Slide("speed","Sixth from");
-        void VerticalControl(Slider model,string id,string name,double x,Func<double> ordinate,Brush color){
-            var handle=new System.Windows.Controls.Primitives.Thumb{Width=22,Height=38,Cursor=System.Windows.Input.Cursors.SizeNS,
-              Template=Template("Thumb","<Grid Background='Transparent'><Border Width='15' Height='29' CornerRadius='7' BorderBrush='White' BorderThickness='1' Background='"+color+"'><Path Stroke='#062435' StrokeThickness='1.8' Data='M3,10 L6.5,6 L10,10 M3,17 L6.5,21 L10,17'/></Border></Grid>")};
-            Place(stage,handle,x-11,0);hFields.Add(handle);
+        int geomEnd=settingsPanel.Children.Count;
+        Title("Springs");
+        var travel=Field("seqThrow","Shifter throw",139,225);
+        var snap=Field("seqSize","Detent size",578,110);
+        var resetPoint=Field("seqReset","Shift reset point",578,320);
+
+        // Handles and typed values share the same slider models and live edit interlocks.
+        void Handle(Slider model,string id,string name,double x,Func<double> ordinate,Func<double> pixels,Brush color,params Slider[] dependencies){
+            bool horizontal=id=="position",seq=id.StartsWith("seq");
+            var handle=new System.Windows.Controls.Primitives.Thumb{Width=horizontal?50:22,Height=horizontal?22:38,
+              Cursor=horizontal?System.Windows.Input.Cursors.SizeWE:System.Windows.Input.Cursors.SizeNS,
+              Template=Template("Thumb",horizontal?
+              "<Grid Background='Transparent'><Border Width='44' Height='16' CornerRadius='8' BorderBrush='#29E7EF' BorderThickness='1' Background='#0C2533'/><Path Width='32' Height='10' HorizontalAlignment='Center' VerticalAlignment='Center' Stretch='Fill' Stroke='#29E7EF' StrokeThickness='1.6' Data='M14,7 L10,11 L14,15 M36,7 L40,11 L36,15'/></Grid>":
+              "<Grid Background='Transparent'><Border Width='15' Height='29' CornerRadius='7' BorderBrush='White' BorderThickness='1' Background='"+color+"'/><Path Width='9' Height='16' HorizontalAlignment='Center' VerticalAlignment='Center' Stretch='Fill' Stroke='#062435' StrokeThickness='1.8' Data='M3,10 L6.5,6 L10,10 M3,17 L6.5,21 L10,17'/></Grid>")};
+            Place(stage,handle,x-handle.Width/2,0);(seq?seqFields:hFields).Add(handle);
             System.Windows.Automation.AutomationProperties.SetName(handle,name);
             handle.SetBinding(UIElement.IsEnabledProperty,new System.Windows.Data.Binding("IsEnabled"){Source=model});
             void Sync(){
-                double y=ordinate();Canvas.SetTop(handle,y-19);
-                double labelY=id=="zone"?Math.Max(301,y):id=="size"?Math.Max(141,Math.Min(199,y)):250;
+                double y=ordinate();
+                if(horizontal){
+                    Canvas.SetLeft(handle,y-handle.Width/2);Canvas.SetTop(handle,PositionY-handle.Height/2);
+                    Canvas.SetLeft(fieldItems[model],y-fieldItems[model].Width/2);return;
+                }
+                Canvas.SetTop(handle,y-handle.Height/2);
+                if(id=="seqSize"||id=="seqReset"){
+                    // Keep both hit targets clear at short throws.
+                    double gap=Shift(travel.Value,snap.Value)+Reset(travel.Value,snap.Value,resetPoint.Value);
+                    double scale=Math.Min(1,gap/handle.Height);
+                    handle.RenderTransformOrigin=new Point(.5,.5);
+                    handle.RenderTransform=scale<1?new ScaleTransform(scale,scale):Transform.Identity;
+                }
+                if(id=="seqThrow")return;
+                double labelY=id=="zone"?Math.Max(301,y):id=="size"?Math.Max(141,Math.Min(199,y)):
+                    id=="seqSize"?Math.Min(215,y):id=="seqReset"?Math.Max(285,y):Mid;
                 Canvas.SetTop(fieldItems[model],labelY-25);
             }
+            double Coordinate(){var pt=System.Windows.Input.Mouse.GetPosition(stage);return horizontal?pt.X:pt.Y;}
             double start=0,value=0;
-            handle.DragStarted+=(s,e)=>{start=System.Windows.Input.Mouse.GetPosition(stage).Y;value=model.Value;};
+            handle.DragStarted+=(s,e)=>{start=Coordinate();value=model.Value;};
             handle.DragDelta+=(s,e)=>{
-                double dy=System.Windows.Input.Mouse.GetPosition(stage).Y-start;
-                double unit=id=="size"?1.64*depth.Value/100:1.64;
-                model.Value=Math.Max(model.Minimum,Math.Min(model.Maximum,Math.Round(value+(id=="channel"?-dy:dy)/unit)));
+                double unit=pixels();
+                if(model.IsEnabled&&unit!=0)model.Value=Math.Max(model.Minimum,Math.Min(model.Maximum,Math.Round(value+(Coordinate()-start)/unit)));
             };
-            guide.Watch(handle,id,name);
-            guide.Highlight+=key=>handle.Opacity=key==id?1:.79;
-            model.ValueChanged+=(s,e)=>Sync();depth.ValueChanged+=(s,e)=>Sync();channel.ValueChanged+=(s,e)=>Sync();Sync();
+            guide.Watch(handle,id,name,model);
+            guide.Highlight+=key=>handle.Opacity=!model.IsEnabled ? .35 : key==id ? 1 : .79;
+            model.ValueChanged+=(s,e)=>Sync();
+            foreach(var dependency in dependencies)dependency.ValueChanged+=(s,e)=>Sync();
+            Sync();
         }
-        VerticalControl(size,"size","Gate depth",513,()=>250-1.64*depth.Value*(1-size.Value*.01),Brushes.DeepSkyBlue);
-        VerticalControl(zone,"zone","Grind depth",513,()=>250+1.64*zone.Value,Danger);
-        VerticalControl(channel,"channel","Neutral depth",490,()=>250,Brushes.Goldenrod);
-        setters.Add("shape",n=>shape.SelectedIndex=n);
-        shape.SelectionChanged+=(s,e)=>{if(shape.SelectedIndex>=0)Change("shape",shape.SelectedIndex);};
-        int geomEnd=settingsPanel.Children.Count;
-        Title("Sequential");
-        var travel=Slide("seqThrow","Shifter throw");
-        var snap=Slide("seqSize","Detent size");
-        var resetPoint=Slide("seqReset","Shift reset point");
+        Handle(position,"position","Position",0,()=>Centre(width.Value,position.Value),()=>Spare(width.Value)/100,Cyan,width);
+        Handle(size,"size","Gate depth",513,()=>Mid-Shift(depth.Value,size.Value),()=>Stroke(depth.Value)/100,Brushes.DeepSkyBlue,depth);
+        Handle(zone,"zone","Grind depth",513,()=>Mid+Stroke(zone.Value),()=>1.64,Danger);
+        Handle(channel,"channel","Neutral depth",490,()=>Mid,()=>-1.64,Brushes.Goldenrod);
+        Handle(travel,"seqThrow","Shifter throw",ThrowX,()=>Mid-Stroke(travel.Value),()=>-1.64,Cyan);
+        Handle(snap,"seqSize","Detent size",PointX,()=>Mid-Shift(travel.Value,snap.Value),()=>Stroke(travel.Value)/100,Brushes.DeepSkyBlue,travel,resetPoint);
+        Handle(resetPoint,"seqReset","Shift reset point",PointX,()=>Mid+Reset(travel.Value,snap.Value,resetPoint.Value),
+            ()=>Shift(travel.Value,snap.Value)/100,Brushes.Goldenrod,travel,snap);
         var centering=Slide("seqCentre","Centring spring");
         var drag=Slide("seqDrag","Gate resistance");
         var click=Slide("seqDetent","Detent strength");
-        Text(settingsPanel,"One 30 ms key press per stroke. RPM vibration settings are shared.",13);
+
         int seqEnd=settingsPanel.Children.Count;
         var vibration=Box("vibration","Engine vibration");
         var rpm=Slide("rpm","Strength");
@@ -422,6 +475,7 @@ namespace ShiftLab {
             if(!seq){lastHPattern=index;prefs.Set("lastHPattern",index);}
             Range(baseFirst,seqBaseFirst,!seq);Range(seqBaseFirst,clutchFirst,seq);
             Range(clutchFirst,geomEnd,!seq);Range(geomEnd,seqEnd,seq);
+            foreach(var field in seqFields)field.Visibility=seq?Visibility.Visible:Visibility.Collapsed;
             foreach(var field in hFields)field.Visibility=seq?Visibility.Collapsed:Visibility.Visible;
             sequentialForceRow.Visibility=seq?Visibility.Visible:Visibility.Collapsed;
             patternForceRow.Visibility=seq?Visibility.Collapsed:Visibility.Visible;
@@ -440,7 +494,7 @@ namespace ShiftLab {
             var next=new Settings{reverseLock=reverseLock.IsChecked==true,reverseSpeed=V(reverseSpeed),delay=V(interval),threshold=V(speed),frequency=V(hz),influence=V(influence),bite=V(bite),
               keys=true,bindings=bindings,
               o=new Options{longitudinal=V(longitudinal),retention=torque.IsChecked==true?V(retention):0,load=V(load),channel=V(channel),mode=2,gain=V(gain),centre=V(centre),width=V(width),depth=V(depth),position=V(position),
-               detent=V(detent),size=V(size),resistance=V(resistance),zone=V(zone),bias=V(bias),shape=shape.SelectedIndex,
+               detent=V(detent),size=V(size),resistance=V(resistance),zone=V(zone),bias=V(bias),shape=shape,
                grind=push.IsChecked==true?V(grind):0,grindRpm=Profiles.GrindRpm(grindRpm.Value),rpm=vibration.IsChecked==true?V(rpm):0,damper=V(damper),
                friction=V(friction),inertia=V(inertia),layout=index,assist=0,reset=V(resetPoint)}};
             if(seq){

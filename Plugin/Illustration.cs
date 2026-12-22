@@ -137,7 +137,7 @@ namespace ShiftLab {
                             }
                             Line(u+sign*r,115,x+sign*41,115,pen);
                         }
-                        var label=new FormattedText(new[]{"Standard","Rounded","Angled","Angled Wide"}[j],CultureInfo.InvariantCulture,
+                        var label=new FormattedText(ShapeNames[j],CultureInfo.InvariantCulture,
                             FlowDirection.LeftToRight,new Typeface(Body,FontStyles.Normal,FontWeights.Normal,FontStretches.Normal),12,pen,VisualTreeHelper.GetDpi(this).PixelsPerDip);
                         d.DrawText(label,new Point(x-label.Width/2,130));
                         if(j==(Preview>=0?Preview:o.shape))Glow(x-36,153,x+36,153,pulse);
