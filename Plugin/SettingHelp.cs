@@ -20,7 +20,7 @@ namespace ShiftLab {
         {"torque","When the clutch pedal is up, torque lock extends the seated gear’s detent towards neutral and increases the spring resistance to pulling out. Pressing the pedal to the clutch threshold restores normal release."},
         {"retention","Sets the base resistance to leaving a seated gear with the clutch pedal released. Higher values extend the holding zone and raise the spring force limit."},
         {"load","Adds retention as you press the throttle, up to the selected number of percentage points at full throttle. Total retention is capped at 100%, so leave some headroom to feel the difference."},
-        {"rpm","Sets maximum engine vibration strength. Vibration follows live engine speed and stops when engine data is unavailable."},
+        {"rpm","Sets maximum engine vibration strength. 100% now gives the same output as 10% in 0.83. Vibration follows live engine speed and stops when engine data is unavailable."},
         {"hz","Vibration frequency at redline. Pitch follows engine RPM with a 20 Hz minimum while active. If the game supplies no redline, Shift Lab uses 8,000 RPM."},
         {"influence","At 0% the strength stays steady while pitch follows RPM. At 100% the strength also rises in proportion to RPM, reaching the selected strength at redline."},
         {"channel","Drag up to widen or down to narrow both sides. Neutral depth sets how far you can move fore or aft while crossing between gates. Increase it if you catch adjacent gates while crossing. Maximum 45%, reduced if necessary to leave room before the detent."},

@@ -11,7 +11,8 @@ namespace ShiftLab {
     internal static double GrindHz(int rpm)=>rpm/60.0;
     internal static int GrindRpm(double hz)=>(int)Math.Round(hz*60);
     internal const string BuiltIn="Default";
-    const string Header="ShiftLab profile 6";
+    const string Header="ShiftLab profile 7";
+    internal static int LegacyStrength(int value)=>Math.Min(10,Math.Max(0,value))*10;
     readonly string folder;
     internal Profiles(string parent){folder=Path.Combine(parent,"Profiles");}
     internal sealed class Field {
@@ -35,7 +36,7 @@ namespace ShiftLab {
         {"retention",new Field(0,100,40)},
         {"load",new Field(0,100,30)},
         {"vibration",new Field(0,1,1)},
-        {"rpm",new Field(0,100,5)},
+        {"rpm",new Field(0,100,50)},
         {"hz",new Field(20,200,150)},
         {"influence",new Field(0,100,0)},
         {"channel",new Field(5,45,38)},
@@ -126,7 +127,7 @@ namespace ShiftLab {
         bool v3=lines.Length==oldCount+2&&lines[0]=="ShiftLab profile 3";
         bool v5=lines.Length==oldCount+3&&lines[0]=="ShiftLab profile 5";
         bool v4=lines.Length==oldCount+1&&lines[0]=="ShiftLab profile 4";
-        if(!legacy&&!v2&&!v3&&!v5&&!v4&&(lines.Length!=Fields.Count+1||lines[0]!=Header))throw new InvalidDataException("Unsupported profile format.");
+        if(!legacy&&!v2&&!v3&&!v5&&!v4&&(lines.Length!=Fields.Count+1||(lines[0]!=Header&&lines[0]!="ShiftLab profile 6")))throw new InvalidDataException("Unsupported profile format.");
         var values=new Dictionary<string,int>();
         if(legacy)foreach(var key in new[]{"reverseLock","reverseSpeed"})values.Add(key,Fields[key].Initial);
         foreach(var line in lines.Skip(1)){
@@ -147,7 +148,9 @@ namespace ShiftLab {
             if(values.ContainsKey("vibration"))throw new InvalidDataException("Invalid legacy vibration field.");
             values.Add("vibration",1);
         }
-        Validate(values);Normalize(values);return values;
+        Validate(values);
+        if(lines[0]!=Header)values["rpm"]=LegacyStrength(values["rpm"]);
+        Normalize(values);return values;
     }
     internal void Delete(string name){File.Delete(FileFor(name));}
  }

@@ -259,7 +259,7 @@ namespace ShiftLab {
         ShowDetails();
         Btn(extra,"Reset DirectInput",MonitorAgain);
         Btn(extra,"Disconnect",Disconnect);
-        Btn(extra,"Copy report",()=>{Clipboard.SetText("ShiftLab 0.83\n"+typeof(Host).Assembly.Location+"\n"+TelemetryText()+"\n"+Diagnostic()+(lastFault==""?"":"\nLast fault\n"+lastFault));});
+        Btn(extra,"Copy report",()=>{Clipboard.SetText("ShiftLab 0.84\n"+typeof(Host).Assembly.Location+"\n"+TelemetryText()+"\n"+Diagnostic()+(lastFault==""?"":"\nLast fault\n"+lastFault));});
         detailsBlock.FontFamily=Digits;
         var visibilityButton=new Button{HorizontalContentAlignment=HorizontalAlignment.Center};
         StyleButton(visibilityButton,Cyan);

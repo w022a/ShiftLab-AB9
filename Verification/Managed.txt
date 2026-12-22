@@ -488,6 +488,16 @@ PASS invalid and duplicate names rejected
 PASS no partial application of bad settings
 PASS duplicate sequential bindings rejected
 PASS muted vibration persists with saved strength
+PASS migrate settings once 1
+PASS migrate muted v6 profile 1
+PASS migrate settings once 5
+PASS migrate muted v6 profile 5
+PASS migrate settings once 10
+PASS migrate muted v6 profile 10
+PASS migrate settings once 20
+PASS migrate muted v6 profile 20
+PASS migrate settings once 100
+PASS migrate muted v6 profile 100
 PASS legacy zeros stay disabled
 PASS legacy 41-field profile
 PASS format 5 preserves every active setting 0
@@ -671,6 +681,12 @@ PASS menus suppressed
 PASS replay suppressed
 PASS spectating suppressed
 PASS no live game frame inhibits effects
+PASS bounded vibration command 0
+PASS bounded vibration command 1
+PASS bounded vibration command 50
+PASS bounded vibration command 100
+PASS bounded vibration command 101
+PASS bounded vibration command 2147483647
 PASS half redline gives half frequency
 PASS RPM amplitude mix
 PASS 20 Hz idle floor

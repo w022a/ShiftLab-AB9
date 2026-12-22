@@ -222,9 +222,13 @@ class Program {
     game.GameInMenu=false;game.GameReplay=true;Test(!Feed.Get(pm,ref game,10).Fresh(10),"replay suppressed");
     game.GameReplay=false;game.NewData.Spectating=true;Test(!Feed.Get(pm,ref game,10).Fresh(10),"spectating suppressed");
     game.NewData=null;Test(!Feed.Get(pm,ref game,10).Fresh(10),"no live game frame inhibits effects");
+    foreach(int input in new[]{0,1,50,100,101,int.MaxValue}){
+        var peak=BonusTelemetryVibration.Calculate(9000,8000,input,150,100,true);
+        Test(peak.Magnitude==Math.Min(input,100)*10,"bounded vibration command "+input);
+    }
     var v=BonusTelemetryVibration.Calculate(3500,7000,40,100,0,true);
-    Test(v.PeriodMicroseconds==20000 && v.Magnitude==4000,"half redline gives half frequency");
-    Test(BonusTelemetryVibration.Calculate(3500,7000,40,100,100,true).Magnitude==2000,"RPM amplitude mix");
+    Test(v.PeriodMicroseconds==20000 && v.Magnitude==400,"half redline gives half frequency");
+    Test(BonusTelemetryVibration.Calculate(3500,7000,40,100,100,true).Magnitude==200,"RPM amplitude mix");
     Test(BonusTelemetryVibration.Calculate(800,8000,40,100,0,true).PeriodMicroseconds==50000,"20 Hz idle floor");
     Test(BonusTelemetryVibration.Calculate(4000,0,40,100,0,true).PeriodMicroseconds==20000,"missing max RPM uses AZOM fallback");
     Test(!BonusTelemetryVibration.Calculate(4000,0,40,100,0,false).Enabled && !BonusTelemetryVibration.Calculate(0,8000,40,100,0,true).Enabled,"stale or stopped engine silent");

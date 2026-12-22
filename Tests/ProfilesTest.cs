@@ -11,7 +11,7 @@ internal static class ProfilesTest {
             var profiles=prefs.Cars;
             var initial=Profiles.Snapshot(prefs);
             test(initial.Count==42&&initial["gain"]==5&&initial["seqGain"]==5&&
-                initial["grindRpm"]==1800&&initial["bite"]==70&&initial["rpm"]==5&&initial["hz"]==150&&
+                initial["grindRpm"]==1800&&initial["bite"]==70&&initial["rpm"]==50&&initial["hz"]==150&&
                 initial["push"]==1&&initial["layout"]==Layout.SixR&&initial["seqThrow"]==86&&initial["seqDetent"]==41,
                 "clean installation and preset defaults");
             Profiles.Validate(initial);
@@ -70,7 +70,19 @@ internal static class ProfilesTest {
             test(Rejected(()=>profiles.Save("Bad",loaded,false)),"duplicate sequential bindings rejected");
             var file=Directory.GetFiles(Path.Combine(temp.FullName,"Profiles")).Single();
             var v6=File.ReadAllLines(file);
-            test(v6[0]=="ShiftLab profile 6"&&v6.Length==43&&profiles.Load("Car – 6+R")["vibration"]==0,"muted vibration persists with saved strength");
+            test(v6[0]=="ShiftLab profile 7"&&v6.Length==43&&profiles.Load("Car – 6+R")["vibration"]==0,"muted vibration persists with saved strength");
+            foreach(int oldStrength in new[]{1,5,10,20,100}){
+                int expected=Math.Min(oldStrength,10)*10;
+                var oldSettings=Path.Combine(temp.FullName,"old.txt");
+                File.WriteAllText(oldSettings,"rpm="+oldStrength);
+                var first=new Preferences(oldSettings);first.Finish();
+                var second=new Preferences(oldSettings);
+                test(Profiles.Snapshot(second)["rpm"]==expected,"migrate settings once "+oldStrength);
+                second.Finish();
+                File.WriteAllLines(file,v6.Select(x=>x.StartsWith("rpm=")?"rpm="+oldStrength:x).Skip(1).Prepend("ShiftLab profile 6"));
+                var migratedVibration=profiles.Load("Car – 6+R");
+                test(migratedVibration["rpm"]==expected&&migratedVibration["vibration"]==0,"migrate muted v6 profile "+oldStrength);
+            }
             var v4=v6.Where(x=>!x.StartsWith("vibration=")).ToArray();v4[0]="ShiftLab profile 4";
             File.WriteAllLines(file,v4.Select(x=>x.StartsWith("rpm=")?"rpm=0":x.StartsWith("grind=")?"grind=0":x.StartsWith("retention=")?"retention=0":x.StartsWith("push=")?"push=1":x.StartsWith("torque=")?"torque=1":x));
             var muted=profiles.Load("Car – 6+R");
@@ -80,7 +92,7 @@ internal static class ProfilesTest {
                 var v5=v4.Concat(new[]{"sound="+choice,"volume=100"}).ToArray();
                 v5[0]="ShiftLab profile 5";File.WriteAllLines(file,v5);
                 var imported=profiles.Load("Car – 6+R");
-                test(imported.Count==42&&imported["vibration"]==1&&imported.Where(p=>p.Key!="vibration").All(pair=>v4.Contains(pair.Key+"="+pair.Value)),"format 5 preserves every active setting "+choice);
+                test(imported.Count==42&&imported["vibration"]==1&&imported.Where(p=>p.Key!="vibration").All(pair=>pair.Key=="rpm"?pair.Value==30:v4.Contains(pair.Key+"="+pair.Value)),"format 5 preserves every active setting "+choice);
             }
             File.WriteAllLines(file,v4);
             test(profiles.Load("Car – 6+R")["seqGain"]==23,"0.33 profile retained");

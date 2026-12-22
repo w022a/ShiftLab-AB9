@@ -2,7 +2,7 @@
 
 **[Watch the ShiftLab AB9 introduction on YouTube](https://youtu.be/2bC125jg7LM)**
 
-**[Download ShiftLab AB9 0.83 for Windows x86](https://github.com/w022a/ShiftLab-AB9/releases/tag/v0.83)** · [Installation and first drive](COMMUNITY-SETUP.md) · [Compatibility](#compatibility) · [Acknowledgements](#acknowledgements)
+**[Download ShiftLab AB9 0.84 for Windows x86](https://github.com/w022a/ShiftLab-AB9/releases/tag/v0.84)** · [Installation and first drive](COMMUNITY-SETUP.md) · [Compatibility](#compatibility) · [Acknowledgements](#acknowledgements)
 
 **[Report a bug](https://github.com/w022a/ShiftLab-AB9/issues/new?template=bug.md)** · **[Request a feature](https://github.com/w022a/ShiftLab-AB9/issues/new?template=feature.md)** · [View existing issues](https://github.com/w022a/ShiftLab-AB9/issues) · **[Research findings](docs/Research.md)**
 
@@ -102,6 +102,19 @@ See the [full credits and licence notices](THIRD_PARTY_NOTICES.md) for source re
 
 ---
 
+## 0.84 engine vibration hotfix
+
+**Please update before using engine vibration.** Strong vibration was reported on earlier builds. In 0.84, the maximum engine vibration command is one tenth of the previous maximum in both H-pattern and sequential modes. This limit applies only to engine vibration. Overall Force, springs, clutch grind and torque lock are unchanged.
+
+| Previous strength | 0.84 strength |
+| --- | --- |
+| 1% | 10% |
+| 5% (default) | 50% |
+| 10% or higher | 100% |
+| Off | Off |
+
+The higher displayed number reflects the new scale. Existing settings convert automatically and saved profiles convert when loaded. Back up `%LOCALAPPDATA%\ShiftLab` before upgrading. Use **Save As** to keep older profiles for rollback. Profiles saved in 0.84 use format 7 and cannot be loaded by 0.83.
+
 ## Changes in 0.83 since 0.74
 
 - **Gearbox Designer** combines live lever and pedal readings with editable dimensions. Drag the handles to adjust gate, grind and neutral depth, or click a value to type. Hover over a setting to see how it works.
@@ -114,7 +127,7 @@ See the [full credits and licence notices](THIRD_PARTY_NOTICES.md) for source re
 
 ## First drive
 
-Use the 0.83 Windows x86 release ZIP for 32-bit SimHub on 64-bit Windows. Read the [installation and first-drive guide](COMMUNITY-SETUP.md) before enabling output. SimHub is installed separately. Use one AB9 in Flight Simulation mode and disable other controllers that drive its forces.
+Use the 0.84 Windows x86 release ZIP for 32-bit SimHub on 64-bit Windows. Read the [installation and first-drive guide](COMMUNITY-SETUP.md) before enabling output. SimHub is installed separately. Use one AB9 in Flight Simulation mode and disable other controllers that drive its forces.
 
 **Keep the lever path clear and the power cutoff accessible.** Guided starts, mode changes and automatic recovery can move the lever. Test at low gain while stationary. If shutdown is unconfirmed, cut power and investigate.
 

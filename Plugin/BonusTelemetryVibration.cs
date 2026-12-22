@@ -13,8 +13,9 @@ namespace MozaPlugin.Devices.Ab9Flight {
             return new BonusVibrationFrame{PeriodMicroseconds=40000};
         double fraction=Math.Min(1,rpm/Redline(max));
         double pitch=Math.Max(20,Math.Min(200,hz)*fraction);
+        // 100 slider steps span 0–1000 of DirectInput’s 10000 magnitude units.
         double amplitude=1-(1-fraction)*Math.Max(0,Math.Min(100,influence))*.01;
-        return new BonusVibrationFrame{Magnitude=(int)Math.Round(Math.Min(100,strength)*100*amplitude),PeriodMicroseconds=(int)Math.Round(1e6/pitch)};
+        return new BonusVibrationFrame{Magnitude=(int)Math.Round(Math.Min(100,strength)*10*amplitude),PeriodMicroseconds=(int)Math.Round(1e6/pitch)};
     }
     internal static int Pedal(double pedal,int threshold,bool valid){
         if(!valid || !(pedal>=0&&pedal<=100) || threshold<1)return 100;

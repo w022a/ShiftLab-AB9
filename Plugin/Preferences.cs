@@ -45,6 +45,14 @@ namespace ShiftLab {
                 var pair=line.Split('=');
                 if(pair.Length==2&&int.TryParse(pair[1],NumberStyles.Integer,CultureInfo.InvariantCulture,out int n))data[pair[0]]=n;
             }
+            // Persist the new units under a distinct key so 0.83 cannot read 50 as 50% output.
+            if(data.TryGetValue("rpmTenths",out int strength)){
+                data["rpm"]=strength;
+                data.Remove("rpmTenths");
+            }else if(data.TryGetValue("rpm",out int legacyStrength)){
+                data["rpm"]=Profiles.LegacyStrength(legacyStrength);
+                dirty=true;
+            }
             // Migrate old polling choices before retiring superseded controls.
             if(!data.ContainsKey("pollMs")&&data.TryGetValue("pollChoice",out int old)&&old>=0&&old<=2)data["pollMs"]=1<<old;
             foreach(string retired in new[]{"sound","volume","invert","properties","autoRecover","remote","breakaway","markers","hold","restore","vertical","pollChoice"})
@@ -68,7 +76,7 @@ namespace ShiftLab {
             try{
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                 var tmp=path+".tmp";
-                File.WriteAllLines(tmp,data.OrderBy(p=>p.Key).Select(p=>p.Key+"="+p.Value.ToString(CultureInfo.InvariantCulture)));
+                File.WriteAllLines(tmp,data.OrderBy(p=>p.Key).Select(p=>(p.Key=="rpm"?"rpmTenths":p.Key)+"="+p.Value.ToString(CultureInfo.InvariantCulture)));
                 if(File.Exists(path))File.Replace(tmp,path,null);
                 else File.Move(tmp,path);
                 dirty=false;Error="";

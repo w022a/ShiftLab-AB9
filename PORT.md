@@ -279,3 +279,16 @@ The 0.73 force model is unchanged. The settings page checks GitHub for a newer s
 - **Profiles and layouts** can be changed with forces active. Confirming a profile load releases the forces and automatically re-centres the lever, even when the layout stays the same. Loading while monitoring leaves forces off.
 - **Eight H-patterns plus Sequential** are available. R+4, R+5 and R+6 put reverse at the top left behind a push-through gate. On 5+R/6, set **Sixth From** under **Reverse Lockout**.
 - **Clutch grind** now uses 10–200 Hz. Drag the orange bite marker directly on the clutch meter.
+
+## 0.84 engine vibration hotfix · ABI 182
+
+**Please update before using engine vibration.** Strong vibration was reported on earlier builds. In 0.84, the maximum engine vibration command is one tenth of the previous maximum in both H-pattern and sequential modes. This limit applies only to engine vibration. Overall Force, springs, clutch grind and torque lock are unchanged.
+
+| Previous strength | 0.84 strength |
+| --- | --- |
+| 1% | 10% |
+| 5% (default) | 50% |
+| 10% or higher | 100% |
+| Off | Off |
+
+The higher displayed number reflects the new scale. Existing settings convert automatically and saved profiles convert when loaded. Back up `%LOCALAPPDATA%\ShiftLab` before upgrading. Use **Save As** to keep older profiles for rollback. Profiles saved in 0.84 use format 7 and cannot be loaded by 0.83.

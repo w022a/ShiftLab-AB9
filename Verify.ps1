@@ -14,7 +14,7 @@ foreach ($exe in 'AB9-Visibility.exe','Probe32.exe','Probe64.exe') {
     if (!(Test-Path "$folder\AB9Visibility\$exe")) {throw "Missing $exe"}
 }
 $a=[Reflection.AssemblyName]::GetAssemblyName((Resolve-Path "$folder\ShiftLab.dll").Path)
-if ($a.Name -ne 'ShiftLab' -or $a.ProcessorArchitecture.ToString() -ne 'X86' -or $a.Version.ToString() -ne '0.83.0.0') {throw "Wrong plugin $a"}
+if ($a.Name -ne 'ShiftLab' -or $a.ProcessorArchitecture.ToString() -ne 'X86' -or $a.Version.ToString() -ne '0.84.0.0') {throw "Wrong plugin $a"}
 $dll=(Resolve-Path "$folder\ShiftLabNative.dll").Path
 Add-Type -TypeDefinition @"
 using System.Runtime.InteropServices;
