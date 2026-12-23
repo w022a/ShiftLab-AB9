@@ -111,11 +111,26 @@ namespace ShiftLab {
     sealed class Guide:Grid {
         readonly Diagram map;
         readonly Host host;
-        readonly TextBlock section,caption,copy;
+        readonly TextBlock section,caption,copy,defaults;
+        static string DefaultText(string key){
+            if(key=="pollMs")return Preferences.DefaultPoll+" ms";
+            if(key=="xTrim")return Preferences.DefaultTrim+"%";
+            if(!Profiles.Fields.TryGetValue(key,out var field))return "";
+            int n=field.Initial;
+            switch(key){
+                case "shape":return ShapeNames[n];
+                case "layout":return Layout.All[n].Name;
+                case "reverseLock":case "push":case "torque":case "vibration":return n==1?"ON":"OFF";
+                case "speed":case "reverseSpeed":return n+" km/h";
+                case "hz":return n+" Hz";
+                case "grindRpm":return Profiles.GrindHz(n)+" Hz";
+                default:return n+"%";
+            }
+        }
         public string DeviceHint="",DeviceStatus="";
         static string Section(string key){
             switch(key){
-                case "shape":return "GATE ENTRANCE";
+                case "shape":return "GATE ENTRANCE SHAPE";
                 case "gain":case "seqGain":case "pollMs":return "MOTOR OUTPUT";
                 case "damper":case "friction":case "inertia":return "BASE FORCES";
                 case "seqCentre":case "seqDrag":case "seqDetent":case "centre":case "longitudinal":case "detent":case "resistance":return "SPRINGS";
@@ -142,11 +157,20 @@ namespace ShiftLab {
             section=new TextBlock{FontFamily=Display,FontWeight=FontWeights.Bold,FontSize=13,Foreground=Cyan};
             caption=new TextBlock{FontFamily=Display,FontWeight=FontWeights.Bold,FontSize=18,Foreground=Amber};
             copy=new TextBlock{TextWrapping=TextWrapping.Wrap,Foreground=Brushes.AliceBlue,FontFamily=Display,FontWeight=FontWeights.Normal,FontSize=16,Margin=new Thickness(0,6,0,0)};
-            words.Children.Add(section);words.Children.Add(caption);words.Children.Add(copy);Children.Add(words);
+            words.Children.Add(section);words.Children.Add(caption);words.Children.Add(copy);
+            defaults=new TextBlock{FontFamily=Display,FontSize=15,FontWeight=FontWeights.Bold,Foreground=Brushes.LightSlateGray,Margin=new Thickness(0,7,0,0)};
+            words.Children.Add(defaults);Children.Add(words);
             Show("","");
         }
         public event Action<string> Highlight;
         void Show(string key,string text){
+            string value=DefaultText(key);
+            defaults.Visibility=value==""?Visibility.Collapsed:Visibility.Visible;
+            defaults.Inlines.Clear();
+            if(value!=""){
+                defaults.Inlines.Add(new System.Windows.Documents.Run("DEFAULT   "));
+                defaults.Inlines.Add(new System.Windows.Documents.Run(value){Foreground=Cyan});
+            }
             if(key=="seqDamper"||key=="seqFriction"||key=="seqInertia")key=key.Substring(3).ToLowerInvariant();
             Visibility=key==""?Visibility.Hidden:Visibility.Visible;
             id=key=="vibration"?"rpm":key;title=text;map.FocusId=id;art.Key=id;Highlight?.Invoke(id);
@@ -181,7 +205,8 @@ namespace ShiftLab {
                         case 2:return "A short chamfer guides diagonal shifts into and out of the slot. Click to select Angled.";
                         default:return "A wider chamfer gives diagonal shifts more room at the slot entrance. Click to select Angled Wide.";
                     }
-                case "seqThrow":case "seqSize":case "seqReset":return SettingHelp.Copy[id]+" Drag the handle vertically or click the value to type. Changes apply on return to centre.";
+                case "seqThrow":return SettingHelp.Copy[id]+" Drag either end stop or click the value to type. Changes apply on return to centre.";
+                case "seqSize":case "seqReset":return SettingHelp.Copy[id]+" Drag the handle vertically or click the value to type. Changes apply on return to centre.";
                 default:return SettingHelp.Copy.TryGetValue(id,out var description)?description:
                     "Hover over a setting to explore it. Drag a cyan value sideways, or click and type. Enter applies your edit. Esc cancels it.";
             }

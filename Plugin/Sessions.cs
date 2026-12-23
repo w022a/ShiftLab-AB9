@@ -113,7 +113,7 @@ namespace ShiftLab {
         return new Options{layout=v["layout"],width=v["width"],depth=v["depth"],position=v["position"],
             centre=v["centre"],resistance=v["resistance"],detent=v["detent"],zone=v["zone"],
             reset=v["seqReset"],size=v["size"],grindRpm=v["grindRpm"],channel=v["channel"],
-            shape=v["shape"],bias=prefs.Get("xTrim",0,-15,15)};
+            shape=v["shape"],bias=prefs.Get("xTrim",Preferences.DefaultTrim,-15,15)};
     }
     void MonitorAgain(){
         DropSwitch("monitor requested");

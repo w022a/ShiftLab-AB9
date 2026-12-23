@@ -62,7 +62,8 @@ namespace ShiftLab {
     internal int Get(string key,int fallback,int lo,int hi){
         lock(data)return data.TryGetValue(key,out int n)&&n>=lo&&n<=hi?n:fallback;
     }
-    internal int PollMs()=>Get("pollMs",5,1,10);
+    internal const int DefaultPoll=5,DefaultTrim=0;
+    internal int PollMs()=>Get("pollMs",DefaultPoll,1,10);
     internal bool Flag(string key,bool fallback=false)=>Get(key,fallback?1:0,0,1)==1;
     internal void Set(string key,int value){
         lock(data){

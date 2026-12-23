@@ -35,9 +35,9 @@ namespace ShiftLab {
             string id=FocusId;
             bool Hit(params string[] ids)=>Array.IndexOf(ids,id)>=0;
 
-            const double mid=250,span=326;
+            double mid=seq?Mid:HMid; const double span=TrackWidth;
             double Y(double v)=>mid+v*164;
-            double left=134+(1-o.width*.01)*span*o.position*.01,w=span*o.width*.01;
+            double left=TrackLeft+(1-o.width*.01)*span*o.position*.01,w=span*o.width*.01;
             double top=Y(-o.depth*.01),bottom=Y(o.depth*.01);
             var pattern=Layout.All[o.layout];
             int limit=active&&s.sample.phase==0?s.sample.limit:0;
@@ -47,15 +47,32 @@ namespace ShiftLab {
                 Line(x,y,a,b,color,2.5);
                 foreach(int sign in new[]{-1,1})Line(a,b,a-dir.X*8+sign*dir.Y*5,b-dir.Y*8-sign*dir.X*5,color,2.5);
             }
+            string depthKey=seq?"seqThrow":"depth";
+            double depthAxis=seq?ThrowX:DepthX;
+            void Stops(double x,double y,double a,double b,bool across){
+                bool lit=id==(across?"width":depthKey);
+                d.PushOpacity(lit?.95:.4);
+                Line(x,y,a,b,lit?Cyan:soft,2);
+                d.Pop();
+                double sw=across?7:21,sh=across?21:7;
+                d.PushOpacity(lit?1:.73);
+                void Stop(double cx,double cy)=>d.DrawRoundedRectangle(Cyan,lit?new Pen(Brushes.White,1):null,
+                    new Rect(cx-sw/2,cy-sh/2,sw,sh),3,3);
+                Stop(x,y);Stop(a,b);d.Pop();
+            }
+            if(o.depth<100){
+                var extension=new Pen(soft,1.6){DashStyle=DashStyles.Dot};
+                d.PushOpacity(id==depthKey?.9:.55);
+                d.DrawLine(extension,new Point(depthAxis,mid-Stroke(100)),new Point(depthAxis,top));
+                d.DrawLine(extension,new Point(depthAxis,bottom),new Point(depthAxis,mid+Stroke(100)));
+                d.Pop();
+            }
+            Stops(depthAxis,top,depthAxis,bottom,false);
             if(seq){
                 double shiftDistance=Shift(o.depth,o.size),resetDistance=Reset(o.depth,o.size,o.reset);
                 for(int i=0;i<6;i++)
                     d.DrawRoundedRectangle(null,new Pen(i==0?Cyan:mesh,i==0?2:1),new Rect(SeqX-26+i*4,top,52-i*8,bottom-top),8,8);
                 if(!active&&fresh)limit=t.Limit(h.clock.Elapsed.Ticks);
-                var ruler=id=="seqThrow"?Cyan:soft;
-                Arrow(ThrowX,top,ThrowX,bottom,ruler);
-                Line(ThrowX-14,top,ThrowX+14,top,ruler);
-                Line(ThrowX-14,bottom,ThrowX+14,bottom,ruler);
                 foreach(int sign in new[]{-1,1}){
                     double reset=mid+sign*resetDistance,shift=mid+sign*shiftDistance;
                     var shiftInk=limit==sign?red:blue;
@@ -71,16 +88,18 @@ namespace ShiftLab {
             }else{
                 double band=164*o.channel*.01,det=164*o.depth*.01*(1-o.size*.01),grind=164*Math.Max(o.channel,o.zone)*.01;
                 int columns=pattern.Slots.Length/2;
-                double dx=w/(columns-1),half=Math.Min(24,dx*.28);
+                double dx=w/(columns-1),half=HalfSlot(o.width,columns);
                 bool locked=Layout.HasLock(o.layout)&&limit==1;
                 if(Layout.HasLock(o.layout)&&limit!=0)Label(locked?"R LOCKED":"R PENDING",581,104,locked?red:Brushes.Orange,15);
+                bool previewLock=Layout.HasLock(o.layout)&&Hit("reverseLock","reverseSpeed");
+                bool redGate=previewLock||locked;
                 // Trace the two edges in opposite directions, skipping closed slots.
                 for(int layer=0;layer<3;layer++){
                     double inset=layer*Math.Min(5,half/5),r=half-inset;
                     double b=band*(1-layer*.18);
                     var path=new StreamGeometry();
                     using(var c=path.Open()){
-                        c.BeginFigure(new Point(left-r,mid-b),false,true);
+                        c.BeginFigure(new Point(left-r,mid-b),true,true);
                         void Edge(double x,double y)=>c.LineTo(new Point(x,y),true,false);
                         foreach(int sign in new[]{-1,1}){
                             double channel=mid+sign*b,end=sign<0?top+inset:bottom-inset;
@@ -103,6 +122,16 @@ namespace ShiftLab {
                         }
                     }
                     path.Freeze();
+                    if(layer==0&&redGate){
+                        int reverse=pattern.Slots.IndexOf('R');
+                        double rx=left+dx*(reverse/2);
+                        double start=reverse%2==0?top:mid+band;
+                        // Clip to the actual slot entrance, including curved and chamfered edges.
+                        d.PushClip(path);
+                        d.PushOpacity(locked?.52:.25+.32*pulse);
+                        d.DrawRectangle(red,null,new Rect(rx-dx*.5,start,dx,mid-top-band));
+                        d.Pop();d.Pop();
+                    }
                     if(layer==0)d.DrawGeometry(null,new Pen(glow,9),path);
                     d.DrawGeometry(null,new Pen(layer==0?Cyan:mesh,layer==0?2:1),path);
                 }
@@ -111,12 +140,12 @@ namespace ShiftLab {
                 for(int j=0;j<pattern.Slots.Length;j++){
                     char slot=pattern.Slots[j];if(slot=='X')continue;
                     double x=left+j/2*dx,sign=j%2==0?-1:1,end=sign<0?top:bottom;
-                    Label(slot=='R'&&o.layout==Layout.Shared?"R/6":slot.ToString(),x,end+sign*20,slot=='R'?(locked?red:Brushes.Orange):rail,20);
+                    Label(slot=='R'&&o.layout==Layout.Shared?"R/6":slot.ToString(),x,end+sign*20,slot=='R'?(redGate?red:Brushes.Orange):rail,20);
                     if(!hold&&!showGrind)d.PushOpacity(.32);
                     Line(x-half,mid+sign*det,x+half,mid+sign*det,blue,hold?4:1.5);
                     if(setup.o.grind>0||showGrind)Line(x-half,mid+sign*grind,x+half,mid+sign*grind,red,showGrind?4:1);
                     if(!hold&&!showGrind)d.Pop();
-                    if(slot=='R'&&Hit("speed","reverseSpeed","reverseLock","wall"))Line(x,mid,x,end,Brushes.Orange,2+4*pulse);
+                    if(slot=='R'&&Hit("speed","wall"))Line(x,mid,x,end,Brushes.Orange,2+4*pulse);
                     if(hold){
                         double y=mid+sign*det;
                         if(Hit("retention","torque","load")){
@@ -137,7 +166,7 @@ namespace ShiftLab {
                 foreach(int sign in new[]{-1,1}){
                     double y=mid+sign*band;
                     Line(left-half,y,left+w+half,y,Brushes.Goldenrod,id=="channel"?2:1);
-                    if(id=="channel")Arrow(297,y,297,y+sign*(6+12*pulse),Brushes.Goldenrod);
+                    if(id=="channel")Arrow(Centre(o.width,o.position),y,Centre(o.width,o.position),y+sign*(6+12*pulse),Brushes.Goldenrod);
                 }
                 if(pattern.Wall!=0){
                     double x=(pattern.Wall<0?left:left+w)-pattern.Wall*dx*.4;
@@ -150,19 +179,24 @@ namespace ShiftLab {
                     Arrow(x,y,a,b,color);Arrow(a,b,x,y,color);
                     d.Pop();
                 }
-                Measure(left,40,left+w,40,"width");
+                double first=OuterEdge(o.width,o.position,columns,-1);
+                double last=OuterEdge(o.width,o.position,columns,1);
+                if(o.width<100){
+                    var extension=new Pen(soft,1.6){DashStyle=DashStyles.Dot};
+                    d.PushOpacity(Hit("position","width")?.9:.55);
+                    d.DrawLine(extension,new Point(OuterEdge(100,50,columns,-1),PositionY),new Point(first,PositionY));
+                    d.DrawLine(extension,new Point(last,PositionY),new Point(OuterEdge(100,50,columns,1),PositionY));
+                    d.Pop();
+                }
+                Stops(first,PositionY,last,PositionY,true);
                 // Stop before the gate numbers and never cross the gearbox interior.
                 double axis=Centre(o.width,o.position);
                 var dotted=new Pen(soft,1.25){DashStyle=DashStyles.Dot};
                 d.PushOpacity(o.width==100 ? .2 : id=="position" ? .62 : .36);
                 double gap=columns%2==0?5:34;
-                d.DrawLine(dotted,new Point(axis,42),new Point(axis,top-gap));
-                d.DrawLine(dotted,new Point(axis,bottom+gap),new Point(axis,PositionY-9));
+                d.DrawLine(dotted,new Point(axis,PositionY+2),new Point(axis,top-gap));
+                if(bottom+gap<mid+199)d.DrawLine(dotted,new Point(axis,bottom+gap),new Point(axis,mid+199));
                 d.Pop();
-                d.PushOpacity(o.width==100?.16:id=="position"?.95:.4);
-                Line(TrackLeft,PositionY,TrackLeft+TrackWidth,PositionY,Cyan,2);
-                d.Pop();
-                Measure(100,top,100,bottom,"depth");
                 void Leader(double from,double y,double to,Brush color,bool focus){
                     var pen=new Pen(color,focus?2:1.3);
                     if(!focus)pen.DashStyle=DashStyles.Dot;
@@ -211,14 +245,21 @@ namespace ShiftLab {
                 string gearText=!active?"—":s.sample.phase!=0?"…":gear==-1?"R":gear==0?(s.sample.gear==-1&&o.layout==Layout.Shared?"R/6":s.sample.neutral!=0?"N":"—"):gear.ToString();
                 Label(gearText,582,47,Amber,gearText=="R/6"?40:64,GearFont);
             }
+            var lever=active?new Point((seq?SeqX:TrackCentre)+span*(s.sample.x/65535.0-.5),Y(s.sample.y/32767.5-1))
+                            :new Point(seq?SeqX:Home(o,o.bias),mid);
             if(Hit("rpm","hz")){
-                for(int n=0;n<100;n++){
-                    double Wave(int k)=>mid+Math.Sin(k*.32+pulse*6)*(5+o.rpm*.12);
-                    Line((seq?SeqX-135:160)+n*2.7,Wave(n),(seq?SeqX-135:160)+(n+1)*2.7,Wave(n+1),Brushes.Gold,2);
-                }
+                // Animate only the preview. The solid marker stays at the measured position.
+                double seconds=h.clock.ElapsedMilliseconds*.001;
+                double phase=seconds*2*Math.PI*(1+setup.frequency*.022);
+                double amplitude=1+o.rpm*.055;
+                var echo=new Point(lever.X,lever.Y+amplitude*Math.Sin(phase));
+                d.PushOpacity(.55+.4*pulse);
+                d.DrawEllipse(null,new Pen(Amber,2){DashStyle=DashStyles.Dot},lever,23,23);
+                d.DrawEllipse(null,new Pen(Amber,1.6),echo,15,15);
+                d.Pop();
             }
             if(active){
-                var p=new Point((seq?SeqX-297:0)+134+span*s.sample.x/65535.0,Y(s.sample.y/32767.5-1));
+                var p=lever;
                 if(seq){d.DrawEllipse(glow,new Pen(glow,7),p,15,15);d.DrawEllipse(Cyan,new Pen(Brushes.White,3),p,11,11);}
                 else d.DrawEllipse(Amber,new Pen(Brushes.White,2),p,8,8);
             }

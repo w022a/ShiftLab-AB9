@@ -342,7 +342,13 @@ namespace ShiftLab {
                     for(int j=0;j<layout.Slots.Length;j++){
                         if(layout.Slots[j]=='X')continue;
                         double x=60+(j/2)*stride,y=j%2==0?29:151;
-                        Line(x,90,x,y,(Key=="depth"&&"34".Contains(layout.Slots[j].ToString())||layout.Slots[j]=='R'&&(Key=="reverseSpeed"||Key=="reverseLock"))?Amber:Cyan,3);
+                        if(layout.Slots[j]=='R'&&(Key=="reverseSpeed"||Key=="reverseLock")){
+                            double join=90+Math.Sign(y-90)*8;
+                            Line(x,90,x,join,Cyan,3);
+                            d.PushOpacity(.55+.2*wave);
+                            Line(x,join,x,y,Brushes.IndianRed,12);
+                            d.Pop();
+                        }else Line(x,90,x,y,Key=="depth"&&"34".Contains(layout.Slots[j].ToString())?Amber:Cyan,3);
                         d.DrawEllipse(Night,new Pen(Cyan,2),new Point(x,y),5,5);
                     }
                     if(Key=="wall"&&layout.Wall!=0){

@@ -133,8 +133,8 @@ namespace ShiftLab {
         }
         Slider Slide(string id,string label,int step=1,bool inline=false){
             bool poll=id=="pollMs",trim=id=="xTrim";
-            var spec=poll?new Profiles.Field(1,10,5):trim?new Profiles.Field(-15,15,0):Profiles.Fields[id];
-            int low=id=="rpm"||id=="retention"||id=="grind"?1:spec.Min,high=spec.Max,value=poll?prefs.PollMs():trim?prefs.Get(id,0,low,high):initial[id];
+            var spec=poll?new Profiles.Field(1,10,Preferences.DefaultPoll):trim?new Profiles.Field(-15,15,Preferences.DefaultTrim):Profiles.Fields[id];
+            int low=id=="rpm"||id=="retention"||id=="grind"?1:spec.Min,high=spec.Max,value=poll?prefs.PollMs():trim?prefs.Get(id,Preferences.DefaultTrim,low,high):initial[id];
             bool frequency=id=="grindRpm",motor=id=="gain"||id=="seqGain";
             string unit=frequency?" Hz":id=="hz"?" Hz":id=="speed"||id=="reverseSpeed"?" km/h":poll?" ms":"%";
             var slider=new Slider{Minimum=low,Maximum=high,Value=value,TickFrequency=step,IsSnapToTickEnabled=true,SmallChange=step,LargeChange=step*5,MinWidth=60,Foreground=Cyan,VerticalAlignment=VerticalAlignment.Center};
@@ -178,13 +178,13 @@ namespace ShiftLab {
                 title.Width=61;title.TextAlignment=TextAlignment.Left;
                 number.TextAlignment=TextAlignment.Left;number.Padding=new Thickness(0);
             }
-            if(id=="position"){item.Width=132;title.Width=72;item.Orientation=Orientation.Horizontal;}
+
             if(id=="xTrim"){
                 item.Width=54;number.Height=18;
                 title.Width=50;number.Width=44;title.FontSize=number.FontSize=14;
             }
             if(id=="seqReset"||id=="seqSize")item.Width=144;
-            if(id=="width"){item.Width=196;item.Orientation=Orientation.Horizontal;}
+
             guide.Highlight+=key=>{
                 bool active=key==id;
                 var ink=id=="zone"?Danger:(id=="size"||id=="seqSize")?Brushes.DeepSkyBlue:(id=="channel"||id=="seqReset")?Brushes.Goldenrod:Cyan;
@@ -277,7 +277,7 @@ namespace ShiftLab {
         ShowDetails();
         Btn(extra,"Reset DirectInput",MonitorAgain);
         Btn(extra,"Disconnect",Disconnect);
-        Btn(extra,"Copy report",()=>{Clipboard.SetText("ShiftLab 0.92\n"+typeof(Host).Assembly.Location+"\n"+TelemetryText()+"\n"+Diagnostic()+(lastFault==""?"":"\nLast fault\n"+lastFault));});
+        Btn(extra,"Copy report",()=>{Clipboard.SetText("ShiftLab 0.97\n"+typeof(Host).Assembly.Location+"\n"+TelemetryText()+"\n"+Diagnostic()+(lastFault==""?"":"\nLast fault\n"+lastFault));});
         detailsBlock.FontFamily=Digits;
         var visibilityButton=new Button{HorizontalContentAlignment=HorizontalAlignment.Center};
         StyleButton(visibilityButton,Cyan);
@@ -318,7 +318,7 @@ namespace ShiftLab {
         int clutchFirst=settingsPanel.Children.Count;
         Title("Springs");
         var centre=Slide("centre","Lateral strength");
-        var bias=Field("xTrim","X offset",0,Mid-18);
+        var bias=Field("xTrim","X offset",0,HMid-18);
         var longitudinal=Slide("longitudinal","Fore/aft strength");
         var resistance=Slide("resistance","Gate resistance");
         var detent=Slide("detent","Detent strength");
@@ -333,13 +333,14 @@ namespace ShiftLab {
 
         var bite=Slide("bite","Clutch bite",inline:true);
         hFields.Add(BiteHandle(stage,bite,guide));
-        var channel=Field("channel","Neutral zone",528,226);
-        var width=Field("width","Total width",220,5);
-        var depth=Field("depth","Total depth",0,226);
-        var position=Field("position","Position",231,470);
+        var channel=Field("channel","Neutral zone",528,HMid-24);
+        var width=Field("width","Total width",0,PositionY-22);
+        fieldItems[width].SizeChanged+=(s,e)=>Canvas.SetTop(fieldItems[width],PositionY-e.NewSize.Height/2);
+        var depth=Field("depth","Total depth",0,HMid-24);
+        var position=Field("position","Position",TrackCentre-54,7);
         var zone=Field("zone","Grind zone",528,334);
         var size=Field("size","Detent zone",528,110);
-        var entrance=Text(strip,"GATE ENTRANCE",15);
+        var entrance=Text(strip,"GATE ENTRANCE SHAPE",15);
         entrance.FontFamily=Display;entrance.FontWeight=FontWeights.Bold;
         int shape=initial["shape"];
         var choices=new List<Button>();
@@ -393,11 +394,12 @@ namespace ShiftLab {
                 double y=ordinate();
                 if(horizontal){
                     Canvas.SetLeft(handle,y-handle.Width/2);
-                    Canvas.SetTop(handle,(trim?Mid:PositionY)-handle.Height/2);
+                    Canvas.SetTop(handle,(trim?HMid:PositionY)-handle.Height/2);
+                    if(!trim)Canvas.SetLeft(fieldItems[model],y-fieldItems[model].Width/2);
                     if(trim){
                         Canvas.SetLeft(fieldItems[model],y+26);
                         // Leave clearance for the neutral handle on rightmost rails.
-                        Canvas.SetTop(fieldItems[model],Mid-(y>420?60:18));
+                        Canvas.SetTop(fieldItems[model],HMid-(y>420?60:18));
                     }
                     return;
                 }
@@ -409,10 +411,9 @@ namespace ShiftLab {
                     handle.RenderTransformOrigin=new Point(.5,.5);
                     handle.RenderTransform=scale<1?new ScaleTransform(seq?scale:1,scale):Transform.Identity;
                 }
-                if(id=="seqThrow")return;
                 // Match Grind Zone's title inset. Keep clear of the gear badge and adjacent labels.
                 double labelTop=y-17;
-                if(id=="zone")labelTop=Math.Max(Mid-17+48,labelTop);
+                if(id=="zone")labelTop=Math.Max(HMid-17+48,labelTop);
                 if(id=="size")labelTop=Math.Max(116,labelTop);
                 if(id=="seqReset")labelTop=Math.Max(Mid-Shift(travel.Value,snap.Value)-17+48,labelTop);
                 Canvas.SetTop(fieldItems[model],labelTop);
@@ -435,17 +436,73 @@ namespace ShiftLab {
             Sync();
         }
         double TrimX(){
-            if(!(layout.SelectedItem is Layout selected))return 297;
+            if(!(layout.SelectedItem is Layout selected))return TrackCentre;
             int index=Array.IndexOf(Layout.All,selected);
-            if(index<0||index==Layout.Seq)return 297;
+            if(index<0||index==Layout.Seq)return TrackCentre;
             return Home(new Options{layout=index,width=V(width),position=V(position)},bias.Value);
         }
         Handle(bias,"xTrim","X offset",0,TrimX,()=>TrackWidth*width.Value/10000,Cyan,width,position);
-        Handle(position,"position","Position",0,()=>TrackLeft+TrackWidth*position.Value/100,()=>TrackWidth/100,Cyan,width);
-        Handle(size,"size","Detent zone",ZoneX,()=>Mid-Shift(depth.Value,size.Value),()=>Stroke(depth.Value)/100,Brushes.DeepSkyBlue,depth);
-        Handle(zone,"zone","Grind zone",ZoneX,()=>Mid+Stroke(zone.Value),()=>1.64,Danger);
-        Handle(channel,"channel","Neutral zone",ZoneX,()=>Mid,()=>-1.64,Brushes.Goldenrod,zone);
-        Handle(travel,"seqThrow","Shifter throw",ThrowX,()=>Mid-Stroke(travel.Value),()=>-1.64,Cyan);
+        Handle(position,"position","Position",0,()=>Centre(width.Value,position.Value),()=>Spare(width.Value)/100,Cyan,width);
+        // Use stage coordinates so moving the thumb never changes the drag origin.
+        void Boundary(Slider model,int side){
+            bool lateral=model==width,sequential=model==travel;
+            string key=lateral?"width":sequential?"seqThrow":"depth";
+            var edge=new System.Windows.Controls.Primitives.Thumb{
+                Width=24,Height=24,Cursor=lateral?System.Windows.Input.Cursors.SizeWE:System.Windows.Input.Cursors.SizeNS,
+                Template=Template("Thumb","<Grid Background='Transparent'/>")};
+            Place(stage,edge,0,0);(sequential?seqFields:hFields).Add(edge);
+            string label=lateral?"Total width":sequential?"Shifter throw":"Total depth";
+            System.Windows.Automation.AutomationProperties.SetName(edge,label+(lateral?(side<0?" left":" right"):(side<0?" top":" bottom")));
+            edge.SetBinding(UIElement.IsEnabledProperty,new System.Windows.Data.Binding("IsEnabled"){Source=model});
+            void Sync(){
+                var pattern=layout.SelectedItem as Layout;
+                int columns=Math.Max(2,(pattern?.Slots.Length??0)/2);
+                double x=lateral?OuterEdge(width.Value,position.Value,columns,side):sequential?ThrowX:DepthX;
+                Canvas.SetLeft(edge,x-12);
+                Canvas.SetTop(edge,(lateral?PositionY:(sequential?Mid:HMid)+side*Stroke(model.Value))-12);
+            }
+            model.ValueChanged+=(s,e)=>Sync();
+            if(lateral){
+                position.ValueChanged+=(s,e)=>Sync();
+                layout.SelectionChanged+=(s,e)=>Sync();
+            }
+            Sync();
+            double Pointer(){var pt=System.Windows.Input.Mouse.GetPosition(stage);return lateral?pt.X:pt.Y;}
+            double start=0,initialSize=0,centreOffset=0;
+            edge.DragStarted+=(s,e)=>{
+                start=Pointer();initialSize=model.Value;
+                centreOffset=(100-width.Value)*(position.Value-50)/100;
+            };
+            edge.DragDelta+=(s,e)=>{
+                if(!model.IsEnabled||loading)return;
+                double distance=side*(Pointer()-start);
+                if(!lateral){
+                    model.Value=Math.Max(model.Minimum,Math.Min(model.Maximum,Math.Round(initialSize+distance*100/DesignerGeometry.Range)));
+                    return;
+                }
+                // Both ends move equally. Include the drawn slot walls when tracking the pointer.
+                if(!(layout.SelectedItem is Layout selected)||selected.Slots.Length<4)return;
+                int cols=selected.Slots.Length/2;
+                double radius=initialSize*TrackWidth/200+HalfSlot(initialSize,cols)+distance;
+                double span=Math.Max(2*(radius-24),radius/(.5+.28/(cols-1)));
+                double sizeNow=Math.Max(width.Minimum,Math.Min(width.Maximum,Math.Round(span*100/TrackWidth)));
+                if(sizeNow==width.Value)return;
+                // Position is relative to unused travel. Preserve the original centre until an edge reaches its limit.
+                double remaining=100-sizeNow;
+                double pos=remaining==0?50:Math.Round(50+100*centreOffset/remaining);
+                loading=true;
+                try{
+                    width.Value=sizeNow;position.Value=Math.Max(0,Math.Min(100,pos));
+                    prefs.Set("width",V(width));prefs.Set("position",V(position));
+                }finally{loading=false;}
+                publish();caption();
+            };
+            guide.Watch(edge,key,label,model);
+        }
+        foreach(int side in new[]{-1,1}){Boundary(width,side);Boundary(depth,side);Boundary(travel,side);}
+        Handle(size,"size","Detent zone",ZoneX,()=>HMid-Shift(depth.Value,size.Value),()=>Stroke(depth.Value)/100,Brushes.DeepSkyBlue,depth);
+        Handle(zone,"zone","Grind zone",ZoneX,()=>HMid+Stroke(zone.Value),()=>1.64,Danger);
+        Handle(channel,"channel","Neutral zone",ZoneX,()=>HMid,()=>-1.64,Brushes.Goldenrod,zone);
         Handle(snap,"seqSize","Detent zone",PointX,()=>Mid-Shift(travel.Value,snap.Value),()=>Stroke(travel.Value)/100,Brushes.DeepSkyBlue,travel,resetPoint);
         Handle(resetPoint,"seqReset","Shift reset point",PointX,()=>Mid+Reset(travel.Value,snap.Value,resetPoint.Value),
             ()=>Shift(travel.Value,snap.Value)/100,Brushes.Goldenrod,travel,snap);
