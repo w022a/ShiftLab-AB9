@@ -146,7 +146,9 @@ namespace ShiftLab {
                 }
                 void Measure(double x,double y,double a,double b,string key){
                     var color=key=="channel"?Brushes.Goldenrod:id==key?Cyan:soft;
+                    d.PushOpacity(key=="channel"||id==key?1:.4);
                     Arrow(x,y,a,b,color);Arrow(a,b,x,y,color);
+                    d.Pop();
                 }
                 Measure(left,40,left+w,40,"width");
                 // Stop before the gate numbers and never cross the gearbox interior.
@@ -157,6 +159,9 @@ namespace ShiftLab {
                 d.DrawLine(dotted,new Point(axis,42),new Point(axis,top-gap));
                 d.DrawLine(dotted,new Point(axis,bottom+gap),new Point(axis,PositionY-9));
                 d.Pop();
+                d.PushOpacity(o.width==100?.16:id=="position"?.95:.4);
+                Line(TrackLeft,PositionY,TrackLeft+TrackWidth,PositionY,Cyan,2);
+                d.Pop();
                 Measure(100,top,100,bottom,"depth");
                 void Leader(double from,double y,double to,Brush color,bool focus){
                     var pen=new Pen(color,focus?2:1.3);
@@ -165,25 +170,41 @@ namespace ShiftLab {
                 }
                 double upper=left+w-(pattern.Slots[pattern.Slots.Length-2]=='X'?dx:0);
                 double lower=left+w-(pattern.Slots[pattern.Slots.Length-1]=='X'?dx:0);
-                Leader(upper+half,mid-det,513,blue,id=="size");
-                Leader(lower+half,mid+1.64*o.zone,513,red,id=="zone");
-                foreach(int sign in new[]{-1,1})Leader(left+w+half,mid+sign*band,490,id=="channel"?Brushes.Goldenrod:soft,id=="channel");
-                Measure(490,mid-band,490,mid+band,"channel");
-                double home=left+dx*(pattern.Slots.IndexOf('3')/2)+w*o.bias*.01;
+                Leader(upper+half,mid-det,ZoneX,blue,id=="size");
+                Leader(lower+half,mid+1.64*o.zone,ZoneX,red,id=="zone");
+                var neutralGuide=new Pen(Brushes.Goldenrod,id=="channel"?2:1.4){DashStyle=DashStyles.Dot};
+                d.PushOpacity(id=="channel"?1:.7);
+                d.DrawLine(neutralGuide,new Point(left+w+half,mid),new Point(ZoneX,mid));
+                d.Pop();
+                if(id=="channel")Measure(490,mid-band,490,mid+band,"channel");
+                double home=Home(o,o.bias),origin=Home(o,0);
                 if(id=="width"||id=="position"){
                     if(id=="width")Line(left,mid,left+w,mid,Amber,2);
                     Arrow(left-7,mid,left-18-8*pulse,mid,Cyan);
                     Arrow(left+w+7,mid,left+w+18+8*pulse,mid,Cyan);
                 }else if(id=="depth"){
-                    Line(home-w*o.bias*.01,top,home-w*o.bias*.01,bottom,Amber,2);
+                    Line(origin,top,origin,bottom,Amber,2);
                     Arrow(home,top+35,home,top+22-12*pulse,Cyan);
                     Arrow(home,bottom-35,home,bottom-22+12*pulse,Cyan);
-                }else if(Hit("centre","xTrim","shape","longitudinal")){
+                }else if(Hit("centre","shape","longitudinal")){
                     bool vertical=id=="longitudinal";
                     foreach(int sign in new[]{-1,1}){
                         double off=sign*(25+10*pulse);
                         Arrow(home+(vertical?0:off),mid+(vertical?off:0),home,mid,aqua);
                     }
+                }
+                bool editing=id=="xTrim";
+                if(Math.Abs(home-origin)>.01){
+                    d.PushOpacity(editing?.85:.48);
+                    d.DrawEllipse(null,dotted,new Point(origin,mid),14,14);
+                    d.DrawLine(new Pen(Cyan,1.4){DashStyle=DashStyles.Dot},new Point(origin,mid),new Point(home,mid));
+                    d.Pop();
+                }
+                d.DrawEllipse(null,new Pen(Cyan,editing?3:2),new Point(home,mid),14,14);
+                if(editing)foreach(int sign in new[]{-1,1}){
+                    double tip=home+sign*24;
+                    Line(tip,mid,tip-sign*4,mid-5,Cyan,2);
+                    Line(tip,mid,tip-sign*4,mid+5,Cyan,2);
                 }
                 int gear=s?.mapped??0;
                 d.DrawRoundedRectangle(Night,new Pen(mesh,1),new Rect(526,4,112,86),7,7);
@@ -198,7 +219,8 @@ namespace ShiftLab {
             }
             if(active){
                 var p=new Point((seq?SeqX-297:0)+134+span*s.sample.x/65535.0,Y(s.sample.y/32767.5-1));
-                d.DrawEllipse(glow,new Pen(glow,7),p,15,15);d.DrawEllipse(Cyan,new Pen(Brushes.White,3),p,11,11);
+                if(seq){d.DrawEllipse(glow,new Pen(glow,7),p,15,15);d.DrawEllipse(Cyan,new Pen(Brushes.White,3),p,11,11);}
+                else d.DrawEllipse(Amber,new Pen(Brushes.White,2),p,8,8);
             }
             if(seq)return;
             void Meter(double x,string name,double raw,bool clutch){

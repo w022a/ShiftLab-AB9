@@ -29,24 +29,7 @@ namespace ShiftLab {
         </Trigger>
       </ControlTemplate.Triggers>");
     static readonly string[] ShapeNames={"Standard","Rounded","Angled","Angled Wide"};
-    static FrameworkElement OffsetRail(Slider slider){
-        // Keep the standard thumb, keyboard and track hit targets above a bipolar fill.
-        var rail=new Grid();
-        var bar=new Canvas{IsHitTestVisible=false,Height=12,VerticalAlignment=VerticalAlignment.Center};
-        var fill=new System.Windows.Shapes.Line{Stroke=Cyan,StrokeThickness=2,Y1=6,Y2=6};
-        var zero=new System.Windows.Shapes.Line{Stroke=Brushes.LightSlateGray,Y1=1,Y2=11};
-        bar.Children.Add(fill);bar.Children.Add(zero);
-        rail.Children.Add(slider);rail.Children.Add(bar);
-        void Sync(){
-            double centre=slider.ActualWidth/2;
-            zero.X1=zero.X2=fill.X1=centre;
-            double travel=Math.Max(0,centre-9.5)*slider.Value/slider.Maximum;
-            fill.X2=centre+Math.Sign(travel)*Math.Max(0,Math.Abs(travel)-7);
-            zero.Visibility=Math.Abs(travel)<8?Visibility.Hidden:Visibility.Visible;
-        }
-        slider.ValueChanged+=(s,e)=>Sync();slider.SizeChanged+=(s,e)=>Sync();return rail;
-    }
-    static ControlTemplate RailSkin(bool motor=false,bool bipolar=false){var xml=@"
+    static ControlTemplate RailSkin(bool motor=false){var xml=@"
       <Grid Height='22' Background='Transparent'>
         <Grid.Resources>
           <ControlTemplate TargetType='RepeatButton' x:Key='bar' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
@@ -75,7 +58,7 @@ namespace ShiftLab {
           <Setter TargetName='grip' Property='Background' Value='#FFAD42'/>
         </Trigger>
       </ControlTemplate.Triggers>";
-        if(bipolar)xml=xml.Replace("#21DCE6","#608093");
+
         return Template("Slider",motor?xml.Replace("#21DCE6","#FFAD42").Replace("#13BDC9","#FFAD42").Replace("#5521DCE6","#55FFAD42").Replace("Height='2'","Height='6'").Replace("Radius='1'","Radius='3'"):xml);
     }
     static readonly Brush Cyan=BrushFor(41,231,239),Night=BrushFor(3,15,25),Slate=BrushFor(12,37,51);
@@ -95,7 +78,7 @@ namespace ShiftLab {
         System.Windows.Automation.AutomationProperties.SetName(field,label);
         field.SetBinding(UIElement.IsEnabledProperty,new System.Windows.Data.Binding("IsEnabled"){Source=slider});
         Point origin=default;double start=0;bool dragging=false;
-        void Sync(){field.Text=Math.Round(slider.Value)+unit;}
+        void Sync(){field.Text=(slider.Minimum<0&&slider.Value>0?"+":"")+Math.Round(slider.Value)+unit;}
         void Finish(bool save){
             if(field.IsReadOnly)return;
             if(save&&field.IsEnabled&&int.TryParse(field.Text,out var n)&&n>=slider.Minimum&&n<=slider.Maximum)
@@ -135,7 +118,7 @@ namespace ShiftLab {
                 case "shape":return "GATE ENTRANCE";
                 case "gain":case "seqGain":case "pollMs":return "MOTOR OUTPUT";
                 case "damper":case "friction":case "inertia":return "BASE FORCES";
-                case "seqCentre":case "seqDrag":case "seqDetent":case "xTrim":case "centre":case "longitudinal":case "detent":case "resistance":return "SPRINGS";
+                case "seqCentre":case "seqDrag":case "seqDetent":case "centre":case "longitudinal":case "detent":case "resistance":return "SPRINGS";
                 case "grind":case "grindRpm":return "CLUTCH EFFECTS";
                 case "load":case "retention":return "TORQUE LOCK";
                 case "speed":case "reverseSpeed":return "REVERSE LOCKOUT";

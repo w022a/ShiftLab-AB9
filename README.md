@@ -2,7 +2,7 @@
 
 **[Watch the ShiftLab AB9 introduction on YouTube](https://youtu.be/2bC125jg7LM)**
 
-**[Download ShiftLab AB9 0.88 for Windows x86](https://github.com/w022a/ShiftLab-AB9/releases/tag/v0.88)** · [Installation and first drive](COMMUNITY-SETUP.md) · [Compatibility](#compatibility) · [Acknowledgements](#acknowledgements)
+**[Download ShiftLab AB9 0.92 for Windows x86](https://github.com/w022a/ShiftLab-AB9/releases/tag/v0.92)** · [Installation and first drive](COMMUNITY-SETUP.md) · [Compatibility](#compatibility) · [Acknowledgements](#acknowledgements)
 
 **[Report a bug](https://github.com/w022a/ShiftLab-AB9/issues/new?template=bug.md)** · **[Request a feature](https://github.com/w022a/ShiftLab-AB9/issues/new?template=feature.md)** · [View existing issues](https://github.com/w022a/ShiftLab-AB9/issues) · **[Research findings](docs/Research.md)**
 
@@ -102,6 +102,14 @@ See the [full credits and licence notices](THIRD_PARTY_NOTICES.md) for source re
 
 ---
 
+## Changes in 0.92 since 0.88
+
+- Drag the **X Offset** ring in the H-pattern neutral channel to adjust the spring centre. A dotted guide shows the original centre. Double-click the ring to reset. The orange dot tracks the lever.
+- Use the full-width **Position** slider to move the whole gearbox when Total Width is below 100%.
+- The gearbox designer now uses **Detent Zone**, **Neutral Zone** and **Grind Zone** with aligned handles and subtler measurement lines. Sequential mode also uses **Detent Zone**.
+
+Force calculations and defaults are unchanged from 0.88.
+
 ## Changes in 0.88 since 0.84
 
 - **Sequential** now has draggable handles for Shifter Throw, Detent Size and Shift Reset Point. The two right-hand handles line up vertically. The pedal display is hidden in this mode, and Detent Strength defaults to 0% for new setups.
@@ -135,7 +143,7 @@ The higher displayed number reflects the new scale. Existing settings convert au
 
 ## First drive
 
-Use the 0.88 Windows x86 release ZIP for 32-bit SimHub on 64-bit Windows. Read the [installation and first-drive guide](COMMUNITY-SETUP.md) before enabling output. SimHub is installed separately. Use one AB9 in Flight Simulation mode and disable other controllers that drive its forces.
+Use the 0.92 Windows x86 release ZIP for 32-bit SimHub on 64-bit Windows. Read the [installation and first-drive guide](COMMUNITY-SETUP.md) before enabling output. SimHub is installed separately. Use one AB9 in Flight Simulation mode and disable other controllers that drive its forces.
 
 **Keep the lever path clear and the power cutoff accessible.** Guided starts, mode changes and automatic recovery can move the lever. Test at low gain while stationary. If shutdown is unconfirmed, cut power and investigate.
 

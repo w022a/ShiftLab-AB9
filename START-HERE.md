@@ -1,4 +1,4 @@
-# ShiftLab AB9 0.88
+# ShiftLab AB9 0.92
 
 **Please update before using engine vibration.** Strong vibration was reported on earlier builds. In 0.84, the maximum engine vibration command is one tenth of the previous maximum in both H-pattern and sequential modes. This limit applies only to engine vibration. Overall Force, springs, clutch grind and torque lock are unchanged.
 
@@ -11,7 +11,7 @@
 
 The higher displayed number reflects the new scale. Existing settings convert automatically and saved profiles convert when loaded. Back up `%LOCALAPPDATA%\ShiftLab` before upgrading. Use **Save As** to keep older profiles for rollback. Profiles saved in 0.84 use format 7 and cannot be loaded by 0.83.
 
-**Download `ShiftLab-AB9-0.88-x86.zip` for 32-bit SimHub on 64-bit Windows.** Back up `%LOCALAPPDATA%\ShiftLab`, stop forces, confirm release and close SimHub completely. If upgrading from 0.84, replace only `ShiftLab.dll` from `Install-x86` beside `SimHubWPF.exe`. For a new installation or an earlier version, copy the entire contents of `Install-x86` and preserve its subfolders. Reopen SimHub and check that ShiftLab shows **0.88**.
+**Download `ShiftLab-AB9-0.92-x86.zip` for 32-bit SimHub on 64-bit Windows.** Back up `%LOCALAPPDATA%\ShiftLab`, stop forces, confirm release and close SimHub completely. If upgrading from 0.88, replace only `ShiftLab.dll` from `Install-x86` beside `SimHubWPF.exe`. For a new installation or an earlier version, copy the entire contents of `Install-x86` and preserve its subfolders. Reopen SimHub and check that ShiftLab shows **0.92**.
 
 Windows x86 community release · ABI 182
 
@@ -34,11 +34,11 @@ Close the game, keep the lever clear and have the power cutoff within reach. Che
 
 With output stopped, power-cycle the AB9. Check that monitoring returns without forces. A confirmed disconnect requires a fresh start. A temporary access interruption during active output may still recover automatically.
 
-Drag Gate depth, Neutral depth and Grind depth vertically. Check clutch colour below and at the bite point. The gear position display and illustrations need verification in SimHub.
+Drag Detent Zone, Neutral Zone and Grind Zone vertically. Check clutch colour below and at the bite point. The gear position display and illustrations need verification in SimHub.
 
 Install both DLLs together. The matched pair distinguishes device removal from temporary access loss. The menu highlights the profile targeted by Load, Save or Delete. A tick marks the current profile in this session. An asterisk indicates differences from the baseline. Use Save as to make a new copy. Selecting a name alone does not apply settings.
 
-With output stopped, check the status line, pedal readouts, clutch marker and gate entrance preview. No pedal data is shown as a dash. Hover effects only illustrate the settings. During active output a change to the Neutral depth applies immediately. Keep the lever clear. Sequential throw, reset and detent size wait for the common centre of the old and new reset regions. The displayed geometry previews your requested settings while a pending message is shown. Stop forces before editing keys. An active pattern change releases and automatically re-centres. Auto-centring temporarily locks geometry.
+With output stopped, check the status line, pedal readouts, clutch marker and gate entrance preview. No pedal data is shown as a dash. Hover effects only illustrate the settings. During active output a change to the Neutral Zone applies immediately. Keep the lever clear. Sequential throw, reset and detent size wait for the common centre of the old and new reset regions. The displayed geometry previews your requested settings while a pending message is shown. Stop forces before editing keys. An active pattern change releases and automatically re-centres. Auto-centring temporarily locks geometry.
 
 The installation contains Barlow Condensed, Inter, DM Mono and Space Grotesk. Keep the accompanying ShiftLab-Licences directory with the plugin.
 
@@ -47,7 +47,7 @@ Back up %LOCALAPPDATA%\ShiftLab and the installed plugin files before upgrading.
 ## Check the interface with output stopped
 
 1. Confirm that the lever tracks across the overhead display. The green engage button requires active input monitoring. Check it dims on Disconnect, then use Reset DirectInput to resume monitoring.
-2. Hover over Damper, Inertia, Friction and Grind strength. Only the illustration should move. Hover over Neutral depth and inspect its limits. Drag cyan dimensions horizontally or click, type and press Enter. Escape cancels typing. Edits can affect live forces.
+2. Hover over Damper, Inertia, Friction and Grind strength. Only the illustration should move. Hover over Neutral Zone and inspect its limits. Drag cyan dimensions horizontally or click, type and press Enter. Escape cancels typing. Edits can affect live forces.
 3. Reduce width to enable position. Drag the orange clutch marker or click its percentage to type a value. Try each effect switch and make sure its controls dim. The clutch threshold also serves torque lock. Check 5+R/6 for the sixth gear speed setting.
 4. Open the profile name to save a test copy. Change a value and load the copy. Verify sequential settings and both gains before engaging.
 
@@ -55,11 +55,11 @@ Close SimHub and replace both DLLs from Install-x86 together. Check both gains b
 
 Check hands-off engagement at 100% total depth first. Stop output before changing depth. Shorter H-pattern slots use a fixed spring target beyond the slot end. Stability on a physical base is unverified. Stop immediately if oscillation occurs.
 
-**0.88 base preparation.** Engagement, mode changes and recovery check the AB9 configuration port. If any onboard spring, damper, inertia or friction is nonzero, ShiftLab temporarily sets torque to zero, clears those four effects, verifies them and restores the previous torque limit. The four effects stay at zero after Stop or uninstall. Record the original values before testing. Rolling back the DLLs will not restore them.
+**0.92 base preparation.** Engagement, mode changes and recovery check the AB9 configuration port. If any onboard spring, damper, inertia or friction is nonzero, ShiftLab temporarily sets torque to zero, clears those four effects, verifies them and restores the previous torque limit. The four effects stay at zero after Stop or uninstall. Record the original values before testing. Rolling back the DLLs will not restore them.
 
 Use one AB9 in Flight Base mode with DirectInput enabled. Close other force controllers and port users, including Cockpit and Pit House, before the test. Keep the lever clear with power cutoff accessible. The hardware spring can release abruptly. With the game closed, set both gains to 5% before engaging. Check **Last preparation** in expanded diagnostics. If preparation fails, stop testing. Cut power for unexpected movement or uncertain shutdown. With ShiftLab closed, inspect torque and all four base effects in Cockpit. An interrupted write can leave torque at zero or settings partially changed. Verify the original limits before trying again.
 
-ShiftLab scales DirectInput effect parameters in software. Use the matched 0.88 DLLs with ABI 182. The green **START FORCES** button to the right of **Configure keys** starts force feedback.
+ShiftLab scales DirectInput effect parameters in software. Use the matched 0.92 DLLs with ABI 182. The green **START FORCES** button to the right of **Configure keys** starts force feedback.
 
 ## Installation
 

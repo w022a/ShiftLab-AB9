@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-<PropertyGroup><SimHubDir Condition="'$(SimHubDir)'==''">$(MSBuildProjectDirectory)/refs</SimHubDir><TargetFramework>net48</TargetFramework><PlatformTarget>x86</PlatformTarget><UseWPF>true</UseWPF><LangVersion>latest</LangVersion><Version>0.88.0</Version><AssemblyName>ShiftLab</AssemblyName><EnableWindowsTargeting>true</EnableWindowsTargeting><NuGetAudit>false</NuGetAudit></PropertyGroup>
+<PropertyGroup><SimHubDir Condition="'$(SimHubDir)'==''">$(MSBuildProjectDirectory)/refs</SimHubDir><TargetFramework>net48</TargetFramework><PlatformTarget>x86</PlatformTarget><UseWPF>true</UseWPF><LangVersion>latest</LangVersion><Version>0.92.0</Version><AssemblyName>ShiftLab</AssemblyName><EnableWindowsTargeting>true</EnableWindowsTargeting><NuGetAudit>false</NuGetAudit></PropertyGroup>
 <ItemGroup>
 <EmbeddedResource Include="Mechanisms.png" LogicalName="ShiftLab.Mechanisms.png"/>
 <EmbeddedResource Include="Parts.png" LogicalName="ShiftLab.Parts.png"/>
