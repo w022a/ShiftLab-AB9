@@ -7,6 +7,8 @@ using System.Windows.Controls;
 
 namespace ShiftLab {
  public sealed partial class Host {
+    bool ActiveReady()=>Busy&&!readOnly&&!cancel&&connected&&!ModeBlocked()&&!changingMode&&queued==null&&lastSample?.sample.phase==0;
+    bool CanEditKeys()=>CanLoadCar()||ActiveReady();
     bool CanLoadCar()=>Profiles.CanLoad(Busy&&!readOnly,changingMode||queued!=null||transferring||autoPending||handoff!=null||
         visibilityBusy||recovering,visibilityUnsafe||blocked||resetNeeded,ended);
     string NewProfileName(Window owner){
@@ -41,7 +43,6 @@ namespace ShiftLab {
         }
         void Select(string name){active=choice=name;baseline=Profiles.Snapshot(prefs);Caption();}
         void Fail(string reason)=>MessageBox.Show(Owner(),reason,"ShiftLab profiles",MessageBoxButton.OK,MessageBoxImage.Information);
-        bool ActiveReady()=>Busy&&!readOnly&&!cancel&&connected&&!ModeBlocked()&&!changingMode&&queued==null&&lastSample?.sample.phase==0;
         bool CanSwitch()=>CanLoadCar()||ActiveReady();
         void Load(){
             if(!CanSwitch()){Fail("Wait for monitoring or a settled pattern.");return;}

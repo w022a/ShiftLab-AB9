@@ -9,7 +9,7 @@ If forces persist or shutdown is uncertain, cut power first. Do not provoke a fa
 - What you expected and what happened
 - Plugin and SimHub versions, Windows version, AB9 firmware and mode
 - Game, car, session stage and whether game switching was involved
-- Lever, mounting, gain, shape, layout, delay and visibility
+- Lever, mounting, gain, entrance shape, layout, gate width, neutral zone, polling interval and visibility
 - Previous gear → intended gear → monitor gear → game gear
 - Clutch, throttle and direction of travel at the time
 - What stopped, whether release was confirmed and what recovered

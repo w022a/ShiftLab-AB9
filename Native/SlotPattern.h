@@ -26,17 +26,11 @@ enum class SlotState {
 	SLOTTED
 };
 
-enum class DetentState {
-	ENTERING_DETENT,
-	DETENT_REACHED,
-	EXITING_DETENT
-};
-
 struct PatternDef {
 	std::string name;
 	std::vector<int> slot_numbers;
 	int wall_flags = 0;
-	double neutral_spring_pos = 0.5;
+	
 };
 
 // BonusFFB PresetPatterns, with 5+R at index zero. See Plugin/Layouts.cs.
@@ -77,16 +71,9 @@ public:
 	void setWidthScale(int);
 	void setDepthScale(int);
 	void setLeftOffset(int);
-	void setRoundingFactor(int value) {
-		rounding_factor = value * 0.01;
-	}
-
-	void setPattern(std::string);
+	void setPattern(const PatternDef&);
 	
 
-	void setButtonZoneScale(int t) {
-		button_zone_scale = double(t) * 0.01;
-	}
 	void setGrindZoneScale(int t) {
 		grind_zone_scale = double(t) * 0.01;
 	}
@@ -105,7 +92,7 @@ public:
 	double slotDepthAsFFBOffset(bool);
 	bool isInNeutral(JoystickValues);
 	bool isInCorner(Slot, JoystickValues);
-	bool isInButtonZone(Slot, JoystickValues);
+	
 	bool isInGrindZone(JoystickValues);
 	bool isInDetentZone(JoystickValues);
 	const Slot* isUnderSlot(JoystickValues);
@@ -125,21 +112,25 @@ public:
 	double depth_scale = 0.75;
 	double left_offset = 0.0;
 
-	double button_zone_scale = 0.35;
+	
 	double grind_zone_scale = 0.15;
 	double detent_zone_scale = 0.25;
     // Set for one sample only, after confirming the same seated slot.
     const Slot* heldSlot=nullptr;
+    bool blockedColumn=false;
     double exitRadius=-1;
     bool inhibitDetent=false;
 
 	double roundingFactorAsJoystick();
-	double rounding_factor = 0.1;
-    int shape=0;
+	int gateWidth=100;
+    int entranceShape=1; // Standard, Round, Angled, Dynamic
+    static constexpr int crossPercent=80;
+    int sourceSlot=-1; // Index of last confirmed forward gear, never a candidate slot.
     double channelPercent=20;
-    double captureRadius() const {return JOY_MIDPOINT*depth_scale*(1.-detent_zone_scale);}
+    
+    bool forwardNeighbour(const Slot&,JoystickValues);
     double dividerWeight(const Slot&,JoystickValues);
-    double railScale(const Slot& slot,JoystickValues joy);
+    
     double neutralRadius() const {return JOY_MIDPOINT * channelPercent / 100.;}
 
 	};

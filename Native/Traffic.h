@@ -7,6 +7,7 @@ struct Transmission {
  unsigned char payload[2*sizeof(DICONDITION)]{};
  DWORD size=0,gain=0;
  unsigned long long due=0,expires=0;
+ bool idle=false; // allocated transient with no requested output
  bool same(const DIEFFECT& d) const {
     return size && size==d.cbTypeSpecificParams && gain==d.dwGain &&
        d.lpvTypeSpecificParams && !std::memcmp(payload,d.lpvTypeSpecificParams,size);
@@ -19,16 +20,27 @@ struct Transmission {
  }
  unsigned long long statusDue=0;
  // Compare against the last transmitted value, so gradual drift accumulates.
- bool nearSpring(const DIEFFECT& d) const {
+ bool nearSpring(const DIEFFECT& d,bool centreOnly=false) const {
     if(!size||size!=d.cbTypeSpecificParams||size>sizeof payload||
        size!=sizeof(DICONDITION)*d.cAxes||gain!=d.dwGain||!d.lpvTypeSpecificParams)return false;
     DICONDITION prior[2]{};std::memcpy(prior,payload,size);
     auto next=static_cast<const DICONDITION*>(d.lpvTypeSpecificParams);
     auto close=[](long a,long b){return a==b||(a&&b&&(a>0)==(b>0)&&std::abs(a-b)<=8);};
     for(DWORD i=0;i<d.cAxes;i++){
-       const auto& a=prior[i];const auto& b=next[i];
-       if(!close(a.lOffset,b.lOffset)||!close(a.lPositiveCoefficient,b.lPositiveCoefficient)||
-          !close(a.lNegativeCoefficient,b.lNegativeCoefficient)||a.lDeadBand!=b.lDeadBand||
+       const auto& a=prior[i];auto b=next[i];
+       // Offset cannot exert force on an axis with both coefficients zero.
+       // This comparison copy never replaces the last actual transmission.
+       if(!a.lPositiveCoefficient&&!a.lNegativeCoefficient&&
+          !b.lPositiveCoefficient&&!b.lNegativeCoefficient)b.lOffset=a.lOffset;
+       // Around zero, tiny sign changes in offsets cause a write every poll.
+       // Never filter a coefficient activation or a changed cap or dead band.
+       bool tiny=std::abs(a.lOffset)<=3&&std::abs(b.lOffset)<=3;
+       if(centreOnly){
+          if((a.lOffset!=b.lOffset&&!tiny)||a.lPositiveCoefficient!=b.lPositiveCoefficient||
+             a.lNegativeCoefficient!=b.lNegativeCoefficient)return false;
+       }else if((!tiny&&!close(a.lOffset,b.lOffset))||!close(a.lPositiveCoefficient,b.lPositiveCoefficient)||
+                !close(a.lNegativeCoefficient,b.lNegativeCoefficient))return false;
+       if(a.lDeadBand!=b.lDeadBand||
           a.dwPositiveSaturation!=b.dwPositiveSaturation||a.dwNegativeSaturation!=b.dwNegativeSaturation)return false;
     }
     return true;
@@ -37,14 +49,18 @@ struct Transmission {
     return deadline>now?deadline:deadline+((now-deadline)/interval+1)*interval;
  }
  // Fixed phases survive optional channel changes and missed deadlines.
- void started(unsigned long long now,unsigned index,unsigned long long epoch){
+ void started(unsigned long long now,unsigned index,unsigned long long epoch,unsigned durationUs){
     const bool firstStart=due==0;
-    const bool transient=index>=7;
+    if(firstStart)statusDue=advance(epoch+50+100*index,now,1000);
+    if(durationUs==StallGate::continuousUs){
+       due=expires=~0ULL;
+       return;
+    }
+    const bool transient=durationUs==StallGate::transientUs;
     const unsigned interval=transient?400:1000;
-    expires=now+(transient?StallGate::transientUs:StallGate::durationUs)/1000;
+    expires=now+durationUs/1000;
     unsigned phase=transient?25+50*(index-7):100*(index+1);
     due=advance(epoch+phase,now,interval);
-    if(firstStart)statusDue=advance(epoch+50+100*index,now,1000);
  }
 };
 struct Traffic {

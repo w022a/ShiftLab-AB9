@@ -13,7 +13,7 @@ int main(){
  assert(!verifyQuiet(true,yes,[&](){return ++calls==2;})&&calls==3);
  assert(verifyQuiet(true,yes,yes)&&calls==6);
  std::cout<<"PASS ownership classification and stop verification including stale second sample\n";
- Options o{2,5,100,90,50,40,40,70,20,8,3};
+ Options o{2,5,100,90,50,40,40,70,20,8,3};o.longitudinal=0; // 1.12 reference
  {
     Options current=o;current.layout=SeqLayout;current.reset=50;
     for(int depth:{20,86,100})for(int size:{5,40})for(int reset:{10,85}){
@@ -27,9 +27,8 @@ int main(){
        }
     }
     Options h=o;h.layout=13;Core test(h);
-    h.channel=35;test.tune(h);assert(test.pattern.channelPercent==35);
-    h.channel=38;test.tune(h);assert(test.pattern.channelPercent==38);
-    std::cout<<"PASS live H band and sequential old/new common reset boundary in both directions\n";
+    assert(std::abs(test.pattern.neutralRadius()-6553.4)<.001);
+    std::cout<<"PASS fixed reference radius and sequential reset boundary\n";
  }
  // Only the portion of a seated rail target beyond physical travel can
  // borrow the otherwise idle neutral spring. Check both physical limits.
@@ -60,47 +59,186 @@ int main(){
        if(width==95&&pos==100&&col==0&&delta==5000)assert(extra.lPositiveCoefficient>0&&extra.lPositiveCoefficient<10000);
     }
     assert(!step(2184,0));
-    assert(axis("neutralSpring").lOffset==home.lOffset&&axis("neutralSpring").lPositiveCoefficient==home.lPositiveCoefficient);
+    if(col==2)assert(axis("neutralSpring").lPositiveCoefficient<home.lPositiveCoefficient);
+    else assert(axis("neutralSpring").lOffset==home.lOffset&&axis("neutralSpring").lPositiveCoefficient==home.lPositiveCoefficient);
  }
  std::cout<<"PASS clipped rail assistance, bounded sum, unmodified inner rails and immediate neutral restoration\n";
- // Move across the channel while partially pulled towards second or fourth.
- for(int shape:{0,1,2,3})for(int dir:{-1,1})for(int side:{-1,1})
- for(int channel:{5,20,38,45})for(int strength:{0,15,30}){
-    Options v=o;v.layout=13;v.depth=100;v.gain=100;v.channel=channel;v.shape=shape;
-    v.longitudinal=strength;v.size=35;v.zone=39;
-    Core c(v);
-    auto y=[&](){return static_cast<DICONDITION*>(c.output.effects.at("slotSpring").params->lpvTypeSpecificParams)[1];};
+ // Bonus FFB angular projection and full divider spring, measured independently.
+ for(int id:{0,1,2,3,12,13,14,17})for(int width:{60,75,90,100})
+ for(int sign:{-1,1})for(int gate=80;gate<=120;++gate){
+    Options v=o;v.width=width;v.layout=id;v.gateWidth=gate;v.depth=100;v.size=35;
+    assert(acceptable(v));Core c(v);
+    const double space=c.pattern.getSlotSpacingAsJoystick();
+    const double r=32767.*v.channel/100,g=std::min(6553.5*gate/100.,space*.45);
+    assert(std::abs(c.pattern.neutralRadius()-r)<1e-6);
+    assert(std::abs(c.pattern.roundingFactorAsJoystick()-g)<1e-6 && 2*g<space);
+    if(gate==100)assert(std::abs(g-std::min(6553.5,space*.45))<1e-6);
+    int gear=sign<0?3:4;
+    auto rail=std::find_if(c.pattern.slot_list.begin(),c.pattern.slot_list.end(),[&](auto slot){return slot.number==gear;});
+    double centre=c.pattern.slotPositionAsJoystick(*rail);
     int t=0;
-    auto step=[&](int x,int distance){t+=5;return c.tick(x,32767+dir*distance,100,0,20000,0,0,t);};
-    int radius=32767*channel/100,home=c.homeX();
-    int start=side<0?0:home;
-    int gap=std::lround(c.pattern.getSlotSpacingAsJoystick());
-    assert(!step(home,0)&&!step(start,0));
-    for(int d:{radius*2/5,radius*4/5,radius}){
-       assert(!step(start,d));auto ref=y();
-       assert(ref.lOffset==0&&ref.lPositiveCoefficient<=strength*100);
-       long prior=ref.lPositiveCoefficient;
-       for(int pct=1;pct<=50;pct++){
-          assert(!step(start+gap*pct/100,d));
-          assert(y().lOffset==0&&y().lPositiveCoefficient>=prior&&y().lNegativeCoefficient==y().lPositiveCoefficient);
-          if(pct<=29)assert(y().lPositiveCoefficient==ref.lPositiveCoefficient);
-          prior=y().lPositiveCoefficient;
+    auto step=[&](int x,int d){return c.tick(x,32767+sign*d,100,0,20000,0,0,t+=4);};
+    auto axes=static_cast<DICONDITION*>(c.output.effects.at("slotSpring").params->lpvTypeSpecificParams);
+    auto ramp=static_cast<DICONDITION*>(c.output.effects.at("detentSpring").params->lpvTypeSpecificParams);
+    assert(!step(std::lround(centre),0));
+    for(double pct:{.1,.5,.95}){
+       int x=int(centre-pct*g),d=int(r*.65);
+       assert(!step(x,d));
+       double dx=x-centre+g,dy=r-d,n=std::hypot(dx,dy);
+       assert(std::abs(axes[0].lPositiveCoefficient-10000*dx/n*d/r)<2);
+       assert(std::abs(axes[1].lPositiveCoefficient-10000*dy/n*(centre-x)/g)<2);
+       assert(axes[1].lOffset==long(-1.3*joystickPositionToFFBOffset(32767+sign*d)));
+    }
+    int edge=int(centre-g);
+    assert(!c.pattern.isUnderSlot({edge-1,32767+sign*1000}));
+    assert(c.pattern.isUnderSlot({edge+1,32767+sign*1000}));
+    int mid=int(centre-space*.5);
+    for(int d:{1000,6000,11000,21000}){
+        assert(!step(mid,d));
+        assert(axes[1].lPositiveCoefficient==10000&&axes[1].lNegativeCoefficient==10000);
+        int q=joystickPositionToFFBOffset(32767+sign*d);
+        assert(axes[1].lOffset==long(-1.3*q)&&!axes[0].lPositiveCoefficient);
+        assert(ramp->lOffset==-q&&ramp->lPositiveCoefficient==-10000&&ramp->dwPositiveSaturation==v.resistance*100);
+    }
+    // Probe both faces of each ordinary divider, never reverse or a blank.
+    // A one-count diagonal step must not switch the full spring between axes.
+    for(const auto& slot:c.pattern.slot_list)for(int side:{-1,1}){
+       if(slot.isOrientationFwd()!=(sign<0)||slot.number<=0)continue;
+       const double cx=c.pattern.slotPositionAsJoystick(slot);
+       if(!c.pattern.forwardNeighbour(slot,{int(cx+side*g),32767+sign}))continue;
+       const double b=std::min(.18*std::min(g,r),.5*(space*.5-g));
+       const int lip=int(r);
+       auto probe=[&](int x,int d){
+           assert(!step(x,d));
+           const int a=axes[0].lPositiveCoefficient,z=axes[1].lPositiveCoefficient;
+           assert(a>=0&&z>=0&&a<=10000&&z<=10000);
+           assert(a==axes[0].lNegativeCoefficient&&z==axes[1].lNegativeCoefficient);
+           assert(a*a+z*z<=100000001);
+           return std::make_pair(a,z);
+       };
+       assert(!step(std::lround(cx),0));
+       for(int d:{lip-int(b),lip-int(b/2),lip,lip+1,lip+int(b/2),lip+int(b),lip+int(2*b),lip+int(3*b)}){
+          for(double frac:{-1.,-.5,0.,.5,1.}){
+             int x=std::lround(cx+side*(g+b*frac));
+             auto before=probe(x,d);
+             for(int delta:{-1,0,1}){
+                auto after=probe(x+side,d+delta);
+                assert(std::abs(after.first-before.first)<150);
+                assert(std::abs(after.second-before.second)<150);
+             }
+          }
        }
-       assert(prior==10000);
+       // Full support in the middle half and an unobstructed rail.
+       int quarter=side*int(std::ceil(side*cx+g+(space*.5-g)*.5));
+       assert(probe(quarter,lip+1)==std::make_pair(0,10000));
+       assert(probe(std::lround(cx),lip+1)==std::make_pair(10000,0));
+       assert(!step(std::lround(cx),0));
     }
-    int divider=start+gap/2;
-    for(int extra:{-2,-1,0,1,0,1,100,1000,18000,100}){
-       assert(!step(divider,std::min(32767,radius+extra)));
-       assert(y().lOffset==0&&y().lPositiveCoefficient==10000&&y().lNegativeCoefficient==10000);
-       auto support=static_cast<DICONDITION*>(c.output.effects.at("detentSpring").params->lpvTypeSpecificParams);
-       assert(!support->lOffset&&!support->lDeadBand&&support->lPositiveCoefficient==0&&support->lNegativeCoefficient==0);
-       assert(support->dwPositiveSaturation==0&&support->dwNegativeSaturation==0);
-    }
-    assert(!step(divider,radius)&&y().lOffset==0&&y().lPositiveCoefficient==10000);
-    assert(!step(home,0)&&!step(home,18000));
-    assert(!y().lPositiveCoefficient&&step(home,30000)==(dir<0?3:4));
+    assert(!step(std::lround(centre),0)&&step(std::lround(centre),31000)==gear);
  }
- std::cout<<"PASS neutral sweeps, progressive divider resistance, return and 3/4 capture across 4 shapes, 4 widths and 3 Y settings\n";
+ // Compare the four fixed entrances on a live core at the same clearance.
+ for(int width:{60,90,100})for(int gate:{80,100,120})for(int sign:{-1,1})for(int side:{-1,1}){
+    Options v=o;v.layout=13;v.depth=100;v.width=width;v.gateWidth=gate;
+    v.manualChannel=1;v.channel=35;
+    Core c(v);
+    const double centre=c.pattern.slotPositionAsJoystick(c.pattern.slot_list.at(sign<0?2:3));
+    const double g=c.pattern.roundingFactorAsJoystick(),r=c.pattern.neutralRadius();
+    const double room=.5*(c.pattern.getSlotSpacingAsJoystick()*.5-g);
+    auto axes=(DICONDITION*)c.output.effects.at("slotSpring").params->lpvTypeSpecificParams;
+    int t=0;
+    auto sample=[&](int x,int y){
+       assert(!c.tick(x,32767+sign*y,100,0,20000,0,0,t+=4));
+       int a=axes[0].lPositiveCoefficient,b=axes[1].lPositiveCoefficient;
+       assert(a>=0&&b>=0&&a*a+b*b<=100000001);
+       return std::make_pair(a,b);
+    };
+    std::pair<int,int> responses[4];
+    for(int shape:{1,0,2,3}){
+        v.shape=shape;c.tune(v);
+        sample(std::lround(centre),0);
+        responses[shape]=sample(std::lround(centre+side*g*.8),int(.7*r));
+        assert(sample(std::lround(centre+side*(g+room*2)),int(r)+1)==std::make_pair(0,10000));
+        const double flat=shape==3?.10:shape==2?.40:.50;
+        auto atLip=[&](double fraction){
+           return sample(std::lround(centre+side*(g+2*room*(1-fraction))),int(r));
+        };
+        assert(atLip(flat-.02)==std::make_pair(0,10000));
+        if(shape>=2)assert(atLip(flat+.05).first>0);
+        if(shape==3)assert(atLip(.25).first>0);
+        else assert(atLip(.25)==std::make_pair(0,10000));
+        for(int y=int(r)-1;y<int(r)+2*room+100;y+=17){
+            double cut=shape<2?0:2*room*(1-flat);
+            int x=std::lround(centre+side*(g+std::clamp(cut+r-y,0.,cut)));
+            auto before=sample(x,y),after=sample(x+side,y+1);
+            assert(std::abs(before.first-after.first)<250&&std::abs(before.second-after.second)<250);
+        }
+        sample(std::lround(centre),0);
+    }
+    for(int i=0;i<4;i++)for(int j=0;j<i;j++)assert(responses[i]!=responses[j]);
+ }
+ std::cout<<"PASS live shape selection, distinct corners, bounded lip transitions and 40%/10% flat dividers at 35% neutral\n";
+ // Drive through the physical divider on both sides of the 3/4 rail.
+ for(int width:{60,90,100})for(int gate:{80,100,120})for(int dir:{-1,1})for(int side:{-1,1}){
+    Options v=o;v.layout=13;v.width=width;v.gateWidth=gate;v.depth=100;
+    v.shape=3;v.channel=35;v.manualChannel=1;v.size=35;
+    Core c(v);
+    int t=0;
+    auto tick=[&](double x,int d,int ms=4){return c.tick(std::lround(x),32767+dir*d,100,0,20000,0,0,t+=ms);};
+    const int source=dir<0?3:2;
+    const double x=c.pattern.slotPositionAsJoystick(c.pattern.slot_list[source]);
+    const double spacing=c.pattern.getSlotSpacingAsJoystick(),g=c.pattern.roundingFactorAsJoystick();
+    const double gap=spacing-2*g;
+    const int lip=int(c.pattern.neutralRadius());
+    auto axes=(DICONDITION*)c.output.effects.at("slotSpring").params->lpvTypeSpecificParams;
+    assert(!tick(x,0)&&tick(x,-31000)==source+1);
+    assert(c.pattern.sourceSlot==source);
+    assert(!tick(x,0));
+    for(int k=1;k<=5;++k)tick(x+side*k*650,0,110);
+    assert(c.pattern.sourceSlot==source);
+    auto point=[&](double f){return x+side*(g+gap*f);};
+    assert(!tick(point(.20),lip));
+    assert(axes[0].lPositiveCoefficient==0&&axes[1].lPositiveCoefficient==10000);
+    // On the old wrong side of the middle the target must be the next gear.
+    assert(!tick(point(.40),lip));
+    assert(axes[0].lPositiveCoefficient>0);
+    assert(side*(axes[0].lOffset-joystickPositionToFFBOffset(point(.40)))>0);
+    assert(tick(x+side*spacing,31000)==(source^1)+1+2*side);
+    assert(c.pattern.sourceSlot==(source^1)+2*side);
+    assert(!tick(x,0));tick(x,0,399);assert(c.pattern.sourceSlot>=0);
+    tick(x,0,1);assert(c.pattern.sourceSlot==-1);
+    assert(!tick(point(.5),lip)&&!axes[0].lPositiveCoefficient&&axes[1].lPositiveCoefficient==10000);
+    tick(x,0);assert(tick(x,-31000)==source+1);tick(x,0);
+    assert(tick(x,31000)==(source^1)+1);
+    v.shape=2;c.tune(v);assert(c.pattern.sourceSlot==-1);
+ }
+ std::cout<<"PASS Dynamic 80:20 tip, cross and straight targets in both directions, slow transit and neutral dwell\n";
+ // Manual clearance is independent of the lateral geometry, including capped layouts.
+ for(int layout:{0,1,2,3,12,13,14,17})for(int width:{60,100})for(int gate:{80,100,120}){
+    Options v=o;v.layout=layout;v.width=width;v.gateWidth=gate;v.depth=100;v.size=35;
+    Core c(v);
+    const double reference=c.pattern.neutralRadius(),horizontal=c.pattern.roundingFactorAsJoystick();
+    int x=c.homeX(),divider=std::lround(x-c.pattern.getSlotSpacingAsJoystick()/2.);
+    v.manualChannel=1;
+    for(int pct=5;pct<=45;pct++){
+       v.channel=pct;assert(acceptable(v));c.tune(v);
+       int edge=32767*pct/100;
+       assert(std::abs(c.pattern.neutralRadius()-32767.*pct/100)<1e-6);
+       assert(c.pattern.roundingFactorAsJoystick()==horizontal);
+       for(int sign:{-1,1}){
+          assert(c.pattern.isInNeutral({x,32767+sign*edge}));
+          assert(!c.pattern.isInNeutral({x,32767+sign*(edge+1)}));
+          assert(!c.tick(x,32767,100,0,20000));
+          assert(!c.tick(divider,32767+sign*(edge+1),100,0,20000));
+          auto axis=(DICONDITION*)c.output.effects.at("slotSpring").params->lpvTypeSpecificParams;
+          assert(!axis[0].lPositiveCoefficient&&axis[1].lPositiveCoefficient==10000);
+       }
+    }
+    v.channel=o.channel;v.manualChannel=0;c.tune(v);assert(c.pattern.neutralRadius()==reference);
+    v.manualChannel=2;assert(!acceptable(v));
+ }
+ std::cout<<"PASS 5–45 percent manual neutral clearance, full divider and exact reset across all H patterns\n";
+ Options badGate=o;badGate.gateWidth=79;assert(!acceptable(badGate));badGate.gateWidth=121;assert(!acceptable(badGate));
+ std::cout<<"PASS corner transitions, divider, ramp and capture at 41 gate widths, 8 layouts, 4 box widths, both directions\n";
  for(int depth=65;depth<=100;depth++)for(int dir:{-1,1}){
     Options v=o;v.layout=13;v.depth=depth;v.channel=30;v.size=35;v.shape=3;v.gain=100;
     Core c(v);int x=c.homeX();
@@ -134,7 +272,9 @@ int main(){
             int x=edge+gap*percent/100;
             for(auto c:{&locked,&open,&seven})assert(!c->tick(x,32767,100,0,20000,0,c!=&open));
             auto a=rail(locked),b=rail(seven);
-            assert(a.lOffset==b.lOffset&&a.lNegativeCoefficient==b.lNegativeCoefficient&&a.lPositiveCoefficient==b.lPositiveCoefficient);
+            assert(a.lPositiveCoefficient==10000&&a.lNegativeCoefficient==10000);
+            if(percent>0&&percent<60)assert(a.lOffset<=b.lOffset+1&&b.lPositiveCoefficient==10000);
+            if(percent==90)assert(b.lPositiveCoefficient==0);
         }
         for(int sign:{-1,1}){
             assert(seven.tick(far,32767+sign*31500,100,0,20000,0,1)==(sign==-1?7:-1));
@@ -160,7 +300,7 @@ int main(){
             }
         }
     }
-    std::cout<<"PASS shared 6+R and 7+R neutral wall, all shapes, nine geometries, seventh and reverse with lock request ignored\n";
+    std::cout<<"PASS dedicated 6+R and shared 7+R walls, all shapes, nine geometries, seventh and reverse with lock request ignored\n";
     std::cout<<"PASS 5-6-5 outer X rail continuity including locked and unlocked, four rightward offsets, 250-count steps\n";
  }
  {
@@ -188,81 +328,10 @@ int main(){
             c.tick(32767,32767+sign*(32767*pct/100),100,0,20000);
             return spring(c,"neutralSpring")->lPositiveCoefficient;
         };
-        assert(lateral(0)==4000&&lateral(30)==4000&&std::abs(lateral(50)-2000)<=1&&lateral(71)==0&&lateral(100)==0);
+        assert(lateral(0)==4000&&std::abs(lateral(30)-2800)<=1&&std::abs(lateral(50)-2000)<=1&&lateral(71)==0&&lateral(100)==0);
         lateral(0);
     }
-    std::cout<<"PASS full lateral spring through neutral, half midway to detent and zero while seated\n";
-    auto rail=[&](int shape,int x,int y){
-        Options v=a;v.shape=shape;Core f(v);
-        f.tick(x,32767,100,0,20000);
-        f.tick(x,32767+y,100,0,20000);
-        return spring(f,"slotSpring")->lPositiveCoefficient;
-    };
-    assert(rail(0,4100,11000)==10000);
-    assert(rail(1,4100,11000)<rail(0,4100,11000)&&rail(2,4100,11000)<rail(0,4100,11000));
-    assert(rail(1,17745,-11000)<rail(0,17745,-11000)&&rail(2,17745,-11000)<rail(0,17745,-11000));
-    assert(rail(3,4100,11000)<rail(2,4100,11000));
-    assert(rail(3,17745,-11000)<rail(2,17745,-11000));
-    six.pattern.shape=3;
-    assert(six.pattern.railScale(six.pattern.slot_list[1],{10922,43767,0,0})>.999);
-    std::cout<<"PASS Angled Wide mirrors 2/3 relief and preserves divider\n";
-    for(int shape:{1,2,3}){
-        assert(rail(shape,4100,23000)==rail(0,4100,23000));
-        assert(rail(shape,47790,11000)==rail(0,47790,11000));
-        assert(rail(shape,61435,11000)==rail(0,61435,11000));
-        assert(rail(shape,47790,7500)==rail(0,47790,7500));
-    }
-    std::cout<<"PASS 2 and 3 facing edges eased in both directions, deep rails and reverse wall preserved\n";
-    // Exercise both ends of each cross-column shift, including a rightward
-    // approach to fourth on 5->4. Keep the observed X spring at 45%.
-    for(int layout:{0,13})for(int channel:{33,38})for(int shape:{0,2,3}){
-        Options v=a;v.layout=layout;v.channel=channel;v.depth=v.width=100;
-        v.centre=45;v.shape=shape;v.size=35;v.zone=36;v.detent=75;v.resistance=20;
-        for(int lower:{2,4})for(int direction:{-1,1}){
-            Core g(v);
-            int from=direction>0?lower:lower+1, to=direction>0?lower+1:lower;
-            auto pos=[&](int gear){return int(std::lround(g.pattern.slotPositionAsJoystick(g.pattern.slot_list.at(gear-1))));};
-            int start=pos(from),end=pos(to);
-            int dx=(end-start)/5;
-            int lip=32767*channel/100+1000;
-            auto step=[&](int x,int d){return g.tick(x,32767+direction*d,100,0,20000);};
-            auto checkLip=[&](){
-                long k=spring(g,"slotSpring")->lPositiveCoefficient;
-                if(!shape)assert(k==10000);
-                else if(shape==2)assert(k>3500&&k<3800);
-                else assert(k>350&&k<590);
-            };
-            assert(!step(start,0));
-            assert(step(start,31000)==from);
-            assert(!step(start+dx,lip));checkLip();
-            assert(!step((start+end)/2,0));
-            assert(spring(g,"neutralSpring")->lPositiveCoefficient==4500);
-            assert(!step(end-dx,-lip));checkLip();
-            assert(step(end,-31000)==to);
-            assert(spring(g,"slotSpring")->lPositiveCoefficient==10000);
-        }
-    }
-    std::cout<<"PASS 5+R / 6+R 5->4, 4->5, 3->2, 2->3 paths: facing lips, 33/38 neutral, 45 X, deep capture\n";
-    for(int layout:{0,1,2,3,12,13,14})for(int shape:{2,3}){
-        Options v=a;v.layout=layout;v.shape=shape;Core g(v);
-        auto& p=g.pattern;
-        const int cols=int(p.slot_list.size()/2);
-        for(int i=0;i<cols*2;i++)for(int dir:{-1,1}){
-            const auto& slot=p.slot_list[i];int next=i/2+dir;
-            int x=int(std::lround(p.slotPositionAsJoystick(slot)+dir*.2*p.getSlotSpacingAsJoystick()));
-            int y=32767+(slot.isOrientationFwd()?-1:1)*11000;
-            bool open=false;
-            if(slot.number>0&&next>=0&&next<cols){
-                for(int j:{2*next,2*next+1}){
-                    int n=p.slot_list[j].number;
-                    if(n>0&&(n==slot.number+1||n==slot.number-1))open=true;
-                }
-                if(p.hasSlotWall(SLOT_WALL_RIGHT)&&std::max(i/2,next)==cols-1)open=false;
-            }
-            assert((p.railScale(slot,{x,y,0,0})<1.)==open);
-        }
-    }
-    std::cout<<"PASS all 7 H geometries: consecutive forward neighbours only, walls, reverse, blank and outside edges preserved\n";
+    std::cout<<"PASS lateral falloff from centre, half midway to detent and zero while seated\n";
     for(int layout:{0,1,2,3,12,13,14})for(int clutch:{0,100})for(int channel:{30,45}){
         a.layout=layout;a.channel=channel;a.shape=0;Core classic(a);
         a.shape=1;Core round(a);a.shape=2;Core angle(a);a.shape=3;Core wide(a);
@@ -277,12 +346,12 @@ int main(){
                 for(auto p:{&round,&angle,&wide}){
                     assert(p->tick(xx,y,clutch,0,20000,100,0,time)==key);
                     assert(p->grinding==classic.grinding&&p->lockPercent==classic.lockPercent);
-                    assert(spring(*p,"slotSpring")[1].lPositiveCoefficient==spring(classic,"slotSpring")[1].lPositiveCoefficient);
+                    if(d>=70 && d<=130)assert(spring(*p,"slotSpring")[1].lPositiveCoefficient==spring(classic,"slotSpring")[1].lPositiveCoefficient);
                 }
             }
         }
     }
-    std::cout<<"PASS matched gear, grind, retention and fore/aft coefficient traces for all shapes, layouts, clutch extremes, neutral 30 and 45\n";
+    std::cout<<"PASS shape-independent gear, grind and retention across layouts and clutch extremes\n";
     a.layout=0;a.depth=65;a.size=40;a.channel=35;assert(!acceptable(a));a.channel=34;assert(acceptable(a));
     a.bias=16;assert(!acceptable(a));a.bias=-15;a.shape=4;assert(!acceptable(a));
     std::cout<<"PASS native bounds for channel, trim and shape\n";
@@ -301,18 +370,18 @@ int main(){
                 if(key!=last){++changes;assert(key==(changes==1?0:(sign==1?4:3)));last=key;}
                 if(std::abs(d)<=32767*channel/100){
                     auto axis=static_cast<DICONDITION*>(g.output.effects.at("neutralSpring").params->lpvTypeSpecificParams);
-                    assert(axis->lPositiveCoefficient==v.centre*100&&axis->lNegativeCoefficient==v.centre*100);
+                    assert(std::abs(axis->lPositiveCoefficient-v.centre*(100.-std::abs(d)*100./32767))<2&&axis->lNegativeCoefficient==axis->lPositiveCoefficient);
                 }
             }
             assert(changes==2);
         }
     }
-    std::cout<<"PASS direct 3-4-3 shifts, 5+R and 6+R, all shapes, neutral 30/45, X drift +/-1500, full X in neutral\n";
+    std::cout<<"PASS direct 3-4-3 shifts, 5+R and 6+R, dormant profile settings, X drift +/-1500\n";
     for(int channel:{20,30,45})for(int zone:{10,30,40,41,45})for(int sign:{1,-1}){
-        Options v=o;v.channel=channel;v.zone=zone;v.grind=100;v.depth=100;assert(acceptable(v));
+        Options v=o;v.manualChannel=1;v.channel=channel;v.zone=zone;v.grind=100;v.depth=100;assert(acceptable(v));
         Core g(v);
         auto step=[&](int d){return g.tick(32767,32767+d*sign,0,0,20000);};
-        int edge=32767*std::max(channel,zone)/100;
+        int edge=int(std::max(g.pattern.neutralRadius(),32767.*zone/100));
         assert(!step(0)&&!step(edge)&&!g.grinding&&g.manager.grinding()==GrindingState::OFF);
         assert(!step(edge+1)&&g.grinding);
         assert(!step(edge)&&!g.grinding&&g.manager.grinding()==GrindingState::OFF);
@@ -327,7 +396,7 @@ int main(){
        Core c(six);
        auto col=[&](int i){return int(std::lround(c.pattern.slotPositionAsJoystick(c.pattern.slot_list.at(i))));};
        int fourth=col(3),edge=col(4),r=col(7);
-       auto sample=[&](int x,int y,int lock){return c.tick(x,y,100,0,20000,0,lock);};
+       int ms=0;auto sample=[&](int x,int y,int lock){return c.tick(x,y,100,0,20000,0,lock,ms+=5);};
        assert(!sample(fourth,32767,1)&&c.reverseLocked);
        assert(sample(fourth,65534,1)==4);
        assert(!sample(fourth,32767,1));
@@ -339,24 +408,25 @@ int main(){
           assert(!sample(x,32767,1));
           assert(!ref.tick(x,32767,100,0,20000));
           auto a=wall(c),b=wall(ref);
-          assert(a.lOffset==b.lOffset&&a.lPositiveCoefficient==b.lPositiveCoefficient&&a.lNegativeCoefficient==b.lNegativeCoefficient);
-          assert(a.dwPositiveSaturation==b.dwPositiveSaturation&&a.dwNegativeSaturation==b.dwNegativeSaturation&&a.lDeadBand==b.lDeadBand);
-          if(pct==10)assert(std::abs(a.lOffset-(joystickPositionToFFBOffset(edge)-1.3*(joystickPositionToFFBOffset(x)-joystickPositionToFFBOffset(edge))))<5);
-          if(pct==70)assert(a.lPositiveCoefficient>4900&&a.lPositiveCoefficient<5100);
-          if(pct==90)assert(a.lPositiveCoefficient==0);
+          assert(a.lPositiveCoefficient==10000&&a.lNegativeCoefficient==10000);
+          if(pct<60)assert(a.lOffset==b.lOffset&&a.lPositiveCoefficient==b.lPositiveCoefficient);
+          assert(a.dwPositiveSaturation==10000&&a.dwNegativeSaturation==10000&&!a.lDeadBand);
+          if(pct==10)assert(std::abs(a.lOffset-(joystickPositionToFFBOffset(edge)-(1.3+5./6)*(joystickPositionToFFBOffset(x)-joystickPositionToFFBOffset(edge))))<5);
+          if(pct==70)assert(b.lPositiveCoefficient>4900&&b.lPositiveCoefficient<5100);
+          if(pct==90)assert(b.lPositiveCoefficient==0);
        }
-       assert(sample(r,0,1)==5&&sample(65535,0,0)==5&&c.reverseLocked);
+       assert(!sample(r,0,1)&&!sample(65535,0,0)&&c.reverseLocked);
        assert(!sample(r,32767,0)&&c.reverseLocked);
-       assert(sample(r,65534,1)==6);
+       assert(!sample(r,65534,1));
        assert(!sample(edge,32767,0)&&!c.reverseLocked);
        assert(!sample(r,32767,0)&&sample(r,65534,0)==-1);
        assert(sample(r,65534,1)==-1&&!c.reverseLocked);
        assert(!sample(r,32767,1)&&c.reverseStatus==2);
        assert(!sample(r,65534,1));
        assert(!sample(edge,32767,1)&&c.reverseLocked);
-       assert(sample(r,0,1)==5);
+       assert(!sample(r,0,1));
     }
-    std::cout<<"PASS same 1.3 wall and taper at both speeds across 909 samples\n";
+    std::cout<<"PASS continuous locked rail and deliberate unlocked push-through across 909 samples\n";
     std::cout<<"PASS 6+R overshoot 4 to 5, 6, wall range, seated R, pending inhibit and low-speed R at nine geometries\n";
  }
  {
@@ -384,13 +454,14 @@ int main(){
          assert(det->lOffset==target&&det->lPositiveCoefficient==-7500);
          assert(slot[0].lPositiveCoefficient==10000&&!slot[1].lPositiveCoefficient);
          long centre=joystickPositionToFFBOffset(edge),actual=joystickPositionToFFBOffset(x);
-         assert(std::abs(slot[0].lOffset-(centre-1.3*(actual-centre)))<6);
+         const double factor=1.3+std::max(0.,1.-(x-edge)/(.6*c.pattern.getSlotSpacingAsJoystick()));
+         assert(std::abs(slot[0].lOffset-(centre-factor*(actual-centre)))<8);
          long pressure=std::clamp(slot[0].lOffset,-10000L,10000L)-actual;
          assert(pressure<=last+2);last=pressure;
       }
       assert(step(65535,32767+direction*27967,lock!=0,1010)==gear);
       if(!clutch)assert(c.lockPercent>0);
-      assert(!step(65535,32767+direction*14767,lock!=0,1020));
+      assert(!step(65535,32767+direction*int(c.pattern.neutralRadius()+500),lock!=0,1020));
       assert(!step(edge,32767,0,1030)&&!c.pattern.heldSlot);
       assert(step(edge,64000,0,1040)==count);
       assert(!step(edge,32767,0,1050));
@@ -429,22 +500,33 @@ int main(){
     tx.commit(d);vib.dwPeriod++;assert(!tx.same(d));vib.dwPeriod--;assert(tx.same(d));
     DICONDITION small[2]{};small[0]={100,10000,10000,5000,5000,0};
     d.cAxes=2;d.cbTypeSpecificParams=sizeof small;d.lpvTypeSpecificParams=small;tx.commit(d);
+    small[1].lOffset=6500;assert(tx.nearSpring(d)&&!tx.same(d));
+    small[1].lNegativeCoefficient=1;assert(!tx.nearSpring(d));
+    small[1].lNegativeCoefficient=0;small[0].lPositiveCoefficient=0;assert(!tx.nearSpring(d));
+    small[0].lPositiveCoefficient=10000;small[1]={};
+    std::cout<<"PASS inactive offset suppression, active-axis preservation and immediate reactivation\n";
     small[0].lOffset=108;assert(tx.nearSpring(d));
     small[0].lOffset=109;assert(!tx.nearSpring(d));
     small[0].lOffset=100;small[1].lPositiveCoefficient=1;assert(!tx.nearSpring(d));
     small[1]={};small[0].dwNegativeSaturation=4999;assert(!tx.nearSpring(d));
+    small[0]={-2,10000,10000,5000,5000,0};tx.commit(d);
+    small[0].lOffset=2;assert(tx.nearSpring(d,true));
+    small[0].lOffset=4;assert(!tx.nearSpring(d,true));
+    small[0].lOffset=0;small[0].lPositiveCoefficient=9999;assert(!tx.nearSpring(d,true));
+    small[0].lPositiveCoefficient=10000;small[0].lDeadBand=1;assert(!tx.nearSpring(d,true));
+    std::cout<<"PASS tiny offset chatter suppressed without filtering activation, cap or deadband changes\n";
     Transmission channels[10]{};
     for(int t=0;t<121000;t+=4+(t%5)){
         int count=0;
         for(unsigned i=0;i<10;i++){
             auto& c=channels[i];if(c.due>(unsigned)t)continue;
-            c.started(t,i,0);++count;
+            c.started(t,i,0,i<7?StallGate::durationUs:StallGate::transientUs);++count;
             assert(c.due>unsigned(t)&&c.due<=unsigned(t+(i<7?1000:400)));
             assert(c.expires==unsigned(t+(i<7?2000:1000)));
         }
         if(t==0)assert(count==10);else assert(count<=1);
     }
-    channels[0].started(124000,0,0);assert(channels[0].due==124100);
+    channels[0].started(124000,0,0,StallGate::durationUs);assert(channels[0].due==124100);
     Traffic stats;stats.latency(1,8);stats.latency(4,200);stats.latency(5,80);
     struct Report {int checkRate,pollRate,writeRate,startRate,skipRate,callUs,callKind;} s{};
     stats.writes=300;stats.publish(999,s);assert(!s.writeRate);stats.publish(1500,s);
@@ -721,7 +803,7 @@ int main(){
        return spring.tick(32767,32767+dir*(end-delta),pedal,0,20000,0,0,ms);
     };
     int normal=end-int(std::ceil(32767.*depth*(100-size)/10000.));
-    int last=end-int(std::ceil(32767.*(channel+5)/100.));
+    int last=end-int(std::ceil(32767.*(spring.config.channel+5)/100.));
     pull(end,0,100);assert(!pull(normal+1,1));
     int gear=pull(normal,2);assert(gear);
     assert(pull(0,300)==gear&&!condition.lPositiveCoefficient);
@@ -745,7 +827,7 @@ int main(){
     auto cap=[&](){return static_cast<DICONDITION*>(e.params->lpvTypeSpecificParams)->dwPositiveSaturation;};
     step(0,0,0,0);assert(step(32000,0,0,1)==3);
     assert(step(32000,0,100,250)==3&&cap()==3500);
-    e.dirty=false;assert(step(32000,0,0,251)==3&&g.exitTenths==550&&cap()==7400&&e.dirty);
+    e.dirty=false;assert(step(32000,0,0,251)==3&&g.exitTenths==670-6*g.config.channel&&cap()==7400&&e.dirty);
     e.dirty=false;assert(step(32000,0,100,260)==3&&g.exitTenths==750&&cap()==10000&&e.dirty);
     assert(step(20000,50,100,270)==3&&g.exitTenths==500&&cap()==6800);
     assert(!step(20000,100,100,280)&&cap()==3500&&!g.lockPercent);
@@ -791,19 +873,46 @@ int main(){
  std::cout<<"PASS continuous 3 to 4 and 4 to 3, quiet exit, neutral and conditional opposite entry grind\n";
  assert(!q.output.effects.count("torqueSpring"));
  std::cout<<"PASS sequential has no retention channel\n";
+ for(int shape:{0,1,2,3})for(int zone:{5,20,35,45})for(int sign:{-1,1}){
+    Options v=o;v.layout=13;v.shape=shape;v.depth=100;v.manualChannel=1;v.channel=zone;v.size=35;
+    v.longitudinal=0;Core ref(v);
+    v.longitudinal=15;Core active(v);
+    const double radius=active.pattern.neutralRadius();
+    int home=active.homeX(),wall=std::lround(home+active.pattern.getSlotSpacingAsJoystick()/2.);
+    auto axis=[](Core& c){return static_cast<DICONDITION*>(c.output.effects.at("slotSpring").params->lpvTypeSpecificParams)[1];};
+    auto step=[&](int x,int d){
+       int y=32767+sign*d;
+       assert(active.tick(x,y,100,0,20000)==ref.tick(x,y,100,0,20000));
+       auto a=axis(active),b=axis(ref);
+       if(x==wall||d>=radius||!v.longitudinal){
+          assert(a.lOffset==b.lOffset&&a.lPositiveCoefficient==b.lPositiveCoefficient&&
+                 a.lNegativeCoefficient==b.lNegativeCoefficient&&a.lDeadBand==b.lDeadBand);
+       }
+       return a.lPositiveCoefficient;
+    };
+    for(int strength:{15,100,0}){
+       v.longitudinal=strength;active.tune(v);
+       assert(step(home,0)==100*strength);
+       assert(step(home,int(radius*.5))==100*strength);
+       assert(std::abs(step(home,std::lround(.75*radius))-50*strength)<=10);
+       step(wall,int(.3*radius));step(wall,int(radius));step(home,0);
+       step(home,int(radius)+1);step(home,31000);step(home,0);
+    }
+ }
+ std::cout<<"PASS live 15/100/0 fore/aft, half-zone fade, wall priority and untouched seats across four shapes and clearances\n";
  Options center=o;center.longitudinal=20;
  Core yTest(center);
  auto fore=[&](){return ((DICONDITION*)yTest.output.effects.at("slotSpring").params->lpvTypeSpecificParams)[1];};
  for(int x=0;x<=65535;x+=257){
      assert(!yTest.tick(x,31097,0,0,20000));assert(!yTest.grinding);
-     assert(fore().lPositiveCoefficient>=2000 && fore().lNegativeCoefficient>=2000);
+     assert(fore().lPositiveCoefficient>=0 && fore().lNegativeCoefficient==fore().lPositiveCoefficient);
  }
- yTest.tick(32767,31097,100,0,20000);assert(fore().lOffset==0&&fore().lPositiveCoefficient==2000);
+ yTest.tick(32767,31097,100,0,20000);assert(fore().lPositiveCoefficient==2000);
  yTest.tick(32767,32767+5600,100,0,20000);assert(fore().lPositiveCoefficient<2000);
  yTest.tick(32767,32767+14000,100,0,20000);assert(!fore().lPositiveCoefficient);
  center.longitudinal=0;yTest.tune(center);yTest.tick(32767,31097,100,0,20000);
  assert(!fore().lPositiveCoefficient);
- std::cout<<"PASS neutral Y across rails, gate fade and live disable\n";
+ std::cout<<"PASS fore/aft centring, fade and live disable\n";
  Options profile=o;profile.retention=100;profile.load=100;profile.depth=65;profile.channel=30;
  profile.size=40;profile.grind=0;profile.longitudinal=100;
  Core shortGate(profile);
@@ -814,7 +923,7 @@ int main(){
        assert(shortGate.lockPercent>=0&&shortGate.lockPercent<=100&&!shortGate.grinding);
        if(d==20500)assert(shortGate.lockPercent==100);
        if(d==17000)assert(!shortGate.released&&shortGate.lockPercent==100);
-       if(d<=9800)assert(shortGate.lockPercent==0);
+       if(d<=8100)assert(shortGate.lockPercent==0);
     }
  }
  std::cout<<"PASS reduced slot depth, widest channel, boost saturation and neutral release\n";
@@ -891,8 +1000,8 @@ int main(){
           assert(g.tick(x,32767+sign*30000,0,0,20000,0,0,300)==gear&&g.lockPercent==60);
           assert(g.tick(x,32767+sign*29000,0,0,20000,0,0,310)==gear&&g.lockPercent==60&&!g.released);
           assert(g.tick(x,y,0,0,20000,0,0,320)==gear&&!g.lockPercent);
-          assert(g.tick(x,32767+sign*18000,0,0,20000,0,0,330)==gear&&g.exitTenths==550);
-          assert(!g.tick(x,32767+sign*14000,0,0,20000,0,0,340)&&g.released);
+          assert(g.tick(x,32767+sign*18000,0,0,20000,0,0,330)==gear&&g.exitTenths==670-6*g.config.channel);
+          assert(!g.tick(x,32767+sign*12000,0,0,20000,0,0,340)&&g.released);
           assert(!g.tick(x,y,0,0,20000,0,0,350));
           assert(!g.tick(x,32767,0,0,20000)&&!g.released);
        }
@@ -916,6 +1025,11 @@ int main(){
        w.tick(x,32767,100,0,20000);
        assert(rail[0].lPositiveCoefficient==10000);
        assert(dir*(rail[0].lOffset-joystickPositionToFFBOffset(x))<0);
+       if(w.reverseSide()){
+          w.tick(int(std::lround(edge-dir*.3*gap)),32767,100,0,20000);
+          assert(rail[0].lPositiveCoefficient==10000); // Already outboard on entering neutral.
+          w.tick(int(std::lround(edge-dir*gap)),32767,100,0,20000); // Deliberate reverse approach.
+       }
        w.tick(int(std::lround(edge-dir*.3*gap)),32767,100,0,20000);
        assert(rail[0].lPositiveCoefficient>4000&&rail[0].lPositiveCoefficient<6000);
        w.tick(int(std::lround(edge)),32767,100,0,20000);
@@ -941,7 +1055,7 @@ int main(){
     assert(step(2000,1)==5&&!step(32767,1));
     assert(!step(64000,1));
     auto axes=static_cast<DICONDITION*>(c.output.effects.at("slotSpring").params->lpvTypeSpecificParams);
-    assert(axes[1].lPositiveCoefficient>0&&axes[1].lOffset==0&&axes[1].lDeadBand==a.channel*100);
+    assert(axes[1].lPositiveCoefficient>0&&axes[1].lOffset==0&&axes[1].lDeadBand==std::lround(c.pattern.channelPercent*100));
     assert(!step(64000,0)&&!step(32767,0)&&step(64000,0)==-1);
     assert(step(64000,1)==-1&&c.reverseStatus==2);
     assert(!step(32767,1)&&c.reverseStatus==1&&!step(64000,1));
@@ -953,12 +1067,29 @@ int main(){
     int outer=int(c.pattern.slot_list.size())-2;
     int edge=int(std::lround(c.pattern.slotPositionAsJoystick(*c.pattern.getWallSlot(SLOT_WALL_RIGHT))));
     auto step=[&](int x,int y,int lock){return c.tick(x,y,100,0,20000,0,lock);};
-    assert(!step(edge,32767,1)&&step(65535,64000,1)==outer);
+    assert(!step(edge,32767,1)&&!step(65535,64000,1));
     assert(!step(edge,32767,0)&&!step(65535,32767,0)&&step(65535,64000,0)==-1);
     assert(step(65535,64000,1)==-1&&c.reverseStatus==2);
     assert(!step(65535,32767,1)&&!step(65535,64000,1));
  }
  std::cout<<"PASS dedicated reverse lock, occupied and pending behaviour across 4/6+R\n";
+ for(int id:{1,2,3,12,13})for(int width:{60,90,100})for(int pedal:{0,100})
+ for(int sign:{-1,1})for(int shape:{0,1,2,3}){
+    Options a=o;a.layout=id;a.depth=100;a.width=width;a.channel=35;a.size=35;a.shape=shape;
+    Core c(a);int side=c.reverseSide();
+    int x=int(std::lround(c.pattern.slotPositionAsJoystick(side<0?c.pattern.slot_list.front():c.pattern.slot_list.back())));
+    int edge=int(std::lround(x-side*c.pattern.getSlotSpacingAsJoystick()));
+    int y=32767+sign*31000;
+    auto move=[&](int lr,int fb,int lock){return c.tick(lr,fb,pedal,0,20000,0,lock);};
+    assert(!move(edge,32767,1)&&!move(x,32767,1)&&!move(x,y,1));
+    auto rail=(DICONDITION*)c.output.effects.at("slotSpring").params->lpvTypeSpecificParams;
+    assert(rail[0].lPositiveCoefficient==10000&&rail[1].lPositiveCoefficient==10000&&rail[1].lDeadBand==3500&&!c.grinding);
+    if(side*sign<0){assert(!move(edge,32767+sign*14000,0)&&!c.pattern.blockedColumn);}
+    else assert(!move(edge,y,0)&&c.pattern.blockedColumn);
+    assert(!move(edge,32767,0)&&!c.pattern.blockedColumn);
+    assert(move(edge,y,0)>0);
+ }
+ std::cout<<"PASS locked columns both directions, 240 mirrored entries and reverse strokes require neutral, blank side re-enters physical gate\n";
  // Closed lanes resist from the lip, without a loaded spring or gear event.
  for(int id:{1,2,3,12,13,ClassicFiveR})for(int width:{60,100})
  for(int shape:{0,1,2,3})for(int channel:{20,38,45})for(int clutch:{0,100}){
@@ -976,7 +1107,7 @@ int main(){
       for(int d:{lip+1,lip+50,18000,25000,32000,lip+5}){
          assert(!go(d)&&!c.grinding&&!c.manager.button());
          auto axis=static_cast<DICONDITION*>(c.output.effects.at("slotSpring").params->lpvTypeSpecificParams)[1];
-         assert(axis.lOffset==0&&axis.lDeadBand==channel*100&&axis.lPositiveCoefficient==10000);
+         assert(axis.lOffset==0&&axis.lDeadBand==std::lround(c.pattern.channelPercent*100)&&axis.lPositiveCoefficient==10000);
          assert(!static_cast<DICONDITION*>(c.output.effects.at("detentSpring").params->lpvTypeSpecificParams)->lPositiveCoefficient);
       }
       assert(!go(0));
@@ -992,7 +1123,7 @@ int main(){
    assert(!go(edge,32767,1)&&c.reverseLocked);
    for(int y:{1000,64000}){
       int gear=y<32767?1:2;
-      assert(go(r,y,1)==gear&&go(0,y,1)==gear);
+      assert(!go(r,y,1)&&!go(0,y,1));
       assert(!go(edge,32767,0)&&!c.reverseLocked);
       assert(go(edge,y,0)==gear&&go(r,y,0)==gear&&go(0,y,0)==gear);
       assert(!go(edge,32767,1));

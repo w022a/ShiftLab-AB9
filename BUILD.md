@@ -2,6 +2,16 @@
 
 Install Visual Studio 2022 with the C++ desktop workload, x86 and x64 build tools, a Windows SDK, the .NET 8 SDK and .NET Framework 4.8 targeting pack. Install SimHub separately. Set SimHubDir to the folder containing SimHub.Plugins.dll and GameReaderCommon.dll if the default location is unsuitable. NuGet restore may need network access.
 
-Run BUILD_WINDOWS.cmd from the source root. Inspect Rebuilt-x86 and the verification output. Deploy only the matched ShiftLab.dll, ShiftLabNative.dll and the AB9Visibility helpers. Keep test executables out of the installation. The release uses ABI 182. The Windows MSVC build path needs independent Windows verification. The packaged native binary was built with MinGW-w64 for 0.82.
+## Build 1.21
 
-The managed checks use dotnet run --project Tests -c Release. The startup harness uses dotnet run --project Verification/Startup -c Release. Compile Native/Test.cpp and Native/DriverTest.cpp separately with C++17 and assertions enabled for geometry and simulated driver checks. None of these runs needs an attached base.
+Run `BUILD_WINDOWS.cmd` from the extracted root. It uses the x64 and x86 Visual Studio toolchains to build the visibility tools, compiles the native checks and driver, runs the managed suite and builds the WPF plugin. The output goes to `Rebuilt-x86`. The script checks the assembly version and native ABI with 32-bit Windows PowerShell. It does not install the plugin.
+
+Expect managed version **1.21.0.0** and native **ABI 200**. Copy only the plugin pair, AB9Visibility helpers and accompanying licences to SimHub. Never install the test executables. The packaged native DLL was cross-compiled using MinGW-w64. See [source and verification notes](PORT.md) for the managed assembly changes. A local rebuild can differ in bytes from the release. The local MSVC build and SimHub rendering still require Windows verification.
+
+## Offline verification
+
+- Run `dotnet run --project Tests -c Release` for the managed checks.
+- Build `Native/Test.cpp` and `Native/DriverTest.cpp` separately as C++17 executables with assertions enabled. These use simulated input and driver calls.
+- Compile `Verification/Diagonal.cpp` and `Verification/OuterRail.cpp` separately as C++17 executables with assertions enabled to replay the outer-rail tests.
+- The Windows download includes the installation files and manifest. The source-only archive omits them. For a rebuild, use the verification step in `BUILD_WINDOWS.cmd`.
+- For the packaged files, `CHECK_WINDOWS.cmd` checks the SHA-256 manifest and matched versions without opening the device. It does not authenticate the publisher.

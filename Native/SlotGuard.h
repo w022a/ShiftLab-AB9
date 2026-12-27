@@ -17,8 +17,8 @@ public:
 	HRESULT start(DeviceConfiguration*, SlotPattern*);
 
 public:
-	void updateSlotGuardEffects(int physicalX);
-    void updateNeutralSpring(int physicalX, bool seated);
+	void updateSlotGuardEffects(int physicalX,int resistance);
+    void updateNeutralSpring(int physicalX, bool seated, double centreMix);
 	void updateSlotGuardState(SlotState);
 	void setNeutralSpringStrength(int value) {
 		neutral_spring_strength = value * 100;	
@@ -30,15 +30,8 @@ public:
 		detent_spring_strength = value * 100; 
 
 	}
-	void setMechanicalResistance(int value) {
-		mechanical_resistance_strength = value * 100;
-
-	}
-
-public:
-
 private:
-	long cornerRailStrength(double);
+	std::pair<long,long> cornerStrength(double centre,double band,double radius,bool square);
 	const Slot* last_nearest_slot = nullptr;
 	bool passed_through_neutral = true;
 
@@ -50,20 +43,19 @@ private:
 
 	DIEFFECT slotSpringEff = {};
 
-	DICONDITION noSpring = { 0, 0, 0 };
-	DICONDITION keepFBCentered = { 0, DI_FFNOMINALMAX, DI_FFNOMINALMAX };
-	DICONDITION keepLRCentered = { 0, DI_FFNOMINALMAX, DI_FFNOMINALMAX };
+	DICONDITION noSpring = {};
+	DICONDITION keepFBCentered = { 0, DI_FFNOMINALMAX, DI_FFNOMINALMAX, 0, 0, 0 };
+	DICONDITION keepLRCentered = { 0, DI_FFNOMINALMAX, DI_FFNOMINALMAX, 0, 0, 0 };
 	DICONDITION slotSpringConditions[2] = { noSpring, noSpring };
 
 	DIEFFECT neutralSpringEff = {};
 	double neutral_spring_pos_pct = 0.5;
 	long neutral_spring_strength = 0;
-	DICONDITION neutralSpringCondition = { 0, neutral_spring_strength, neutral_spring_strength };
+	DICONDITION neutralSpringCondition = { 0, neutral_spring_strength, neutral_spring_strength, 0, 0, 0 };
 
 	long detent_spring_strength = 0;
-	long mechanical_resistance_strength = 0;
 	DIEFFECT detentSpringEff = {};
-	DICONDITION detentSpringCondition = { 0, 0, 0 };
+	DICONDITION detentSpringCondition = {};
 
-	bool rangeOverride = false;
+	
 };

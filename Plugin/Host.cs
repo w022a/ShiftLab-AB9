@@ -47,20 +47,31 @@ namespace ShiftLab {
 
  [PluginName("ShiftLab AB9")]
  [PluginAuthor("ShiftLab • based on BonusFFB by Ken Monteith")]
- [PluginDescription("Experimental native H-pattern shifter for the MOZA AB9")]
+ [PluginDescription("H-pattern and sequential shifter for the MOZA AB9")]
  public sealed partial class Host : IPlugin,IDataPlugin,IWPFSettingsV2 {
     [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern int SlHidden();
     volatile string deviceVisibility="", baseStatus="";
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int PrepareBase();
+    [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern int SlResume(IntPtr window,ref Options config,int remainingMs,PrepareBase prepare);
     [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern int SlReopen(IntPtr window,ref Options config,PrepareBase prepare);
     [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern int SlRetryKind();
     volatile string interruption="";
     volatile bool autoPending;
     const string Lib="ShiftLabNative.dll";
+    [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern int SlCrossPercent();
+    static int ReadCrossPercent(){
+        try{return SlCrossPercent();}
+        catch(DllNotFoundException){return 0;}
+        catch(EntryPointNotFoundException){return 0;}
+        catch(BadImageFormatException){return 0;}
+    }
+    static readonly Lazy<int> crossBias=new Lazy<int>(ReadCrossPercent);
     [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern int SlAbi();
     [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern int SlOpen(IntPtr window,ref Options config,PrepareBase prepare);
     [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern int SlStep(ref Options live,int clutch,int throttle,int limit,int magnitude,int period,out Sample data);
     [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern int SlStepDiUs(out int previousUs);
+    [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern int SlStepPeak(out int durationUs);
+    static readonly string[] operations={"none","Poll","GetDeviceState","SetParameters","Start","GetForceFeedbackState","GetEffectStatus"};
     [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern int SlClose();
     [DllImport(Lib,CallingConvention=CallingConvention.Cdecl,CharSet=CharSet.Unicode,ExactSpelling=true)] static extern int SlError(StringBuilder text,int length);
     [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern int SlRecover(IntPtr hwnd);
@@ -80,6 +91,28 @@ namespace ShiftLab {
     readonly Stopwatch clock=Stopwatch.StartNew();
     readonly KeyboardSender sender=new KeyboardSender();
     volatile Frame telemetry;
+    volatile bool reverseDemand;
+    int exitEpoch;
+    long absentSince=-1;
+    void CheckReverseExit(){
+        var f=telemetry;
+        long now=clock.ElapsedMilliseconds;
+        if(!reverseDemand||f==null||f.Fresh(clock.Elapsed.Ticks)){
+            absentSince=-1;return;
+        }
+        if(absentSince<0){absentSince=now;return;}
+        if(now-absentSince<1000)return;
+        absentSince=now;
+        try{
+            var targets=CurrentTargets();
+            if(!Layout.ExitConfirmed(targets.Known,PluginManager.GameManager.GameProcessDetected,
+                ()=>AnyGameProcess(targets)))return;
+            if(!ReferenceEquals(targets,CurrentTargets())||telemetry?.Fresh(clock.Elapsed.Ticks)==true||
+               PluginManager.GameManager.GameProcessDetected)return;
+            Interlocked.Increment(ref exitEpoch);
+            DriverEvents.Record("Reverse • game process gone, clearing request at safe neutral");
+        }catch{ /* Unknown process state retains the interlock. */ }
+    }
     volatile Settings settings;
     static readonly string[] callNames={"—","Poll","State","Set","Start","Status","Effect"};
     volatile Snapshot lastSample;
@@ -194,7 +227,7 @@ namespace ShiftLab {
 
         Timer timeout=null;
         try{
-            if(IntPtr.Size!=4||SlAbi()!=182)throw new InvalidOperationException("Requires 32-bit SimHub and the matching ShiftLabNative DLL.");
+            if(IntPtr.Size!=4||SlAbi()!=200)throw new InvalidOperationException("Requires 32-bit SimHub and the matching ShiftLabNative DLL.");
             if(cancel||blocked||ended)return;
             close=true;
             DriverEvents.Record(readOnly?"opening monitor":"opening exclusive");
@@ -210,7 +243,11 @@ namespace ShiftLab {
                     return 0;
                 }
             };
-            if((reopen?SlReopen(hwnd,ref o,prepare):SlOpen(hwnd,ref o,prepare))!=1){
+            int budget=automatic?(int)Math.Max(0,cycle.Deadline-clock.ElapsedMilliseconds):0;
+            if(automatic&&budget==0){close=false;finish="Recovery window elapsed";return;}
+            int opened=automatic?SlResume(hwnd,ref o,budget,prepare):
+                reopen?SlReopen(hwnd,ref o,prepare):SlOpen(hwnd,ref o,prepare);
+            if(opened!=1){
                 nativeFailure=prepError==null;
                 throw new InvalidOperationException(prepError??Error());
             }
@@ -243,8 +280,14 @@ namespace ShiftLab {
             // collections from the previous step entry through this step's return.
             long priorStart=0,priorEnd=0;
             int priorGc=GC.CollectionCount(0);
-            bool reverseRequested=false;int peak=0,latched=0;bool wasGrinding=false;int hits=0;
+            int observedExit=Volatile.Read(ref exitEpoch);
+            bool reverseRequested=reverseDemand;int peak=0,latched=0;bool wasGrinding=false;int hits=0;
+            bool awaitingRest=automatic;
             while(!cancel&&!blocked&&!ended){
+                if(awaitingRest&&clock.ElapsedMilliseconds>=cycle.Deadline){
+                    interruption=cycle.cause+" • recovery timed out before centring, monitoring only";
+                    DriverEvents.Record(interruption);break;
+                }
                 if(automatic&&settings==null)break;
                 if(readOnly&&Volatile.Read(ref queued)!=null)break;
                 var f=telemetry;
@@ -253,7 +296,7 @@ namespace ShiftLab {
                 if(o.mode==2){o=setup.o;o.assist=guide;}
                 if(o.mode==0){
                     if(o.layout!=setup.o.layout){latched=0;o.layout=setup.o.layout;}
-                    o.bias=setup.o.bias;o.shape=setup.o.shape;o.channel=setup.o.channel;o.width=setup.o.width;
+                    o.bias=setup.o.bias;o.shape=setup.o.shape;o.channel=setup.o.channel;o.manualChannel=setup.o.manualChannel;o.width=setup.o.width;o.gateWidth=setup.o.gateWidth;
                     o.reset=setup.o.reset;o.depth=setup.o.depth;o.position=setup.o.position;o.size=setup.o.size;o.zone=setup.o.zone;
                 }
                 router.SharedSixthReverse=o.layout==Layout.Shared;
@@ -264,7 +307,10 @@ namespace ShiftLab {
                 var v=BonusTelemetryVibration.Calculate(fresh?f.rpm:0,fresh?f.max:0,o.rpm,setup.frequency,setup.influence,fresh);
                 int throttle=fresh&&f.throttle>=0&&f.throttle<=100?(int)Math.Round(f.throttle):0;
                 bool seq=o.layout==Layout.Seq;
+                int epoch=Volatile.Read(ref exitEpoch);
+                if(epoch!=observedExit){observedExit=epoch;reverseRequested=false;}
                 reverseRequested=Layout.ReverseRequest(o.layout,setup.reverseLock,reverseRequested,fresh?f.speed:0,fresh,setup.reverseSpeed);
+                reverseDemand=reverseRequested;
                 int limit=seq&&fresh?f.Limit(now):reverseRequested?1:0;
                 int gcAtEntry=GC.CollectionCount(0);
                 long stepStart=Stopwatch.GetTimestamp();
@@ -277,13 +323,14 @@ namespace ShiftLab {
                     flushed=releasedKeys;
                     if(rc!=2){Interlocked.Exchange(ref heartbeat,clock.ElapsedMilliseconds);releasedKeys=false;}
                 }
-                if(rc!=1){
+                if(rc!=1||stepEnd-stepStart>=Stopwatch.Frequency/20){
+                    int op=SlStepPeak(out int peakUs);
                     int collections=GC.CollectionCount(0)-priorGc;
                     int currentDi=SlStepDiUs(out int previousDi);
                     double us=1000000.0/Stopwatch.Frequency;
                     string previousTiming=priorEnd==0?"first step":
                         $"prev step {(priorEnd-priorStart)*us:F0} us (DI {previousDi} us) • between {(stepStart-priorEnd)*us:F0} us";
-                    DriverEvents.Record($"step timing • {previousTiming} • current {(stepEnd-stepStart)*us:F0} us (DI {currentDi} us) • GC0 delta {collections}");
+                    DriverEvents.Record($"step timing • {previousTiming} • current {(stepEnd-stepStart)*us:F0} us (DI {currentDi} us) • peak {operations[op]} {peakUs} us • GC0 delta {collections}");
                 }
                 priorGc=gcAtEntry;priorStart=stepStart;priorEnd=stepEnd;
                 if(rc!=1&&rc!=2){nativeFailure=true;throw new InvalidOperationException(Error());}
@@ -303,6 +350,7 @@ namespace ShiftLab {
                     ++resumed;next=0;
                     DriverEvents.Record("session retained, playback verified at gain "+s.gain+"% after "+recent);
                 }
+                if(s.phase!=4)awaitingRest=false;
                 if(settlingMode&&s.phase!=4){
                     settlingMode=false;
                     DriverEvents.Record("mode switch • lever settled, starting guide");
@@ -323,6 +371,7 @@ namespace ShiftLab {
                 if(keys&&s.phase==0){
                     lock(sender){
                         if(cancel||blocked||ended)break;
+                        route.ApplyBindings(setup.bindings);
                         uint pid=sender.Target.Read(CurrentTargets());
                         route.Update(pid,keyState,clock.ElapsedMilliseconds,seq,s.gear,s.neutral!=0,
                             speedOK?f.speed:0,speedOK,retry,flushed,sender.SameWindow);
@@ -374,6 +423,8 @@ namespace ShiftLab {
             int kind=0;
             if(nativeFailure&&ok&&result!=0)try{kind=SlRetryKind();}catch{kind=0;}
             if(nativeFailure&&o.mode==2){
+                cycle.BeginLoss(clock.ElapsedMilliseconds);
+                cycle.busyAcquire=kind==4&&automatic;
                 var label=DateTime.Now.ToString("HH:mm:ss")+" • "+finish.Split('|')[0].Trim();
                 if(cycle.count==0||kind==0)cycle.cause=label;
                 interruption=label+" • release "+result;
@@ -385,7 +436,7 @@ namespace ShiftLab {
                 // Keep the process claim until a stop is verified. No input or motor start here.
                 if(!ended&&!stalled){
                     Thread.Sleep(400);
-                    if(!ended)verifiedRelease=VerifyRelease(hwnd);
+                    if(!ended)verifiedRelease=VerifyRelease(hwnd,cycle.active&&nativeFailure,cycle.Deadline);
                 }
             }else{
                 if(ok&&result!=0)Interlocked.Exchange(ref claimed,0);else blocked=true;
@@ -411,24 +462,39 @@ namespace ShiftLab {
                     status=finish+(last.Length==0?"":"\nLast running sample\n"+last);
                 }
             }
-            if(RecoveryCycle.MonitorOnly(readOnly,kind,ok&&(result==1||result==3||result==2&&verifiedRelease),
-                stalled||blocked||recovering||visibilityUnsafe||ended||!monitorWanted)){
-                resetNeeded=false;
-                if(!finish.Contains("AB9 input only"))status="Waiting for AB9 • monitoring will resume with forces off";
-            }
+            bool guideRetry=cycle.AllowGuide(kind,result);
+            bool released=ok&&!recovering&&!blocked&&Volatile.Read(ref claimed)==0&&
+                (result==1||result==3||guideRetry||(result==2&&verifiedRelease));
             modeReleaseConfirmed=ok&&result==1&&!nativeFailure&&!stalled&&!blocked&&finish=="Stopped";
-            cleanRelease=ok&&!blocked&&!recovering&&!stalled&&
-                (result==1||result==3||(result==2&&verifiedRelease))&&(!nativeFailure||kind!=0);
+            cleanRelease=released&&!guideRetry&&!stalled&&(!nativeFailure||kind!=0);
             if(nativeFailure&&o.mode==2){
-                bool released=ok&&!recovering&&!blocked&&Volatile.Read(ref claimed)==0&&
-                    (result==1||result==3||(result==2&&verifiedRelease));
                 string outcome=released?"released":result==4?"guide aborted":"stop unconfirmed";
                 interruption=interruption.Split(new[]{" • release "},StringSplitOptions.None)[0]+" • "+outcome;
-                if(RecoveryCycle.Eligible(settings!=null,cycle.active,kind,released,cancel||ended,
+                if((kind!=RecoveryCycle.NearTarget||guideRetry)&&!cycle.nearRetry&&
+                    RecoveryCycle.Eligible(settings!=null,cycle.active,kind,released,cancel||ended,
                      stalled||blocked||visibilityBusy||visibilityUnsafe)){
                     resetNeeded=false;
+                    if(guideRetry){
+                        cycle.nearRetry=true;
+                        guideNotice="";
+                        DriverEvents.Record("Near target • stop verified twice • one guided retry permitted");
+                    }
                     cycle.retry=true;
                 }
+            }
+            // A watchdog stop cancels force recovery. Once the worker actually
+            // returns and releases the device, allow input-only probing again.
+            if(!cycle.retry&&RecoveryCycle.MonitorOnly(nativeFailure,stalled,released,
+                visibilityUnsafe||ended||!monitorWanted)){
+                resetNeeded=false;
+                if(o.mode==2){
+                    string reason=stalled?"watchdog stop":cancel?"cancelled":result==4?"guide aborted":
+                        kind==2?"device unavailable":!cycle.active?"startup interrupted":"restart ineligible";
+                    interruption=finish.Split('|')[0].Trim()+" • "+reason+" • monitoring only, forces off";
+                    DriverEvents.Record(interruption);
+                }
+                if(!finish.Contains("no AB9 FFB device"))
+                    status="Forces off • retrying monitoring\n"+finish.Split('\n')[0];
             }
         }
     }

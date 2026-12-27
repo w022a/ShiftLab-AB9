@@ -11,7 +11,7 @@ namespace ShiftLab {
     internal static double GrindHz(int rpm)=>rpm/60.0;
     internal static int GrindRpm(double hz)=>(int)Math.Round(hz*60);
     internal const string BuiltIn="Default";
-    const string Header="ShiftLab profile 7";
+    const string Header="ShiftLab profile 10";
     internal static int LegacyStrength(int value)=>Math.Min(10,Math.Max(0,value))*10;
     readonly string folder;
     internal Profiles(string parent){folder=Path.Combine(parent,"Profiles");}
@@ -33,22 +33,24 @@ namespace ShiftLab {
         {"bite",new Field(1,100,70)},
         {"grind",new Field(0,100,100)},
         {"grindRpm",new Field(600,12000,1800)},
-        {"retention",new Field(0,100,40)},
-        {"load",new Field(0,100,30)},
+        {"retention",new Field(0,100,60)},
+        {"load",new Field(0,100,40)},
         {"vibration",new Field(0,1,1)},
-        {"rpm",new Field(0,100,50)},
+        {"rpm",new Field(0,100,20)},
         {"hz",new Field(20,200,150)},
         {"influence",new Field(0,100,0)},
-        {"channel",new Field(5,45,38)},
+        {"channel",new Field(5,45,35)},
+        {"manualChannel",new Field(0,1,1)},
+        {"gateWidth",new Field(80,120,100)},
         {"width",new Field(60,100,100)},
         {"depth",new Field(65,100,100)},
         {"position",new Field(0,100,50)},
-        {"centre",new Field(0,100,30)},
+        {"centre",new Field(0,100,35)},
         {"longitudinal",new Field(0,100,15)},
-        {"shape",new Field(0,3,3)},
-        {"detent",new Field(0,100,75)},
-        {"resistance",new Field(0,100,15)},
-        {"zone",new Field(10,45,39)},
+        {"entranceShape",new Field(0,3,3)},
+        {"detent",new Field(0,100,50)},
+        {"resistance",new Field(0,100,20)},
+        {"zone",new Field(10,45,45)},
         {"size",new Field(5,40,35)},
         {"seqGain",new Field(1,100,5)},
         {"seqThrow",new Field(20,100,86)},
@@ -60,18 +62,28 @@ namespace ShiftLab {
         {"seqDamper",new Field(0,100,20)},
         {"seqInertia",new Field(0,100,0)},
         {"seqFriction",new Field(0,100,0)},
-        {"damper",new Field(0,100,25)},
+        {"damper",new Field(0,100,30)},
         {"inertia",new Field(0,100,0)},
         {"friction",new Field(0,100,0)},
     };
+    static int UpgradeGate(int value)=>value>=70 && value<80?80:value;
     internal static Dictionary<string,int> Snapshot(Preferences prefs=null){
         var values=Fields.ToDictionary(x=>x.Key,x=>prefs==null?x.Value.Initial:
             prefs.Get(x.Key,x.Value.Initial,x.Value.Min,x.Value.Max));
+        if(prefs!=null)values["gateWidth"]=UpgradeGate(prefs.Get("gateWidth",100,70,120));
         if(!Layout.Supported(values["layout"]))values["layout"]=Layout.SixR;
         Normalize(values);
         return values;
     }
     static void Normalize(Dictionary<string,int> values){
+        // Pre-1.09 preferences contain a dormant channel value. Do not activate it.
+        if(values["manualChannel"]==0){
+            // Freeze the old displayed clearance once, before changing layouts.
+            int id=Layout.LastH(values["layout"]);
+            values["channel"]=DesignerGeometry.LegacyZone(values["width"],Layout.All[id].Slots.Length/2);
+            values["manualChannel"]=1;
+        }
+        values["channel"]=Math.Min(values["channel"],MaxChannel(values["depth"],values["size"]));
         void Upgrade(string id,string flag){
             if(values[id]!=0)return;
             values[flag]=0;
@@ -87,7 +99,7 @@ namespace ShiftLab {
             throw new InvalidDataException("Incomplete or out-of-range profile.");
         if(!Layout.Supported(values["layout"]))throw new InvalidDataException("This profile uses a discontinued shift pattern.");
         if(values["channel"]>MaxChannel(values["depth"],values["size"]))
-            throw new InvalidDataException("Neutral channel too wide for this slot depth and detent size.");
+            throw new InvalidDataException("Neutral zone too wide for this length and detent point.");
         if(values["seqDown"]==values["seqUp"])throw new InvalidDataException("Choose different sequential keys.");
     }
     static bool DefaultName(string name)=>string.Equals(name,BuiltIn,StringComparison.OrdinalIgnoreCase);
@@ -121,14 +133,21 @@ namespace ShiftLab {
         var path=FileFor(name);
         if(new FileInfo(path).Length>16384)throw new InvalidDataException("Profile too large.");
         string[] lines=File.ReadAllLines(path);
-        int oldCount=Fields.Count-1;
+        int oldCount=Fields.Count-3;
         bool legacy=lines.Length==oldCount&&lines[0]=="ShiftLab profile 1";
         bool v2=lines.Length==oldCount+2&&lines[0]=="ShiftLab profile 2";
         bool v3=lines.Length==oldCount+2&&lines[0]=="ShiftLab profile 3";
         bool v5=lines.Length==oldCount+3&&lines[0]=="ShiftLab profile 5";
         bool v4=lines.Length==oldCount+1&&lines[0]=="ShiftLab profile 4";
-        if(!legacy&&!v2&&!v3&&!v5&&!v4&&(lines.Length!=Fields.Count+1||(lines[0]!=Header&&lines[0]!="ShiftLab profile 6")))throw new InvalidDataException("Unsupported profile format.");
+        bool modern=lines.Length==Fields.Count+1&&lines[0]==Header;
+        bool v9=lines.Length==Fields.Count+1&&lines[0]=="ShiftLab profile 9";
+        bool v8=lines.Length==Fields.Count&&lines[0]=="ShiftLab profile 8";
+        bool v7=lines.Length==Fields.Count-1&&lines[0]=="ShiftLab profile 7";
+        bool v6=lines.Length==Fields.Count-1&&lines[0]=="ShiftLab profile 6";
+        if(!legacy&&!v2&&!v3&&!v4&&!v5&&!v6&&!v7&&!v8&&!modern&&!v9)throw new InvalidDataException("Unsupported profile format.");
         var values=new Dictionary<string,int>();
+        if(!modern&&!v9)values.Add("manualChannel",0);
+        if(!modern&&!v9&&!v8)values.Add("gateWidth",100);
         if(legacy)foreach(var key in new[]{"reverseLock","reverseSpeed"})values.Add(key,Fields[key].Initial);
         foreach(var line in lines.Skip(1)){
             var pair=line.Split('=');
@@ -148,8 +167,16 @@ namespace ShiftLab {
             if(values.ContainsKey("vibration"))throw new InvalidDataException("Invalid legacy vibration field.");
             values.Add("vibration",1);
         }
+        // Old shape values were dormant. Preserve the active 1.09 response.
+        if(!modern){
+            if(!values.TryGetValue("shape",out int oldShape)||oldShape<0||oldShape>3||values.ContainsKey("entranceShape"))
+                throw new InvalidDataException("Invalid legacy entrance shape.");
+            values.Remove("shape");
+            values.Add("entranceShape",1);
+        }
+        if(values.TryGetValue("gateWidth",out int oldGate))values["gateWidth"]=UpgradeGate(oldGate);
         Validate(values);
-        if(lines[0]!=Header)values["rpm"]=LegacyStrength(values["rpm"]);
+        if(!modern&&!v9&&!v8&&!v7)values["rpm"]=LegacyStrength(values["rpm"]);
         Normalize(values);return values;
     }
     internal void Delete(string name){File.Delete(FileFor(name));}

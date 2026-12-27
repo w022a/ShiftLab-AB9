@@ -44,6 +44,20 @@ static class KeyTests {
             check(KeyMap.Load(p)[11]==""&&KeyMap.Load(p)[0]=="","cleared keys survive restart");
             p.SaveBindings(KeyMap.Defaults);check(KeyMap.Load(p)[0]=="9"&&KeyMap.Load(p).Codes[9]==219,"restore new defaults");p.Finish();
         }finally{folder.Delete(true);}
+        foreach(bool seqMode in new[]{false,true}){
+            var keys=new KeyboardSender();
+            var live=new BonusGearKeyboardRouter(new BonusAzomKeySink(keys,seqMode?Layout.Seq:Layout.SixR));
+            var session=new KeySession(live);
+            int index=seqMode?10:3;
+            live.Map.Codes[index]=65;
+            void Move(int g)=>session.Update(7,Mode.Drive,500,seqMode,g,g==0,0,true,false,false,true);
+            Move(0);Move(seqMode?1:3);
+            var nextMap=new KeyMap(live.Map.Codes);nextMap.Codes[index]=66;
+            session.ApplyBindings(nextMap);Move(seqMode?1:3);
+            check(keys.Events=="A+A-","live edit releases old mapping without replay, sequential="+seqMode);
+            Move(0);Move(seqMode?1:3);
+            check(keys.Events=="A+A-B+","next shift sends new mapping, sequential="+seqMode);
+        }
         var output=new KeyboardSender();
         var router=new BonusGearKeyboardRouter(new BonusAzomKeySink(output,0));
         router.Map.Codes[3]=114;

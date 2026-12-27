@@ -5,6 +5,8 @@ namespace ShiftLab {
     internal const int Shared=0,FourR=12,SixR=13,SevenR=14,LeftFour=1,LeftFive=2,LeftSix=3,Seq=16,Classic=17;
     internal static bool HasLock(int id)=>id==FourR||id==Classic||id==SixR||id==LeftFour||id==LeftFive||id==LeftSix;
     internal static int LastH(int id)=>id==Seq||!Supported(id)?SixR:id;
+    internal static bool ExitConfirmed(bool known,bool detected,System.Func<bool> running)
+        => known&&!detected&&!running();
     internal static bool ReverseRequest(int layout,bool enabled,bool previous,double speed,bool fresh,int threshold){
         if(!HasLock(layout)||!enabled)return false;
         if(!fresh||double.IsNaN(speed)||System.Math.Abs(speed)>=1000)return previous;

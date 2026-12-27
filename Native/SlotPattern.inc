@@ -11,27 +11,15 @@ Bonus FFB is distributed in the hope that it will be useful, but WITHOUT ANY WAR
 You should have received a copy of the GNU General Public License along with Bonus FFB. If not, see <https://www.gnu.org/licenses/>.
 */
 
-void SlotPattern::setPattern(std::string patternName) {
-
-	for (const auto& item : AllPatterns) {
-        const auto& slotDef=item.second;
-		if (slotDef.name == patternName) {
-			name = patternName;
-			slot_list.clear();
-			int full_slot_ct = slotDef.slot_numbers.size() / 2;
-			bool orientation = SLOT_ORIENTATION_FORWARD;
-			for (int i = 0; i < slotDef.slot_numbers.size(); i++) {
-				double position_pct = double(i / 2) / (full_slot_ct - 1);
-				slot_list.push_back({ slotDef.slot_numbers[i], position_pct, orientation });
-				orientation = !orientation;
-			}
-			setSlotWalls(slotDef.wall_flags);
-
-		}
-	}
+void SlotPattern::setPattern(const PatternDef& def) {
+    slot_list.clear();
+    const auto columns=def.slot_numbers.size()/2;
+    for(size_t i=0;i<def.slot_numbers.size();++i){
+        double centre=double(i/2)/(columns-1);
+        slot_list.push_back({def.slot_numbers[i],centre,i%2==0});
+    }
+    setSlotWalls(def.wall_flags);
 }
-
-
 
 void SlotPattern::setSlotWalls(int t_flags) {
 	slot_wall_flags = t_flags;
@@ -96,61 +84,30 @@ double SlotPattern::slotDepthAsFFBOffset(bool orientation) {
 		return depth_scale * FFB_MAXPOINT;
 }
 
-// Shift Lab 0.28. Relieve only the lateral rail at an open mouth.
- // No change to corner tests, gear capture, detents, or the reverse boundary.
-double SlotPattern::railScale(const Slot& slot,JoystickValues joy) {
-    if(!shape || slot.number<=0)return 1.;
-    const double delta=joy.lr-slotPositionAsJoystick(slot);
-    const double spacing=getSlotSpacingAsJoystick();
-    const double distance=std::abs(delta);
-    if(distance<1 || distance>=spacing*.5)return 1.;
-    const double y=std::abs(joy.fb-JOY_MIDPOINT);
-    const double span=std::min(.20*JOY_MIDPOINT,captureRadius()-neutralRadius());
-    if(span<=0 || y>=neutralRadius()+span)return 1.;
-    // Rounded works towards a neighbouring forward-gear column.
-    // Angled relieves the facing edges of consecutive forward gears in adjacent columns.
-    const int column=int(std::lround(slot.position_pct_nominal*(slot_list.size()/2-1)));
-    const int next=column+(delta>0?1:-1);
-    if(next<0 || next>=int(slot_list.size()/2))return 1.;
-    // Preserve both faces of the 7/R push-through gate, including 6 to 7.
-    if(hasSlotWall(SLOT_WALL_RIGHT) && std::max(column,next)==int(slot_list.size()/2)-1)return 1.;
-    const int a=slot_list[next*2].number,b=slot_list[next*2+1].number;
-    if(a<=0 && b<=0)return 1.;
-    if(shape>=2){
-        auto adjacent=[&](int gear){return gear>0 && std::abs(gear-slot.number)==1;};
-        if(!adjacent(a)&&!adjacent(b))return 1.;
-    }
-    const double t=std::clamp((y-neutralRadius())/span,0.,1.);
-    const double easing=shape==1 ? 1.-t*t*(3.-2.*t) : 1.-t;
-    // Fade relief before the midpoint so the divider retains full resistance.
-    const double edge=std::clamp((.5-distance/spacing)/.20,0.,1.);
-    const double relief=shape==3 ? .225 : .15;
-    return std::max(0.,1.-relief*spacing*easing*edge/distance);
-}
-
 // An open mouth has no divider force. Blend from its actual edge to the
 // midpoint between rails, without creating extra dividers outside the pattern.
 double SlotPattern::dividerWeight(const Slot& slot,JoystickValues joy) {
     if(joy.lr<getPatternLeftMinimumAsJoystick() || joy.lr>getPatternRightMaximumAsJoystick())return 0.;
     const double delta=joy.lr-slotPositionAsJoystick(slot);
     const double t=scaleRangeValue(std::abs(delta),roundingFactorAsJoystick(),getSlotSpacingAsJoystick()*.5);
-    const double wall=t*t*(3.-2.*t);
-    // Leave the lip, blank slots, reverse and push-through columns alone.
-    if(t<=.25 || slot.number<=0)return wall;
+    return t*t*(3.-2.*t);
+}
+
+// Exclude blank slots, reverse and push-through columns.
+bool SlotPattern::forwardNeighbour(const Slot& slot,JoystickValues joy) {
+    if(heldSlot || slot.number<=0 || !slot.isEnabled())return false;
+    const double delta=joy.lr-slotPositionAsJoystick(slot);
     const int last=int(slot_list.size()/2)-1;
     const int col=int(std::lround(slot.position_pct_nominal*last));
     const int next=col+(delta>0?1:-1);
     if(next<0 || next>last || slot_list[2*next+slot.isOrientationBack()].number<=0 ||
        (hasSlotWall(SLOT_WALL_RIGHT) && std::max(col,next)==last) ||
-       (hasSlotWall(SLOT_WALL_LEFT) && std::min(col,next)==0))return wall;
-    // Smooth shoulders with a flat central quarter of the divider.
-    const double u=scaleRangeValue(t,.25,.75);
-    const double support=u*u*(3.-2.*u);
-    return wall+(1.-wall)*support;
+       (hasSlotWall(SLOT_WALL_LEFT) && std::min(col,next)==0))return false;
+    return slot_list[2*next+slot.isOrientationBack()].isEnabled();
 }
 
 double SlotPattern::roundingFactorAsJoystick() {
-	return std::min(rounding_factor * JOY_MAXPOINT, getSlotSpacingAsJoystick() * 0.45);
+	return std::min(0.1 * JOY_MAXPOINT * (gateWidth / 100.), getSlotSpacingAsJoystick() * 0.45);
 }
 
 bool SlotPattern::isInNeutral(JoystickValues joyValues) {
@@ -169,17 +126,6 @@ bool SlotPattern::isInCorner(Slot slot, JoystickValues joyValues) {
 		return true;
 	else if (slot.isOrientationBack() && joyValues.fb >= JOY_MIDPOINT && joyValues.fb <= JOY_MIDPOINT + neutralRadius())
 		return true;
-	return false;
-}
-
-bool SlotPattern::isInButtonZone(Slot slot, JoystickValues joyValues) {
-	double button_zone = JOY_MIDPOINT * button_zone_scale;
-	if (slot.isOrientationFwd() && joyValues.fb <= JOY_MIDPOINT - button_zone) {
-		return true;
-	}
-	else if (slot.isOrientationBack() && joyValues.fb >= JOY_MIDPOINT + button_zone) {
-		return true;
-	}
 	return false;
 }
 
@@ -209,6 +155,7 @@ bool SlotPattern::isInDetentZone(JoystickValues joyValues) {
 }
 
 const Slot* SlotPattern::isUnderSlot(JoystickValues joyValues) {
+    if(blockedColumn)return nullptr;
     if(heldSlot)return heldSlot;
     const double tolerance=roundingFactorAsJoystick();
 	for (const auto& slot : slot_list) {
@@ -239,7 +186,7 @@ const Slot* SlotPattern::getNearestSlot(JoystickValues joyValues) {
 	const Slot* closest_slot = SLOT_NONE;
 
 	for (const auto& slot : slot_list) {
-		if (!slot.orientation == joy_orientation)
+		if (slot.orientation != joy_orientation)
 			continue;
 		double slot_distance = std::abs(joyValues.lr - slotPositionAsJoystick(slot));
 		if (slot_distance < min_distance) {

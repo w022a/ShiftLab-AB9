@@ -79,12 +79,7 @@ void HShifterStateManager::updateSynchroState() {
 
         newState = SynchroState::ENTERING_SYNCH;
     }
-    if (synchroState != newState)
-    {
-
-        synchroState = newState;
-
-    }
+    synchroState = newState;
 }
 
 void HShifterStateManager::updateGrindingState() {
@@ -96,9 +91,5 @@ void HShifterStateManager::updateGrindingState() {
         else
             newGrindingState = GrindingState::GRINDING_BACK;
     }
-    if (newGrindingState != grindingState)
-    {
-        grindingState = newGrindingState;
-
-    }
+    grindingState = newGrindingState;
 }

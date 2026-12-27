@@ -37,7 +37,9 @@ namespace ShiftLab {
     void AddAction(string name,Action<object,object> act,object data)=>actions.Add(name,()=>act(null,null));
     void AttachDelegate(string name,Func<object> getter){}
     string Diagnostic()=>status;
-    int SlRecover(IntPtr h)=>throw new Exception();
+    readonly Queue<int> results=new Queue<int>();
+    int accessUntil=-1;
+    int SlRecover(IntPtr h){verifications++;return accessUntil>=0?(clock.ElapsedMilliseconds<accessUntil?3:1):results.Dequeue();}
     string Error()=>"";
     void Stop(){MarkStoppedLocked();}
     void MarkStoppedLocked(){generation++;cancel=true;Busy=false;DropSwitch("stop requested");}
@@ -53,6 +55,10 @@ namespace ShiftLab {
     void WaitForRetry(){clock.ElapsedMilliseconds+=40;waitHook?.Invoke();}
     void RunOnce(IntPtr h,Options o,bool keys,int threshold,long sent,object snapshot,RecoveryCycle cycle,bool reopen){
         reopened=reopen;
+        if(accessUntil>=0 && (starts==0||clock.ElapsedMilliseconds<accessUntil)){
+            if(starts==0)cycle.Running();
+            cycle.busyAcquire=starts>0;cycle.retry=true;claimed=0;
+        }
         if(interruptions>0){
             interruptions--;
             if(cycle.count==0)cycle.Running();
@@ -207,11 +213,40 @@ namespace ShiftLab {
         ui.defer=false;
     }
     internal static void CheckActions(Action<bool,string> test){
+        Host Pending(params int[] replies){
+            var h=new Host{recovering=true,claimed=1,readOnly=false};
+            foreach(int rc in replies)h.results.Enqueue(rc);
+            return h;
+        }
+        var launch=Pending(3,3,1);
+        test(launch.VerifyRelease(new IntPtr(1),true)&&launch.verifications==3&&launch.claimed==0&&
+            !launch.recovering&&launch.starts==0&&launch.clock.ElapsedMilliseconds==3500,"busy launch then verified release with no force starts");
+        foreach(int rc in new[]{0,2,3}){
+            var probe=Pending(rc,rc,rc,1);if(rc==3)probe.accessUntil=60000;
+            test(!probe.VerifyRelease(new IntPtr(1),true)&&probe.verifications==(rc==3?8:1)&&probe.claimed==1&&
+                (rc==0?probe.blocked:probe.recovering)&&probe.starts==0,"verification interlock "+rc);
+        }
+        var stop=Pending(3,1);stop.waitHook=()=>stop.Stop();
+        test(!stop.VerifyRelease(new IntPtr(1),true)&&stop.verifications==1&&stop.recovering&&stop.claimed==1,"stop cancels busy retries");
+        var manual=Pending(3,1);
+        test(!manual.VerifyRelease(new IntPtr(1))&&manual.verifications==1&&manual.recovering,"manual verification stays single-shot");
+        for(int d=0;d<=60000;d+=100){
+            var x=new Host{accessUntil=500+d,readOnly=false};
+            x.Run(new IntPtr(1),x.settings.o,false,16);
+            var y=Pending();y.accessUntil=500+d;y.clock.ElapsedMilliseconds+=400;
+            if((x.claimed==1)!=(d<=28000)||y.VerifyRelease(new IntPtr(1),true,30500)!=(d<=28400))
+                throw new Exception("Unexpected retry outcome at "+d);
+        }
+        test(true,"1202 access and verification conflicts up to 60 seconds, no attempts past deadline");
+        var late=new Host{accessUntil=800,readOnly=false};
+        late.waitHook=()=>late.clock.ElapsedMilliseconds+=31000;
+        late.Run(new IntPtr(1),late.settings.o,false,16);
+        test(late.starts==1&&late.claimed==0,"no delayed restart on waking past deadline");
         SwitchTests(test);
         ModeTests(test);
         var busy=new Host();busy.RegisterActions();busy.interruptions=10;busy.readOnly=false;
         busy.Run(new IntPtr(1),busy.settings.o,false,16);
-        test(busy.starts==4&&busy.resetNeeded&&!busy.autoPending&&busy.claimed==0,"repeated interruptions disarm after three retries");
+        test(busy.starts==4&&!busy.resetNeeded&&!busy.autoPending&&busy.claimed==0,"repeated interruptions disarm after three retries");
         var sim=new Host();sim.RegisterActions();
         sim.settings.o.mode=2;sim.interruptions=2;sim.readOnly=false;
         sim.Run(new IntPtr(1),sim.settings.o,false,16);

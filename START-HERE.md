@@ -1,92 +1,46 @@
-# ShiftLab AB9 0.97
+# ShiftLab AB9 1.21 · Community release
 
-**Please update before using engine vibration.** Strong vibration was reported on earlier builds. In 0.84, the maximum engine vibration command is one tenth of the previous maximum in both H-pattern and sequential modes. This limit applies only to engine vibration. Overall Force, springs, clutch grind and torque lock are unchanged.
+**Keep the lever path clear and a physical power cutoff within reach.** Start Forces can move the lever out of gear and across neutral immediately. Actual force may exceed the requested gain. Effects can remain loaded if SimHub or the driver stops responding. If movement is unexpected or stopping is uncertain, cut base power.
 
-| Previous strength | 0.84 strength |
-| --- | --- |
-| 1% | 10% |
-| 5% (default) | 50% |
-| 10% or higher | 100% |
-| Off | Off |
+## Install or upgrade from 0.97
 
-The higher displayed number reflects the new scale. Existing settings convert automatically and saved profiles convert when loaded. Back up `%LOCALAPPDATA%\ShiftLab` before upgrading. Use **Save As** to keep older profiles for rollback. Profiles saved in 0.84 use format 7 and cannot be loaded by 0.83.
+1. Stop forces, confirm release and close the game and SimHub, including the tray icon. Back up the installed DLLs, helper folder and `%LOCALAPPDATA%\ShiftLab`. Preserve any visibility backup in place.
+2. Extract the ZIP. Run `CHECK_WINDOWS.cmd` from the extracted directory. Expect **1.21.0.0** and **ABI 200**. If verification fails, keep the previous installation.
+3. Copy the contents of `Install-x86` into the folder containing `SimHubWPF.exe`. Replace **ShiftLab.dll and ShiftLabNative.dll together**. Keep the AB9Visibility and ShiftLab-Licences folders intact.
+4. Open SimHub and confirm **1.21** and **Monitoring**. Check the selected profile and Overall Force. The factory gain is 5%, but upgrading retains previous settings. Save a named copy of any unsaved tuning before loading another profile.
 
-**Download `ShiftLab-AB9-0.97-x86.zip` for 32-bit SimHub on 64-bit Windows.** Back up `%LOCALAPPDATA%\ShiftLab`, stop forces, confirm release and close SimHub completely. If upgrading from 0.92, replace only `ShiftLab.dll` from `Install-x86` beside `SimHubWPF.exe`. For a new installation or an earlier version, copy the entire contents of `Install-x86` and preserve its subfolders. Reopen SimHub and check that ShiftLab shows **0.97**.
+For a first installation, read [the full setup guide](COMMUNITY-SETUP.md) before engaging forces.
 
-Windows x86 community release · ABI 182
+## Profiles and tuning
 
-Read [Installation and first drive](COMMUNITY-SETUP.md) before enabling forces.
+**Trying the new defaults.** Save your current tuning under a separate name. With forces off, choose **Default → Load**. The new H-pattern preset uses Dynamic entrances, 100% gate width, 35% neutral zone, 45% grind point, 30% damper, 35% lateral strength, 20% shift resistance and 50% detent strength. Gear retention is 60%, throttle influence is 40% and engine vibration strength is 20%.
 
-**Upgrading from 0.74?** Back up `%LOCALAPPDATA%\ShiftLab` before installing. Check your layout and force level before engaging. Profiles using retired layouts cannot load. Keep a copy of your older profiles for rollback.
+Named 0.97 profiles load with Round entrances and 100% gate width. Their previously linked neutral zone becomes a fixed value. Keep a backup for rollback because 0.97 cannot read profiles saved in 1.21.
 
-## Changes to check
+See [Tuning](TUNING.md) for the full list.
 
-- Check Overall Force and Polling in the toolbar. H-pattern and sequential retain their own overall force levels.
-- Hover over Profile, Shift Pattern, Configure Keys and Start Forces. Check the contextual illustrations and divider. In 5+R/6 find Sixth From under Reverse Lockout.
-- Check the pedal spacing and drag the orange clutch marker. Sequential mode hides the gear box and label.
-- Loading a profile while monitoring leaves forces off. When forces are active, confirming Load releases output and automatically re-centres at the incoming profile's force level, even with the same layout. Check that level before confirming. Keep clear throughout. A cancelled or unconfirmed release must prevent restart.
-- Back up existing profiles. Earlier builds with a 100 Hz ceiling cannot load frequencies above 100 Hz.
+## Before engaging
 
-Drag the centre handle up to widen neutral on both sides, down to narrow it. Click a geometry value to type. Grind frequency now uses 10–200 Hz. The default 30 Hz is the same as 1,800 RPM. Old fractional settings are preserved until edited.
+Use one securely mounted AB9 with DirectInput enabled in Flight Simulation mode. Close other force controllers and applications using the configuration port. Record the base torque limit and onboard spring, damper, inertia and friction values. When preparation finds nonzero effects, ShiftLab temporarily reduces torque to zero, clears those four effects, verifies them and restores the previous torque limit. **The four onboard effects stay at zero after stopping or uninstalling.** If preparation is interrupted, check the base settings before retrying.
 
- 
-Close the game, keep the lever clear and have the power cutoff within reach. Check both H-pattern and sequential force at 5% before testing. Select a layout while stopped and confirm forces stay off. After starting, changing layout can move the lever automatically. STOP FORCES should cancel a pending restart. If release is uncertain, cut power and investigate before retrying.
+Start at **5% Overall Force** in each mode. Keep clear during centring, active profile or layout changes and automatic recovery. Stop Forces cancels a pending restart. Changing tabs, leaving a game or pausing does not stop output.
 
-With output stopped, power-cycle the AB9. Check that monitoring returns without forces. A confirmed disconnect requires a fresh start. A temporary access interruption during active output may still recover automatically.
+## First drive
 
-Drag Detent Zone, Neutral Zone and Grind Zone vertically. Check clutch colour below and at the bite point. The gear position display and illustrations need verification in SimHub.
+With forces at 5%, check that the lever releases when you stop. In 6+R, try a diagonal shift from fourth to fifth and slide between fifth and sixth. A quick diagonal can select fifth at normal detent depth even if the dot moves outside the drawn rail. For reverse, start in neutral on the driving side, push sideways through the wall and then pull back. Check the gear indicator before using it in a game.
 
-Install both DLLs together. The matched pair distinguishes device removal from temporary access loss. The menu highlights the profile targeted by Load, Save or Delete. A tick marks the current profile in this session. An asterisk indicates differences from the baseline. Use Save as to make a new copy. Selecting a name alone does not apply settings.
+**Assetto Corsa Rally.** Intermittent stage-start crashes can still occur with the AB9 visible to DirectInput. Optional auto-hide is a workaround. It affects other applications and can persist after exit. Restore visibility before uninstalling. [Visibility instructions](COMMUNITY-SETUP.md#visibility-and-recovery)
 
-With output stopped, check the status line, pedal readouts, clutch marker and gate entrance preview. No pedal data is shown as a dash. Hover effects only illustrate the settings. During active output a change to the Neutral Zone applies immediately. Keep the lever clear. Sequential throw, reset and detent size wait for the common centre of the old and new reset regions. The displayed geometry previews your requested settings while a pending message is shown. Stop forces before editing keys. An active pattern change releases and automatically re-centres. Auto-centring temporarily locks geometry.
+## Before racing
 
-The installation contains Barlow Condensed, Inter, DM Mono and Space Grotesk. Keep the accompanying ShiftLab-Licences directory with the plugin.
+- With the game closed, check the diagram follows the lever. Start and stop at low gain before driving. Confirm the lever releases and monitoring returns.
+- In practice, check a straight 4→3, diagonal 4→5 and 2→3, then pause in neutral. With Dynamic selected, the opposite entrances should return to symmetry after settling.
+- Compare neutral centring with your previous profile. At 0% Fore/Aft Strength, the extra return spring is off.
+- Check the clutch and throttle bars with live telemetry. Verify that releasing the clutch changes retention and that the game accepts the expected key.
+- If you use Sequential, check both strokes and the reset point. Check Shift Resistance affects the effort before the click.
 
-Back up %LOCALAPPDATA%\ShiftLab and the installed plugin files before upgrading. Restore both the settings backup and the old binaries if you roll back. This build reads supported earlier profiles. New saves use format 7 for rescaled engine vibration, which earlier builds cannot read. Use Save As for test copies.
+Stop on unexpected movement, oscillation or unexplained loss of force. Expand the monitor and use **Copy report** to record a fault.
 
-## Check the interface with output stopped
+## Rollback
 
-1. Confirm that the lever tracks across the overhead display. The green engage button requires active input monitoring. Check it dims on Disconnect, then use Reset DirectInput to resume monitoring.
-2. Hover over Damper, Inertia, Friction and Grind strength. Only the illustration should move. Hover over Neutral Zone and inspect its limits. Drag cyan dimensions horizontally or click, type and press Enter. Escape cancels typing. Edits can affect live forces.
-3. Reduce width to enable position. Drag the orange clutch marker or click its percentage to type a value. Try each effect switch and make sure its controls dim. The clutch threshold also serves torque lock. Check 5+R/6 for the sixth gear speed setting.
-4. Open the profile name to save a test copy. Change a value and load the copy. Verify sequential settings and both gains before engaging.
-
-Close SimHub and replace both DLLs from Install-x86 together. Check both gains before engaging. The guide holds during the 400 ms stability check while the gearbox springs build. It releases once both conditions pass and the springs report playback. A reported spring playback failure cancels engagement. Start at 5% with the game closed, the lever clear and the physical power cutoff accessible. Requested gain does not guarantee physical torque.
-
-Check hands-off engagement at 100% total depth first. Stop output before changing depth. Shorter H-pattern slots use a fixed spring target beyond the slot end. Stability on a physical base is unverified. Stop immediately if oscillation occurs.
-
-**0.97 base preparation.** Engagement, mode changes and recovery check the AB9 configuration port. If any onboard spring, damper, inertia or friction is nonzero, ShiftLab temporarily sets torque to zero, clears those four effects, verifies them and restores the previous torque limit. The four effects stay at zero after Stop or uninstall. Record the original values before testing. Rolling back the DLLs will not restore them.
-
-Use one AB9 in Flight Base mode with DirectInput enabled. Close other force controllers and port users, including Cockpit and Pit House, before the test. Keep the lever clear with power cutoff accessible. The hardware spring can release abruptly. With the game closed, set both gains to 5% before engaging. Check **Last preparation** in expanded diagnostics. If preparation fails, stop testing. Cut power for unexpected movement or uncertain shutdown. With ShiftLab closed, inspect torque and all four base effects in Cockpit. An interrupted write can leave torque at zero or settings partially changed. Verify the original limits before trying again.
-
-ShiftLab scales DirectInput effect parameters in software. Use the matched 0.97 DLLs with ABI 182. The green **START FORCES** button to the right of **Configure keys** starts force feedback.
-
-## Installation
-
-Read [the setup guide](COMMUNITY-SETUP.md) before using the base. Stop output, confirm release, exit SimHub completely and back up the old files and settings. Run CHECK_WINDOWS.cmd on the extracted folder. Copy the contents of Install-x86 beside SimHubWPF.exe, replacing both DLLs together. Keep the visibility helper folder intact. Do not install the source folders into SimHub.
-
-## Choosing a pattern
-
-- **5+R** has a dedicated reverse below fifth. It never sends sixth. When locked at speed, the spring resists entering reverse and the reverse key is suppressed. Fifth stays available.
-- **5+R/6** keeps the original shared slot. Speed at entry selects reverse or sixth until you return to neutral. A new selection needs valid speed telemetry. Existing 5+R profiles retain this behaviour under the new name.
-- **4+R and 6+R** protect both forward gears beside the reverse column against rightward pressure once seated. Withdraw into neutral before entering reverse.
-- **R+4, R+5 and R+6** use a push-through wall to the left of first and second. Push forward for reverse. At speed with the lock active, the outer column selects first or second.
-- **7+R** keeps its existing shared push-through gate for seventh and reverse.
-
-The optional **reverse speed lockout** appears on 4+R, 5+R, 6+R, R+4, R+5 and R+6. It defaults to 16 km/h and requests release below 12 km/h. A missing speed update holds the previous request. A new session without speed starts unlocked. Return to neutral on the forward side of the divider to complete a pending change. An already engaged reverse stays selected until withdrawal. The monitor shows a red R when locked.
-
-## Check the right wall
-
-Secure the base, keep the travel path clear and have a physical power cutoff within reach. Check saved gain before engagement. Begin at 5% gain with the game closed. Keep your hands clear during centring. If motion is unexpected or shutdown is uncertain, cut power.
-
-Select 6+R. With reverse available, seat fifth and apply light pressure to the right. The gear indicator should stay at 5 while the lever remains at fifth's fore/aft depth. Check a normal withdrawal into neutral and a shift to sixth. From neutral, check reverse through the usual push-through gate. The new behaviour requires fifth to have engaged first. A direct forward push above reverse remains blocked when reverse is available.
-
-## No monitoring
-
-If the AB9 appears as an input controller without a force-feedback interface, ShiftLab suggests Flight Base mode in Pit House. This is an inference from DirectInput. Monitoring does not query firmware or change the mode. Engagement checks firmware and requires a compatible AB9 configuration port. If the AB9 is missing entirely, check the cable, power and Pit House mode. Monitoring retries automatically under ordinary conditions.
-
-## Visibility and recovery
-
-If the AB9 is already hidden, keep the existing visibility backup. To restore ordinary visibility, close games, stop output and use Restore AB9 Visibility. If restoration is unconfirmed, keep the backup, close SimHub and inspect AB9-report.txt before following the recovery steps in the setup guide. For a rollback, restore the previous matched DLLs, helpers and settings backup with SimHub closed.
-
-Offline tests cover simulated input and force commands. Physical resistance, firmware mode presentation and Windows UI behaviour require verification on the rig.
+Stop output and confirm release. Exit the game and SimHub. Restore both previous DLLs, the matching helper folder and your backed-up settings together. Restoring plugin files does not restore onboard effects or DirectInput visibility. See [visibility and recovery](COMMUNITY-SETUP.md#visibility-and-recovery).

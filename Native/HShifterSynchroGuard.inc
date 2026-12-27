@@ -65,13 +65,10 @@ HRESULT HShifterSynchroGuard::start(DeviceConfiguration* devPtr, SlotPattern* sp
     return DI_OK;
 }
 
-void HShifterSynchroGuard::setRumbleRPM() {
-    PedalValues pedalValues = devices->getPedalValues();
-    JoystickValues joyValues = devices->getJoystickValues();
-
-    double clutchPercent = 1 - (double(pedalValues.clutch) / JOY_MAXPOINT);
-
+void HShifterSynchroGuard::updateGrind(GrindingState grindingState,int clutch) {
     if (grindingState != GrindingState::OFF) {
+        // Preserve the original 16-bit pedal quantisation.
+        const double clutchPercent=1.-double(clutch*JOY_MAXPOINT/100)/JOY_MAXPOINT;
         double effectScaling = 0;
         JoystickValues joyValues = devices->getJoystickValues();
         double grind_depth_scaled = JOY_MIDPOINT * slotPattern->grind_zone_scale;
@@ -89,9 +86,7 @@ void HShifterSynchroGuard::setRumbleRPM() {
         }
         rumblePushback.lMagnitude = FFB_MAX * effectScaling * clutchPercent * -1; 
         devices->joystick->updateEffect("rumblePushback");
-        long smoothedRPM = long(grindRPM) - long(grindRPM) % 10;
-
-        rumble.dwPeriod = 6e7 / std::abs(smoothedRPM);
+        rumble.dwPeriod = grindPeriod;
         rumble.dwMagnitude = static_cast<unsigned long>(grind_strength * clutchPercent * std::abs(effectScaling));
 
         devices->joystick->updateEffect("rumble");
@@ -107,16 +102,4 @@ void HShifterSynchroGuard::setRumbleRPM() {
             devices->joystick->updateEffect("rumblePushback");
         }
     }
-}
-
-void HShifterSynchroGuard::grindingStateChanged(GrindingState newState) {
-    grindingState = newState;
-}
-
-void HShifterSynchroGuard::updateGrindEffectRPM(float newRPM) {
-    grindRPM = newRPM;
-}
-
-void HShifterSynchroGuard::setGrindEffectStrength(int value) {
-    grind_strength = value * 100;    
 }

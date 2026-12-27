@@ -1,0 +1,8 @@
+Edited System.Void ShiftLab.Host/Illustration::.ctor(ShiftLab.Host)
+Edited System.Void ShiftLab.Host/Diagram::OnRender(System.Windows.Media.DrawingContext)
+Compared 578 managed method bodies. Only two drawing methods differ.
+Verified fonts/dmmono_400regular.ttf
+Verified fonts/barlowcondensed_700bold.ttf
+Verified fonts/barlowcondensed_400regular.ttf
+ShiftLab, Version=1.21.0.0, Culture=neutral, PublicKeyToken=null ILOnly, Required32Bit
+Verified identical RGBA pixels for Parts and Detent, plus the retained 768 by 512 region of Mechanisms. Compared native DLL and source to 1.20 byte for byte. The preview now adds the sine offset to X and keeps Y measured. SimHub rendering not tested.

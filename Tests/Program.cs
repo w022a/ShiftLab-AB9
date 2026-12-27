@@ -49,6 +49,13 @@ class Program {
     Test(VisibilityPolicy.RequestTime(marker)==0,"invalid opt-in ignored");
     System.IO.File.Delete(marker+".auto-hide");
     for(int i=0;i<16;i++)Test(VisibilityPolicy.MayChange((i&1)!=0,(i&2)!=0,(i&4)!=0,(i&8)!=0)==(i==2),"visibility interlock "+i);
+    Test(!Layout.ExitConfirmed(false,false,()=>false)&&!Layout.ExitConfirmed(true,true,()=>false)&&
+        !Layout.ExitConfirmed(true,false,()=>true)&&Layout.ExitConfirmed(true,false,()=>false),
+        "reverse exit requires known targets, no active manager and no matching process");
+    var near=new RecoveryCycle();
+    Test(near.AllowGuide(5,4)&&!near.AllowGuide(5,2)&&!near.AllowGuide(0,4),"near-target retry requires specific release and native approval");
+    near.nearRetry=true;
+    Test(!near.AllowGuide(5,4),"no second near-stall retry");
     var window=new RecoveryCycle();
     Test(window.Reserve(0)&&window.Reserve(500)&&window.Reserve(1000),"three recovery attempts allowed");
     window.Running();
@@ -60,15 +67,17 @@ class Program {
     cycle.Running();
     Test(cycle.Next(100)==1000&&cycle.Next(1100)==2000&&cycle.Next(3100)==5000&&cycle.Next(8100)==5000,"retry backoff");
     cycle.Running();Test(cycle.Next(20000)==1000&&cycle.interrupted==20000,"reset backoff after successful guide");
-    for(int i=0;i<32;i++)for(int kind=0;kind<=4;kind++){
+    for(int i=0;i<32;i++)for(int kind=0;kind<=5;kind++){
         bool actual=RecoveryCycle.Eligible((i&1)!=0,(i&2)!=0,kind,(i&4)!=0,(i&8)!=0,(i&16)!=0);
-        if(actual!=(i==7&&(kind==1||kind==3)))throw new Exception("recovery eligibility mismatch");
+        if(actual!=((i==7&&(kind==1||kind==3||kind==4))||((i==5||i==7)&&kind==RecoveryCycle.NearTarget)))throw new Exception("recovery eligibility mismatch");
     }
-    Test(RecoveryCycle.MonitorOnly(false,2,true,false)&&RecoveryCycle.MonitorOnly(true,1,true,false)&&
-        !RecoveryCycle.MonitorOnly(false,1,true,false)&&!RecoveryCycle.MonitorOnly(true,2,false,false)&&
-        !RecoveryCycle.MonitorOnly(true,2,true,true)&&!RecoveryCycle.MonitorOnly(true,0,true,false),
-        "removed device resumes input only after verified release, no bypass for faults");
-    Test(true,"160 combinations of release, activation, preference, cancellation, fault and reason");
+    Test(RecoveryCycle.MonitorOnly(true,false,true,false)&&!RecoveryCycle.MonitorOnly(true,false,false,false)&&
+        !RecoveryCycle.MonitorOnly(true,false,true,true)&&!RecoveryCycle.MonitorOnly(false,false,true,false),
+        "native faults including polling delay resume monitoring only after release and without interlocks");
+    Test(RecoveryCycle.MonitorOnly(false,true,true,false)&&!RecoveryCycle.MonitorOnly(false,true,false,false)&&
+        !RecoveryCycle.MonitorOnly(false,true,true,true)&&!RecoveryCycle.Eligible(true,true,3,true,true,true),
+        "watchdog allows only monitoring after release, never a guided restart");
+    Test(true,"192 combinations of release, activation, preference, cancellation, fault and reason");
     Test(prefs.PollMs()==5,"new delay 5 ms");
     for(int n=0;n<3;n++){
         string oldFile=path+n;
@@ -148,7 +157,7 @@ class Program {
     r.Enable();r.OnGear(0,0,false);
     for(int i=1;i<=5;i++){r.OnGear(i,0,false);Thread.Sleep(35);r.Tick();Test(k.Events.EndsWith(i+"+"),"H key held beyond 30 ms "+i);r.OnGear(0,0,false);}
     Test(k.Events.EndsWith("1+1-2+2-3+3-4+4-5+5-"),"hold and release 1 to 5");
-    Test(System.Runtime.InteropServices.Marshal.SizeOf<Options>()==100 && System.Runtime.InteropServices.Marshal.SizeOf<Sample>()==140,"native ABI sizes");
+    Test(System.Runtime.InteropServices.Marshal.SizeOf<Options>()==108 && System.Runtime.InteropServices.Marshal.SizeOf<Sample>()==148,"native ABI sizes");
     Test(string.Join(",",Array.ConvertAll(Layout.Menu,x=>x.Name))=="4+R,5+R,5+R/6,6+R,7+R,R+4,R+5,R+6,Sequential","sorted layouts");
     for(int i=0;i<18;i++){
         if(!Layout.Supported(i)){Test(Layout.LastH(i)==13,"retired layout fallback");continue;}

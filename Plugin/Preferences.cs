@@ -45,6 +45,11 @@ namespace ShiftLab {
                 var pair=line.Split('=');
                 if(pair.Length==2&&int.TryParse(pair[1],NumberStyles.Integer,CultureInfo.InvariantCulture,out int n))data[pair[0]]=n;
             }
+            if(data.TryGetValue("manualChannel",out int mode) ? mode==0 : data.ContainsKey("channel")&&data.ContainsKey("width")){
+                data["manualChannel"]=0;
+                data["channel"]=Profiles.Snapshot(this)["channel"];
+                data["manualChannel"]=1;dirty=true;
+            }
             // Persist the new units under a distinct key so 0.83 cannot read 50 as 50% output.
             if(data.TryGetValue("rpmTenths",out int strength)){
                 data["rpm"]=strength;

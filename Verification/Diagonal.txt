@@ -1,0 +1,9 @@
+54392 yK 0 deep 5 back 5
+54394 yK 0 deep 5 back 5
+54395 yK 0 deep 5 back 5
+54396 yK 0 deep 5 back 5
+54398 yK 0 deep 5 back 5
+55395 yK 0 deep 5 back 5
+60395 yK 0 deep 5 back 5
+65535 yK 0 deep 5 back 5
+PASS 320 diagonal entries, reverse availability and lockout checks

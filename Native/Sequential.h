@@ -1,5 +1,5 @@
 // ShiftLab adaptation of Ken Monteith's BonusFFB SeqShifter.cpp (GPL-3.0-or-later).
-// Reuse the existing three finite springs. Positive Y means pull/upshift.
+// Reuse the existing three continuous gearbox springs. Positive Y means pull/upshift.
 struct Sequential {
  bool armed=false;
  int stroke=0,blocked=0;

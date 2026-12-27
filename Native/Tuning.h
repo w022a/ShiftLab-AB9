@@ -4,15 +4,15 @@ constexpr int SeqLayout=16, ClassicFiveR=17;
 struct Options {
  int mode,gain,width,depth,position,centre,resistance,detent,zone,grind,rpm;
  int size=25,bias=0,damper=0,inertia=0,friction=0,grindRpm=1800,assist=0;
- int longitudinal=20,channel=20,retention=0,load=40,layout=0,reset=50,shape=0;
+ int longitudinal=20,channel=20,retention=0,load=40,layout=0,reset=50,shape=1,gateWidth=100,manualChannel=0;
 };
 inline bool valid(int n,int lo,int hi){return n>=lo&&n<=hi;}
 inline bool acceptable(const Options& o){
  return (o.mode==0||o.mode==2)&&valid(o.reset,10,85)&&(valid(o.layout,0,3)||valid(o.layout,12,14)||o.layout==SeqLayout||o.layout==ClassicFiveR)&&valid(o.gain,0,100)&&(o.mode==0)==(o.gain==0)&&
  valid(o.width,60,100)&&valid(o.depth,o.layout==SeqLayout?20:65,100)&&valid(o.position,0,100)&&
  valid(o.centre,0,100)&&valid(o.resistance,0,100)&&valid(o.detent,0,100)&&valid(o.zone,10,45)&&
- valid(o.grind,0,100)&&valid(o.rpm,0,100)&&valid(o.size,5,40)&&valid(o.bias,-15,15)&&valid(o.shape,0,3)&&
- valid(o.damper,0,100)&&valid(o.inertia,0,100)&&valid(o.friction,0,100)&&valid(o.grindRpm,600,12000)&&valid(o.assist,0,1)&&valid(o.longitudinal,0,100)&&valid(o.retention,0,100)&&valid(o.load,0,100)&&valid(o.channel,5,45)&&
+ valid(o.grind,0,100)&&valid(o.rpm,0,100)&&valid(o.size,5,40)&&valid(o.bias,-15,15)&&valid(o.shape,0,3)&&valid(o.gateWidth,80,120)&&
+ valid(o.damper,0,100)&&valid(o.inertia,0,100)&&valid(o.friction,0,100)&&valid(o.grindRpm,600,12000)&&valid(o.assist,0,1)&&valid(o.longitudinal,0,100)&&valid(o.retention,0,100)&&valid(o.load,0,100)&&valid(o.manualChannel,0,1)&&valid(o.channel,5,45)&&
  (o.layout==SeqLayout||o.channel+5<=o.depth*(100-o.size)/100);
 }
 inline int seqThreshold(const Options& o){return 32767*o.depth*(100-o.size)/10000;}
@@ -41,6 +41,14 @@ struct Startup {
  static int advance(int target,int actual,int end,int step){
    int delta=std::clamp(end-target,-step,step);
    return std::clamp(target+delta,actual-4000,actual+4000);
+ }
+ // Only retry after real travel towards home. Use the existing handover
+ // envelope for eligibility, never for engaging a gear or increasing gain.
+ bool nearStall(int x,int y,int tolerance) const{
+   int dx=std::abs(x-goal);
+   return phase==2 && tx==goal && ty==32767 && dx>2000 && dx<=2300 &&
+       std::abs(y-32767)<=tolerance && std::abs(origin-goal)>=dx+1000 &&
+       dx<=best+250;
  }
  int gain(long long now,int master) const{
    return std::min(master,phase&&now-progress>650?3:2);

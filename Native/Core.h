@@ -20,8 +20,6 @@
 #endif
 #define JOY_MINPOINT 0
 #define JOY_MIDPOINT 32767
-#define JOY_QUARTERPOINT 16384
-#define JOY_THREEQUARTERPOINT 49152
 #define JOY_MAXPOINT 65535
 #define FFB_MINPOINT -10000
 #define FFB_MIDPOINT 0
@@ -43,8 +41,7 @@ double scaleRangeValue(double value, double range_min_val, double range_max_val)
 int joystickPositionToFFBOffset(int joystickValue) {
     return ((double(joystickValue) / 3.2767) - 10000);
 }
-struct JoystickValues {long lr,fb;double lr_pct,fb_pct;};
-struct PedalValues {long clutch=65535;};
+struct JoystickValues {long lr,fb;};
 #include "Traffic.h"
 struct Entry {
  GUID type;
@@ -65,9 +62,7 @@ struct DeviceInfo {
 struct DeviceConfiguration {
  DeviceInfo* joystick;
  JoystickValues joy{};
- PedalValues pedals{};
  JoystickValues getJoystickValues(){return joy;}
- PedalValues getPedalValues(){return pedals;}
 };
 #include "SlotPattern.h"
 #include "SlotGuard.h"
@@ -118,15 +113,16 @@ struct Core {
    if(distance-shallowest>=margin)retryGrind=true;
  }
  int lastMag=-1,lastPeriod=-1;
- int longitudinal=0,retention=0,load=0,lockPercent=0;
+ int retention=0,load=0,lockPercent=0;
  const Slot* engaged=nullptr;
  // Dedicated single-axis spring, patterned on BonusFFB HeavyTruckSynchroGuard.
  // The regular detent remains the sole owner of gear and key state.
  DIEFFECT torqueDesc{};
  DICONDITION torqueCondition{};
  void addTorqueSpring(){
-   // Match the established Y detent axis, direction, and finite lifetime.
+   // Copy the Y axis and direction, but keep a timeout for telemetry-driven torque.
    torqueDesc=*output.effects.at("detentSpring").params;
+   torqueDesc.dwDuration=StallGate::durationUs;
    torqueDesc.lpvTypeSpecificParams=&torqueCondition;
    output.addEffect("torqueSpring",{GUID_Spring,&torqueDesc,DIEP_TYPESPECIFICPARAMS|DIEP_NORESTART});
  }
@@ -170,12 +166,21 @@ struct Core {
    lockPercent=0;
    if(pattern.isInNeutral(joy)){
       engaged=nullptr;released=false;peak=0;
-      auto& entry=output.effects.at("slotSpring");
-      auto& axis=static_cast<DICONDITION*>(entry.params->lpvTypeSpecificParams)[1];
-      const double radius=pattern.neutralRadius();
-      int k=int(longitudinal*100*(1-scaleRangeValue(distance,radius*.60,radius)));
-      if(k>0&&k>axis.lPositiveCoefficient){
-         axis={0,k,k,10000,10000,0};entry.dirty=true;
+      if(config.mode==2 && config.longitudinal>0){
+         // A stiffness floor on the existing Y axis. Smoothly release it
+         // between half travel and the edge, with zero slope at both ends.
+         const double t=scaleRangeValue(distance,pattern.neutralRadius()*.5,pattern.neutralRadius());
+         const long k=std::lround(100.*config.longitudinal*(1.-t*t*(3.-2.*t)));
+         auto& entry=output.effects.at("slotSpring");
+         auto& y=static_cast<DICONDITION*>(entry.params->lpvTypeSpecificParams)[1];
+         // The corner guide can have a displaced anchor. Compare restoring
+         // demand at this position rather than comparing stiffness alone.
+         const long pos=joystickPositionToFFBOffset(joy.fb);
+         const long existing=std::abs(pos-y.lOffset)*y.lPositiveCoefficient;
+         if(k>0 && !y.lDeadBand && (pos ? k*std::abs(pos)>existing : k>y.lPositiveCoefficient)){
+            y={0,k,k,10000,10000,0};
+            entry.dirty=true;
+         }
       }
       return;
    }
@@ -225,10 +230,15 @@ struct Core {
  }
  void tune(Options o) {
    config=o;
-   longitudinal=o.longitudinal;retention=o.mode==2?o.retention:0;load=o.load;pattern.channelPercent=o.channel;
+   retention=o.mode==2?o.retention:0;load=o.load;
    pattern.setWidthScale(o.width); pattern.setDepthScale(o.depth); pattern.setLeftOffset(o.position);
    pattern.setGrindZoneScale(o.zone); pattern.setDetentZoneScale(o.size);
-   pattern.shape=o.shape;
+   // Match the original rounding radius at 100%, including the narrow-layout spacing cap.
+   pattern.gateWidth=o.gateWidth;
+   if(o.shape!=3){pattern.sourceSlot=-1;resting=false;}
+   pattern.entranceShape=o.shape;
+   pattern.channelPercent=o.channel;
+   config.channel=int(std::lround(pattern.channelPercent));
    // Centre on the third/fourth rail.
    for(const Slot& slot:pattern.slot_list)if(slot.number==3){
       homeColumn=slot.position_pct_nominal;
@@ -236,90 +246,20 @@ struct Core {
       break;
    }
    guard.setNeutralSpringPosition(home); guard.setNeutralSpringStrength(o.centre);
-   guard.setMechanicalResistance(o.resistance); guard.setDetentSpringStrength(o.detent);
-   synchro.setGrindEffectStrength(o.grind);synchro.updateGrindEffectRPM(o.grindRpm);
+   guard.setDetentSpringStrength(o.detent);
+   synchro.configureGrind(o.grind,o.grindRpm);
    grindOn=o.grind>0;
- }
- // Force guidance only. A recently seated forward gear and an observed neutral
- // crossing are required. Forget the approach on a sweep to another rail.
- const Slot* departure=nullptr;
- unsigned long long lastSeated=0;
- bool crossedCentre=false;
- int lastX=0;
- void straightApproach(unsigned long long now,bool neutral){
-   const int previousX=lastX;
-   lastX=devices.joy.lr;
-   if(config.mode!=2){departure=nullptr;return;}
-   if(auto seated=manager.confirmedSlot()){
-      departure=seated->number>0?seated:nullptr;
-      lastSeated=now;crossedCentre=false;return;
-   }
-   if(!departure)return;
-   const auto& joy=devices.joy;
-   const double gap=pattern.getSlotSpacingAsJoystick();
-   const double delta=joy.lr-pattern.slotPositionAsJoystick(*departure);
-   if(now-lastSeated>=450||gap<=0||std::abs(delta)>=gap*.45){
-      departure=nullptr;return;
-   }
-   crossedCentre|=neutral;
-   if(!crossedCentre)return;
-   const Slot* target=pattern.getNearestSlot(joy);
-   if(!target||target->number<=0||std::abs(target->number-departure->number)!=1||
-      target->position_pct_nominal!=departure->position_pct_nominal)return;
-   const double y=std::abs(int(joy.fb)-JOY_MIDPOINT);
-   const double radius=pattern.neutralRadius();
-   const double span=std::min(.20*JOY_MIDPOINT,pattern.captureRadius()-radius);
-   if(span<=0||radius<=0||y>=radius+span)return;
-   // The outer band helps steer the hand. The ordinary slot test still
-   // decides whether the lever can continue, grind or engage.
-   // Home is the untrimmed neutral rail. Use a lighter hand elsewhere
-   // so the neutral spring can still take the lever across columns.
-   const bool primary=target->position_pct_nominal==homeColumn;
-   if(!primary||config.shape<2){
-      const int wall=delta>0?SLOT_WALL_RIGHT:SLOT_WALL_LEFT;
-      if(pattern.hasSlotWall(wall)&&pattern.getWallSlot(wall)->position_pct_nominal==target->position_pct_nominal)return;
-   }
-   static constexpr double edges[]={.30,.32,.335,.375};
-   static constexpr double cornerRelief[]={0.,.25,.45,.70};
-   const double edge=edges[config.shape];
-   const double x=std::abs(delta)/gap;
-   if(x>=edge)return;
-   auto ease=[](double v){v=std::clamp(v,0.,1.);return v*v*(3.-2.*v);};
-   // Fade outer guidance as the hand leaves the rail. A small transition
-   // avoids switching the extra force on/off with a single count of noise.
-   const double outward=(delta>0?1.:-1.)*(lastX-previousX);
-   const double lateral=primary?ease((edge-x)/(edge-.20)):
-      .5*ease((edge-x)/(edge-.10))*(1.-ease(outward/(gap*.0025)));
-   const double approach=ease((y/radius-.25)/.75);
-   const double fade=1.-ease((y-radius)/span);
-   const double mix=lateral*approach*fade;
-   if(mix<=0)return;
-   auto axes=static_cast<DICONDITION*>(output.effects.at("slotSpring").params->lpvTypeSpecificParams);
-   auto& side=axes[0];auto& forward=axes[1];
-   const double centre=pattern.slotPositionAsFFBOffset(*target);
-   const long rail=long(centre-1.3*(joystickPositionToFFBOffset(joy.lr)-centre));
-   const long k=side.lPositiveCoefficient;
-   const long guided=k+std::lround((FFB_MAX-k)*mix);
-   if(guided>k){
-      side.lOffset=rail;
-      side.lPositiveCoefficient=side.lNegativeCoefficient=guided;
-   }
-   // Let the wall return smoothly beyond the lip when still off-rail.
-   // Never weaken pushback inside an accepted slot.
-   if(neutral||manager.state()==SlotState::NEUTRAL){
-      const double relief=cornerRelief[config.shape]*lateral*ease(y/(radius*.65))*fade;
-      forward.lPositiveCoefficient=forward.lNegativeCoefficient=
-         std::lround(forward.lPositiveCoefficient*(1.-relief));
-   }
  }
  bool grindOn=false;
  explicit Core(Options o) {
-   pattern.setPattern(AllPatterns.at(o.layout==SeqLayout||o.layout==ClassicFiveR?0:o.layout).name);
+   pattern.setPattern(AllPatterns.at(o.layout==SeqLayout||o.layout==ClassicFiveR?0:o.layout));
    tune(o);
    manager.start(&devices,&pattern);
    guard.start(&devices,&pattern);
    synchro.start(&devices,&pattern);
    if(o.layout==SeqLayout)output.effects.at("neutralSpring").params->rgdwAxes=&AXES[1];
+   else for(auto name:{"slotSpring","neutralSpring","detentSpring"})
+       output.effects.at(name).flags=DIEP_TYPESPECIFICPARAMS;
    if(o.mode==2&&o.layout!=SeqLayout)addTorqueSpring();
    if(o.mode==2)return;
    if(!o.rpm) output.effects.erase("engineVibration");
@@ -331,8 +271,34 @@ struct Core {
     if(pattern.hasSlotWall(SLOT_WALL_LEFT))return -1;
     return pattern.hasSlotWall(SLOT_WALL_RIGHT)&&pattern.slot_list[pattern.slot_list.size()-2].number==-1?1:0;
  }
+ // A reverse entry is a sideways crossing in neutral. A fore/aft sweep
+ // already resting against the wall cannot open the reverse lane by itself.
+ bool insideNeutral=false,reverseLane=false,firstSample=true;
+ // Briefly remember a driving gear on the adjacent inner rail. Require
+ // an actual neutral crossing before accepting the diagonal continuation.
+ bool fromInner=false,crossing=false;
+ unsigned long long innerAt=0;
  bool reverseLocked=false, inhibitReverse=false;
  int reverseStatus=0;
+ bool resting=false;
+ int restX=0,restY=0;
+ unsigned long long restStart=0;
+ void trackEntrance(const Slot* seated,int x,int y,unsigned long long now){
+    if(config.shape!=3)return;
+    if(seated){
+       pattern.sourceSlot=seated->number>0?int(seated-pattern.slot_list.data()):-1;
+       resting=false;
+    }else if(pattern.sourceSlot>=0){
+       // A slow crossing is still a shift. Only reset after a stationary dwell
+       // in the inner half of neutral, away from either loaded entrance.
+       if(std::abs(y-JOY_MIDPOINT)>pattern.neutralRadius()*.5)resting=false;
+       else if(!resting||std::abs(x-restX)>500||std::abs(y-restY)>500){
+          resting=true;restX=x;restY=y;restStart=now;
+       }else if(now>=restStart+400){
+          pattern.sourceSlot=-1;resting=false;
+       }
+    }
+ }
  int tick(int x,int y,int clutch,int magnitude,int period,int throttle=0,int limit=0,unsigned long long now=0) {
    if(config.layout==SeqLayout){
       if(output.effects.count("engineVibration")&&(magnitude!=lastMag||period!=lastPeriod)){
@@ -345,17 +311,20 @@ struct Core {
    static_cast<DICONDITION*>(slot.params->lpvTypeSpecificParams)[1]={};
    slot.dirty=true;
    const int physicalX=x;
+   const Slot* outer=nullptr;
+   double outward=0;
    if(config.layout==ClassicFiveR){
       // Use the same closed-slot response as the blank space above a dedicated R.
       // Keep a seated reverse until normal withdrawal. Reopen only in neutral.
-      const bool neutral=pattern.isInNeutral({x,y,x/65535.,y/65535.});
+      const bool neutral=pattern.isInNeutral({x,y});
       if(neutral || (limit==1 && manager.button()!=1))reverseLocked=limit==1;
       reverseStatus=reverseLocked?1:(limit==1?2:0);
       pattern.slot_list.back().number=reverseLocked?-1:0;
    }else if(int side=reverseSide()){
-      const int edge=int(std::lround(pattern.slotPositionAsJoystick(*pattern.getWallSlot(side<0?SLOT_WALL_LEFT:SLOT_WALL_RIGHT))));
+      const Slot* rim=pattern.getWallSlot(side<0?SLOT_WALL_LEFT:SLOT_WALL_RIGHT);
+      const int edge=int(std::lround(pattern.slotPositionAsJoystick(*rim)));
       const bool want=limit==1;
-      const bool neutral=pattern.isInNeutral({x,y,x/65535.,y/65535.});
+      const bool neutral=pattern.isInNeutral({x,y});
       // Do not reinterpret an occupied reverse gate.
       if(neutral && side*(x-edge)<=pattern.getSlotSpacingAsJoystick()*.02){
          reverseLocked=want;
@@ -363,9 +332,55 @@ struct Core {
       }
       if(want && !reverseLocked && manager.button()!=1)inhibitReverse=true;
       reverseStatus=reverseLocked?1:(want||inhibitReverse?2:0);
-      if(reverseLocked&&!neutral&&!manager.confirmedSlot())x=side<0?std::max(x,edge):std::min(x,edge);
+      const double gap=pattern.getSlotSpacingAsJoystick();
+      outward=side*(physicalX-edge)/gap;
+      const bool allowed=!reverseLocked&&!inhibitReverse;
+      const bool seatedR=manager.button()==1;
+      const bool blank=side*(JOY_MIDPOINT-y)>pattern.neutralRadius();
+      const Slot* previous=manager.confirmedSlot();
+      if(previous){
+         fromInner=previous->number>0 && previous->isOrientationFwd()==(side<0) &&
+            std::abs(pattern.slotPositionAsJoystick(*previous)-(edge-side*gap))<1;
+         innerAt=now;
+         crossing=false;
+      }
+      if(neutral){
+         crossing=fromInner && now>=innerAt && now-innerAt<=450;
+      }else if(crossing && !blank){
+         crossing=fromInner=false;
+      }
+      // The unused half has no gear to select. Continue the diagonal on
+      // the driving rail, leaving the physical X and the usual detent intact.
+      const bool diagonal=crossing && side*(JOY_MIDPOINT-y)>0;
+      // Preserve the existing cold-start adoption of an occupied reverse.
+      if(firstSample && allowed && outward>=.80 && !blank)reverseLane=true;
+      firstSample=false;
+      if(neutral){
+         pattern.blockedColumn=false;
+         if(outward<=.50)reverseLane=false;
+         else if(insideNeutral && outward>=.60)reverseLane=true;
+      }
+      insideNeutral=neutral && (outward<=.30 || (insideNeutral && outward<.60));
+      // An intentional reverse stroke must never resolve as a driving gear.
+      // A missed forward stroke may slide back into the actual forward slot.
+      if(!neutral && !manager.confirmedSlot()){
+         if(!diagonal && (outward>=.80 || (reverseLane && outward>=.50)) &&
+            !(reverseLane && allowed && !blank))pattern.blockedColumn=true;
+         if(blank && std::abs(physicalX-edge)<=pattern.roundingFactorAsJoystick()){
+            pattern.blockedColumn=false;
+            reverseLane=false;
+         }
+      }
+      const bool driving=diagonal || !reverseLane || blank || !allowed;
+      if(driving && outward>=0 && (!seatedR||neutral)){
+         // Physical X sets the spring. The edge sets the ordinary slot geometry,
+         // including the mouth in neutral and the whole withdrawal stroke.
+         if(!pattern.blockedColumn && (!manager.confirmedSlot()||neutral))x=edge;
+         if(neutral || !manager.confirmedSlot() ||
+            std::abs(pattern.slotPositionAsJoystick(*manager.confirmedSlot())-edge)<1)outer=rim;
+      }
    }
-   devices.joy={x,y,x/65535.,y/65535.};
+   devices.joy={x,y};
    prepareExit(clutch,throttle,now);
    // Mirror the torque lock geometry on entry. Delay spring capture
    // and the key together, then restore ordinary withdrawal hysteresis.
@@ -378,29 +393,38 @@ struct Core {
    if(resisting)pattern.exitRadius=JOY_MIDPOINT*capture/100.;
    const Slot* prior=manager.confirmedSlot();
    manager.update();
+   trackEntrance(manager.confirmedSlot(),x,y,now);
    trackRetry(prior,neutral,clutch);
    if(manager.button()){
       entryArmed=false;
       if(resisting)pattern.exitRadius=-1;
    }
    guard.updateSlotGuardState(manager.state());
-   // SlotGuard uses this cap only for this detent. Restore ordinary drag
-   // immediately, including the first sample outside the exit boundary.
+   // Calculate the resistance cap for this sample only.
    int cap=exitTenths&&manager.button()?exitCap:config.resistance;
    if(resisting&&!manager.button()&&manager.state()==SlotState::SLOTTED&&pattern.isInGrindZone(joy)){
       double travel=std::abs(y-JOY_MIDPOINT)*100./JOY_MIDPOINT;
       double t=std::clamp((travel-config.zone)/(capture-config.zone),0.,1.);
       cap+=int(std::lround((100-cap)*t*(100-clutch)/100.));
    }
-   guard.setMechanicalResistance(cap);
-   guard.updateSlotGuardEffects(physicalX);
-   guard.updateNeutralSpring(physicalX,manager.confirmedSlot()!=nullptr);
-   guard.setMechanicalResistance(config.resistance);
-   straightApproach(now,neutral);
+   guard.updateSlotGuardEffects(physicalX,cap);
+   // One continuous lateral condition. Keep identical coefficients, saturation
+   // and target through detent, neutral and the opposite gear. Master gain
+   // and DirectInput limits are applied to the result by OutputFrame.
+   if(outer){
+      const double centre=pattern.slotPositionAsFFBOffset(*outer);
+      const double delta=joystickPositionToFFBOffset(physicalX)-centre;
+      auto &axis=static_cast<DICONDITION*>(slot.params->lpvTypeSpecificParams)[0];
+      // Steeper initial response, converging to the previous maximum at
+      // the normal push-through point. Never add a second force effect.
+      const double factor=1.3+std::max(0.,1.-outward/.60);
+      axis={std::lround(centre-factor*delta),10000,10000,10000,10000,0};
+   }
+   guard.updateNeutralSpring(physicalX,manager.confirmedSlot()!=nullptr||pattern.blockedColumn,
+                             outer?std::max(0.,1.-outward/.30):1.);
    applyY(clutch,throttle,now);
    updateTorqueSpring();
    if(output.effects.count("rumble")){
-     devices.pedals.clutch=clutch*65535/100;
      auto contact=manager.grinding();
      // Feedback only. Do not clear the torque latch or re-issue a gear.
      if(withdrawn){
@@ -409,8 +433,7 @@ struct Core {
              : GrindingState::OFF;
      }
      grinding=grindOn && clutch<100 && !manager.button() && contact!=GrindingState::OFF && (!engaged||retryGrind);
-     synchro.grindingStateChanged(grinding?contact:GrindingState::OFF);
-     synchro.setRumbleRPM();
+     synchro.updateGrind(grinding?contact:GrindingState::OFF,clutch);
    }
    if(output.effects.count("engineVibration") && (magnitude!=lastMag || period!=lastPeriod)){
       synchro.engine(magnitude,period);

@@ -17,6 +17,7 @@ namespace ShiftLab {
         [DataMember(IsRequired=true)] public bool draft {get;set;}
         [DataMember(IsRequired=true)] public bool prerelease {get;set;}
     }
+    internal static string DisplayVersion=>Installed.Major+"."+Installed.Minor.ToString("D2");
     internal static Version Installed=>typeof(ReleaseCheck).Assembly.GetName().Version;
     internal static string Link(string tag)=> "https://github.com/"+Repository+"/releases/tag/"+tag;
     static async Task<string> Fetch(){

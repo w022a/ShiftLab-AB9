@@ -28,7 +28,6 @@ namespace ShiftLab {
           <Setter TargetName='knob' Property='HorizontalAlignment' Value='Right'/>
         </Trigger>
       </ControlTemplate.Triggers>");
-    static readonly string[] ShapeNames={"Standard","Rounded","Angled","Angled Wide"};
     static ControlTemplate RailSkin(bool motor=false){var xml=@"
       <Grid Height='22' Background='Transparent'>
         <Grid.Resources>
@@ -112,13 +111,13 @@ namespace ShiftLab {
         readonly Diagram map;
         readonly Host host;
         readonly TextBlock section,caption,copy,defaults;
-        static string DefaultText(string key){
+        string DefaultText(string key){
+            if(key=="shape"||key=="shapeOverview")return SettingHelp.ShapeNames[Profiles.Fields["entranceShape"].Initial];
             if(key=="pollMs")return Preferences.DefaultPoll+" ms";
             if(key=="xTrim")return Preferences.DefaultTrim+"%";
             if(!Profiles.Fields.TryGetValue(key,out var field))return "";
             int n=field.Initial;
             switch(key){
-                case "shape":return ShapeNames[n];
                 case "layout":return Layout.All[n].Name;
                 case "reverseLock":case "push":case "torque":case "vibration":return n==1?"ON":"OFF";
                 case "speed":case "reverseSpeed":return n+" km/h";
@@ -179,12 +178,19 @@ namespace ShiftLab {
         bool hStopping()=>host.Busy&&!host.readOnly||host.autoPending||host.changingMode||host.transferring||host.queued!=null||host.handoff!=null;
         string Description(){
             if(id=="visibility")return DeviceHint;
-            if(id=="wall")return "Push through the marked side of the neutral channel to reach the outer column.";
+            if(id=="shapeOverview"||id=="shape"){
+                if(id=="shape"&&art.PreviewShape!=3)return SettingHelp.Shapes[art.PreviewShape];
+                int pct=host.lastSample?.sample.crossPercent??0;
+                if(pct<=0)pct=crossBias.Value;
+                string ratio=pct>0&&pct<100?pct+"/"+(100-pct):"";
+                if(id=="shapeOverview")return "Standard keeps square corners. Round softens them. Angled uses straight bevels. Dynamic favours diagonal shifts"+(ratio==""?".":" ("+ratio+").");
+                return (ratio==""?"":"Divider bias "+ratio+". ")+SettingHelp.Shapes[3];
+            }
             if(enabled!=null&&!enabled()){
                 switch(id){
-                    case "position":if(host.settings?.o.width==100)return "Reduce total width below 100% to move the gearbox sideways.";break;
+                    case "position":if(host.settings?.o.width==100)return "Reduce width below 100% to move the gearbox sideways.";break;
                     case "layout":return "Wait for monitoring or a settled pattern before changing layout.";
-                    case "Configure keys…":return "Stop output and wait for monitoring before configuring keys.";
+                    case "Configure keys…":return "Wait for monitoring or a settled pattern before configuring keys.";
                     case "engage":return host.Busy&&!host.readOnly?"Output is already active. Stop output before re-centring.":"Wait for live input monitoring in Flight Base mode. Check the status above for any device fault.";
                     case "reverseSpeed":return "Switch on Reverse lock to set the speed threshold.";
                     case "bite":return "Enable Clutch effects or Torque lock to set clutch bite.";
@@ -195,16 +201,9 @@ namespace ShiftLab {
                 return "Wait for centring or recovery to finish before changing geometry.";
             }
             switch(id){
-                case "engage":return hStopping()?"Stop force output and cancel pending engagement or recovery.":"Guides the lever to centre and starts force feedback. Keep the entire travel clear. Map a button or key in SimHub’s Controls and events menu.";
+                case "engage":return hStopping()?"Stop force output and cancel pending engagement or recovery.":"The lever may move out of gear and across neutral during centring. Keep clear. Actual force may exceed the requested gain. Forces continue outside SimHub until stopped.\n\nMap a button or key in SimHub’s Controls and events menu.";
                 case "layout":return "Selecting a different layout while active releases the forces and automatically re-centres. Keep clear. In monitoring, forces stay off.";
                 case "bite":return "Drag the orange line up or down, or click its percentage to type. Press the clutch to this point to release pushback and torque lock.";
-                case "shape":
-                    switch(art.Preview){
-                        case 0:return "Square corners give the slot a straight entrance. Click to select Standard.";
-                        case 1:return "A curved entrance smooths the turn between neutral and the slot. Click to select Rounded.";
-                        case 2:return "A short chamfer guides diagonal shifts into and out of the slot. Click to select Angled.";
-                        default:return "A wider chamfer gives diagonal shifts more room at the slot entrance. Click to select Angled Wide.";
-                    }
                 case "seqThrow":return SettingHelp.Copy[id]+" Drag either end stop or click the value to type. Changes apply on return to centre.";
                 case "seqSize":case "seqReset":return SettingHelp.Copy[id]+" Drag the handle vertically or click the value to type. Changes apply on return to centre.";
                 default:return SettingHelp.Copy.TryGetValue(id,out var description)?description:
@@ -221,10 +220,14 @@ namespace ShiftLab {
             if(token==last)return;last=token;
             section.Text=Section(id);
             section.Visibility=section.Text==""||section.Text==title.ToUpperInvariant()?Visibility.Collapsed:Visibility.Visible;
-            caption.Text=id=="engage"&&hStopping()?"STOP FORCES":id=="visibility"?"DIRECTINPUT • "+DeviceStatus.ToUpperInvariant():title.ToUpperInvariant();copy.Text=message;
+            caption.Text=id=="engage"&&hStopping()?"STOP FORCES":id=="visibility"?"DIRECTINPUT • "+DeviceStatus.ToUpperInvariant():title.ToUpperInvariant();copy.Foreground=id=="engage"&&!hStopping()&&enabled?.Invoke()==true?Amber:Brushes.AliceBlue;copy.Text=message;
         }
-        public void Watch(FrameworkElement row,string key,string name,FrameworkElement control=null,int preview=-1){
-            row.MouseEnter+=(s,e)=>{art.Preview=preview;watched=row;enabled=()=>(control??row).IsEnabled;Show(key,name);};
+        public void WatchShape(Button row,int shape,string name){
+            row.MouseEnter+=(s,e)=>art.PreviewShape=shape;
+            Watch(row,"shape",name);
+        }
+        public void Watch(FrameworkElement row,string key,string name,FrameworkElement control=null){
+            row.MouseEnter+=(s,e)=>{watched=row;enabled=()=>(control??row).IsEnabled;Show(key,name);};
             void Leave(){if(watched!=row||row.IsMouseCaptureWithin||row.IsMouseOver)return;watched=null;enabled=null;Show("","");}
             row.MouseLeave+=(s,e)=>Leave();
             row.LostMouseCapture+=(s,e)=>Leave();

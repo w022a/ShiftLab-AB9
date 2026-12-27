@@ -27,7 +27,7 @@ static long long fineUs=0;
 static int delayStart,delayPoll,starts,closed,healthFlags,axisX=32767,axisY=32767,startResult;
 static bool stoppedEffect,needsPoll=true;
 static int polls,states,statusCalls;
-static int resetResult,stopAllResult,unacquireResult,identity=7,reads,failRead,delayStatus;
+static int acquireResult,resetResult,stopAllResult,unacquireResult,identity=7,reads,failRead,delayStatus;
 ULONGLONG GetTickCount64(){return ms;}
 int GetModuleHandleW(void*){return 0;}
 int timeBeginPeriod(int){return 0;}void timeEndPeriod(int){}
@@ -38,13 +38,15 @@ enum {DIDC_POLLEDDATAFORMAT=8,DIDC_HIDDEN=0x40000,DIPROP_VIDPID=888};
 struct DIDEVCAPS{DWORD dwSize,dwFlags;};
 struct DIJOYSTATE2{int lX=32767,lY=32767;};
 struct DIPROPDWORD{struct Header{DWORD a,b,c,d;} diph;DWORD dwData;};
+static int continuousStops=0;
 struct IDirectInputEffect {
+ DWORD duration=0;int startCount=0;
  bool playing=false;
  int setCount=0,stopFailure=0,statusFailure=0;
  long coeff=-1,sat=-1;
  DWORD lastGain=0,lastFlags=0,actualGain=0;
- int Start(int,int){++starts;ms+=delayStart;delayStart=0;playing=true;return startResult;}
- int Stop(){playing=false;return stopFailure;}
+ int Start(int,int){++startCount;++starts;ms+=delayStart;delayStart=0;playing=true;return startResult;}
+ int Stop(){if(duration==0xffffffffu)++continuousStops;playing=false;return stopFailure;}
  int SetParameters(DIEFFECT* d,DWORD f){if(d->cbTypeSpecificParams==sizeof(DICONDITION)*2){auto a=(DICONDITION*)d->lpvTypeSpecificParams;coeff=a->lPositiveCoefficient;sat=a->dwPositiveSaturation;}if(f&DIEP_GAIN)actualGain=d->dwGain;++setCount;lastGain=d->dwGain;lastFlags=f;return 0;}
  int GetEffectStatus(DWORD* s){++statusCalls;*s=playing&&!stoppedEffect;return statusFailure;}
  void Release(){delete this;}
@@ -54,9 +56,9 @@ struct IDirectInputDevice8W{
  int Poll(){++polls;ms+=delayPoll;delayPoll=0;return 0;}
  int GetDeviceState(int,DIJOYSTATE2* s){++states;s->lX=axisX;s->lY=axisY;return 0;}
  int GetForceFeedbackState(DWORD* f){ms+=delayStatus;delayStatus=0;*f=(++reads==failRead)?0:healthFlags;return 0;}
- int CreateEffect(GUID,DIEFFECT* d,IDirectInputEffect** e,void*){*e=new IDirectInputEffect;(*e)->actualGain=d->dwGain;return 0;}
+ int CreateEffect(GUID,DIEFFECT* d,IDirectInputEffect** e,void*){*e=new IDirectInputEffect;(*e)->duration=d->dwDuration;(*e)->actualGain=d->dwGain;return 0;}
  int SetDataFormat(int*){return 0;}int SetCooperativeLevel(int,int){return 0;}
- int Acquire(){return 0;}int Unacquire(){closed++;return unacquireResult;}
+ int Acquire(){return acquireResult;}int Unacquire(){closed++;return unacquireResult;}
  int GetCapabilities(DIDEVCAPS* c){c->dwFlags=(hiddenBase?DIDC_HIDDEN:0)|(needsPoll?DIDC_POLLEDDATAFORMAT:0);return 0;}
  int GetProperty(int,DIPROPDWORD::Header* p){reinterpret_cast<DIPROPDWORD*>(p)->dwData=mockId;return 0;}
  int SetProperty(int,void*){return 0;}int SendForceFeedbackCommand(int c){return c==DISFFC_RESET?resetResult:stopAllResult;}
@@ -89,6 +91,10 @@ static void gainSweep(){
          int count=0;
          for(auto& pair:core->output.effects)if(auto fx=pair.second.effect){
             assert(fx->actualGain==10000);
+            if(effectBit(pair.first)>=128){
+               assert(fx->duration==0xffffffffu && fx->startCount==1);
+               assert(bool(fx->lastFlags&DIEP_NORESTART)==(seq||pair.first=="torqueSpring"));
+            }else assert(fx->duration!=0xffffffffu);
             auto& e=pair.second;
             assert(e.sentPercent==data.gain);
             if(pair.first=="damper"){
@@ -113,12 +119,24 @@ static void gainSweep(){
       move(45000);assert(data.gear==1);
       std::cout<<"PASS shortening throw mid-stroke emits no gear until new stroke after centre\n";
    }else{
-      options.channel=38;move(32767);assert(core->pattern.channelPercent==38);
-      options.channel=30;move(32767);assert(core->pattern.channelPercent==30&&data.neutral);
-      std::cout<<"PASS neutral channel adjusts during active output without reopening\n";
+      double old=core->pattern.neutralRadius();
+      options.gateWidth=80;move(32767);assert(core->pattern.roundingFactorAsJoystick()<old);
+      options.gateWidth=100;move(32767);assert(core->pattern.neutralRadius()==old&&data.neutral);
+      options.manualChannel=1;options.channel=10;move(38000);assert(!data.neutral);
+      options.channel=35;move(38000);assert(data.neutral);
+      options.channel=20;options.manualChannel=0;move(32767);
+      assert(core->pattern.neutralRadius()==old);
+      std::cout<<"PASS live neutral adjustment and return to reference without re-engagement\n";
+      std::cout<<"PASS live gate width and fixed reference neutral clearance\n";
+   }
+   for(int i=0;i<820;++i)move(32767);
+   for(auto name:{"slotSpring","neutralSpring","detentSpring"}){
+      auto fx=core->output.effects.at(name).effect;
+      assert(fx->playing&&fx->startCount==1);
    }
    axisY=prev;
-   assert(SlClose()==1);
+   int beforeStops=continuousStops;
+   assert(SlClose()==1&&continuousStops==beforeStops+3);
    std::cout<<"PASS live "<<(seq?"sequential":"H-pattern")<<" gain 1/100/1/50/100/5 reaches all allocated channels via software scaling\n";
  }
  polls=states=starts=closed=statusCalls=reads=0;
@@ -156,7 +174,7 @@ int main(){
    mockId=0x1000346e;
  }
  std::cout<<"PASS visible and hidden AB9 identity checks and rejection of mismatched hardware IDs\n";
- assert(SlAbi()==182);
+ assert(SlAbi()==200 && SlCrossPercent()==SlotPattern::crossPercent);
  {Options f{2,5,100,100,50,30,15,75,39,100,5};assert(f.grindRpm==1800);for(int n:{599,600,1800,12000,12001}){f.grindRpm=n;assert(acceptable(f)==(n>=600 && n<=12000));}std::cout<<"PASS grind range guard and 30 Hz default\n";}
  for(auto error:{DIERR_UNPLUGGED,DIERR_NOTFOUND}){code=error;assert(SlRetryKind()==2);}
  code=S_OK;std::cout<<"PASS physical disconnection classified separately from transient loss\n";
@@ -174,7 +192,7 @@ int main(){
  std::cout<<"PASS monitoring skips reset and onboard configuration\n";
  std::cout<<"PASS AB9 input only vs absent or different controller, no acquisition or motor start\n";
  Sample s{};
- auto step=[&](){ms+=4;return SlStep(&o,100,0,0,0,20000,&s);};
+ int testPower=0;auto step=[&](){ms+=4;return SlStep(&o,100,0,0,testPower,20000,&s);};
  auto open=[&](){
    delayPoll=delayStart=healthFlags=startResult=0;stoppedEffect=false;axisY=32767;
    assert(SlOpen(1,&o)==1);assert(SlHidden()==1);assert(step()==1&&s.total==9);
@@ -183,16 +201,39 @@ int main(){
  needsPoll=false;polls=states=0;open();
  assert(!s.explicitPoll&&polls==0&&states>=28);
  for(auto& pair:core->output.effects)if(pair.second.effect){
-    int b=effectBit(pair.first);assert(pair.second.params->dwDuration==(b==1||b==2||b==4?1000000:2000000));
+    int b=effectBit(pair.first);assert(pair.second.params->dwDuration==(b>=128?0xffffffffu:b==1||b==2||b==4?1000000:2000000));
  }
  auto rpm=core->output.effects.at("engineVibration").effect;
  auto engine=[&](int power){ms+=5;assert(SlStep(&o,100,0,0,power,20000,&s)==1);};
+ assert(!rpm->playing&&rpm->startCount==0);
  int begin=rpm->setCount;engine(20);engine(30);engine(40);engine(50);
  assert(s.buzz==20&&rpm->setCount==begin+1);
  engine(60);assert(s.buzz==60&&rpm->setCount==begin+2);
- engine(0);assert(s.buzz==0&&rpm->setCount==begin+3);
+ engine(0);assert(s.buzz==0&&!rpm->playing&&rpm->startCount==1);
+ for(int i=0;i<300;i++)engine(0);
+ assert(!rpm->playing&&rpm->startCount==1);
+ engine(60);assert(rpm->playing&&rpm->startCount==2&&rpm->setCount==begin+3);
+ engine(0);assert(!rpm->playing);
+ std::cout<<"PASS silent engine parked past expiry and immediate same-strength restart\n";
  assert(!polls);SlClose();
  std::cout<<"PASS state-only axes and RPM 20 ms coalescing, immediate silence and mixed expiry durations\n";
+ open();
+ auto grindAt=[&](int y,int clutch){
+    axisY=y;ms+=4;
+    assert(SlStep(&o,clutch,0,0,0,20000,&s)==1);
+ };
+ for(int n=1;n<=2;n++){
+    grindAt(32767,100);grindAt(49000,0);
+    assert(s.grind&&s.rumble&&s.wall);
+    for(auto name:{"rumble","rumblePushback"}){
+       auto fx=core->output.effects.at(name).effect;
+       assert(fx->playing&&fx->startCount==n);
+    }
+    grindAt(32767,100);
+    for(auto name:{"rumble","rumblePushback"})assert(!core->output.effects.at(name).effect->playing);
+ }
+ SlClose();
+ std::cout<<"PASS grind and pushback start together twice, stop immediately on release\n";
  needsPoll=true;polls=states=0;o.layout=13;open();assert(polls==states&&polls>0&&s.explicitPoll);
  auto shift=[&](int x,int y,int lock,int gear){
     axisX=x;axisY=y;ms+=5;
@@ -215,22 +256,22 @@ int main(){
     for(int d:{-1,0,1,0,-1,1}){
        shift(x,32767+dir*(radius+d),0,0);
        auto support=sent("detentSpring");
-       assert(!support.lOffset && !support.lDeadBand && !s.grind);
-       assert(support.lPositiveCoefficient==0 && support.lNegativeCoefficient==0);
-       assert(support.dwPositiveSaturation==0 && support.dwNegativeSaturation==0);
+       assert(support.lOffset==-joystickPositionToFFBOffset(axisY) && support.lDeadBand==o.zone*100 && !s.grind);
+       assert(support.lPositiveCoefficient==-100*s.gain && support.lNegativeCoefficient==-100*s.gain);
+       assert(support.dwPositiveSaturation==o.resistance*s.gain && support.dwNegativeSaturation==o.resistance*s.gain);
     }
  }
- std::cout<<"PASS gain-scaled edge output and no mechanical resistance switching across four divider boundaries\n";
+ std::cout<<"PASS gain-scaled edge output and reference ramp across four divider boundaries\n";
  shift(0,32767,0,0);shift(0,63000,0,2);
  for(int x:{8500,12000,21845,32767,0})shift(x,63000,0,2);
  shift(0,32767,0,0);
  for(int y:{22000,1000,32767,50000,64000,32767})shift(32767,y,0,0);
  std::cout<<"PASS SlStep holds second on lateral travel, divider blocks gear output in both directions\n";
  shift(21845,32767,1,0);shift(21845,65534,1,4);
- shift(32767,32767,1,0);shift(65535,0,1,5);
+ shift(32767,32767,1,0);shift(43690,0,1,5);
  // One tick per rebound, followed by a single neutral sample before sixth.
  shift(37000,2000,1,5);shift(44000,9000,1,5);shift(37000,9000,1,5);
- shift(43690,2000,1,5);shift(65535,32767,1,0);shift(65535,65534,1,6);
+ shift(43690,2000,1,5);shift(65535,32767,1,0);shift(65535,65534,1,0);shift(43690,32767,1,0);shift(43690,65534,1,6);
  std::cout<<"PASS SlStep retains 5 through lateral and depth rebound and accepts 6 after one neutral sample\n";
  shift(32767,32767,0,0);shift(43690,2000,0,5);
  for(int x:{51992,54613,65535,54613,43690})shift(x,2000,0,5);
@@ -243,8 +284,8 @@ int main(){
     int x=int(std::lround(core->pattern.slotPositionAsJoystick(core->pattern.slot_list[core->pattern.slot_list.size()-3])));
     shift(x,32767,1,0);
     int top=id==12?3:id==15?7:5;
-    shift(65535,2000,1,top);shift(x,32767,1,0);
-    shift(65535,64000,1,id==ClassicFiveR?0:top+1);
+    shift(65535,2000,1,id==ClassicFiveR?top:0);shift(x,32767,1,0);
+    shift(65535,64000,1,0);
     shift(x,32767,0,0);shift(65535,32767,0,0);shift(65535,64000,0,-1);
     assert(SlClose()==1);
  }
@@ -263,12 +304,57 @@ int main(){
  assert(SlReopen(1,&o)==0&&SlRetryKind()==0);SlClose();
  o.assist=1;identity=8;
  assert(SlReopen(1,&o)==0&&SlRetryKind()==0);SlClose();
- identity=7;assert(SlReopen(1,&o)==1&&starts==saved);
+ identity=7;
+ for(int hr:{DIERR_INPUTLOST,DIERR_OTHERAPPHASPRIO,DIERR_NOTACQUIRED}){
+    acquireResult=hr;assert(!SlReopen(1,&o));assert(SlClose()>0&&SlRetryKind()==4&&starts==saved);
+ }
+ acquireResult=0;assert(SlReopen(1,&o)==1&&starts==saved);
+ std::cout<<"PASS unpowered busy reopen classified separately from loss during driving\n";
  assert(step()==1&&s.phase>0);assert(SlClose()==1);o.assist=0;
  std::cout<<"PASS same identity guided reopen, refusal of wrong identity or direct start\n";
+ {
+    auto original=o;
+    o={2,5,90,85,50,35,20,60,45,100,40};o.layout=1;o.channel=35;o.size=35;o.assist=1;
+    for(int scenario:{0,1,2,3,4}){
+        healthFlags=DIGFFS_STOPPED;axisX=55000;axisY=29411;
+        assert(SlOpen(1,&o)==1&&startup.goal==62258);
+        int rc=1;
+        for(int i=0;i<1200&&rc;i++){
+            if(startup.phase==2&&scenario!=3)axisX=std::min(60207,axisX+40);
+            if(scenario==2&&startup.phase==2)healthFlags=0;
+            rc=step();
+        }
+        assert(!rc&&stage.find("guide stalled phase 2")==0&&SlClose()==4);
+        if(scenario==2||scenario==3){assert(SlRetryKind()==0);continue;}
+        assert(SlRetryKind()==5);
+        int before=starts;
+        assert(SlResume(1,&o,28000)==1);
+        if(scenario==1)axisX=45000;
+        for(int n=0;n<120;n++)assert(step()==1&&s.phase==4&&starts==before);
+        rc=1;
+        for(int n=0;n<1100&&rc;++n){
+            if(scenario==0&&startup.phase==2)axisX=std::min(62258,axisX+40);
+            rc=step();
+            if(rc&&s.phase==0)break;
+        }
+        if(scenario==0){assert(rc&&s.phase==0&&SlClose()==1);}
+        else {assert(!rc&&SlRetryKind()==0&&SlClose()==4);if(scenario==1)assert(before==starts);}
+    }
+    o=original;healthFlags=0;axisX=axisY=32767;
+    std::cout<<"PASS R+4 60207/29411 replay, retry after double stop proof, movement, missing proof, no progress and repeated stall guards\n";
+ }
+ {
+    open();report=0;assert(step()==1);
+    auto baseline=reads;
+    healthFlags=DIGFFS_ACTUATORSOFF;
+    for(int i=0;i<249;i++)assert(step()==1&&reads==baseline);
+    assert(step()==0&&reads==baseline+1&&SlRetryKind()==0);
+    SlClose();healthFlags=0;
+    std::cout<<"PASS status-only actuator fault detected at next 1000 ms check, no automatic restart\n";
+ }
  int beforeStartup=statusCalls;
  open();for(int i=0;i<250;i++)assert(step()==1);
- assert(statusCalls-beforeStartup==9&&s.playing==9);
+ assert(statusCalls-beforeStartup==6&&s.playing==6);
  std::cout<<"PASS one staggered startup read per effect\n";
  int base=starts;
  int priorChecks=statusCalls,priorReads=reads;
@@ -276,12 +362,18 @@ int main(){
     int n=statusCalls,r=starts;assert(step()==1);
     assert(statusCalls==n&&starts-r<=1);
  }
- assert(starts-base==54&&statusCalls==priorChecks&&reads-priorReads>=26&&reads-priorReads<=27);
- assert(s.playing==9&&s.checkRate>=6&&s.checkRate<=7);
+ assert(starts-base==12&&statusCalls==priorChecks&&reads-priorReads==4);
+ assert(s.playing==6&&s.checkRate==1);
  std::cout<<"PASS zero steady-state effect checks and "<<reads-priorReads<<" device checks in 4 seconds, no routine effect batches\n";
- std::cout<<"PASS 9 channels, 54 renewal starts in 4000 simulated ms\n";
- SlClose();
- for(int gap:{141,249,250,297,499,500,550,1000}){
+ std::cout<<"PASS 9 allocated channels, 12 passive renewal starts in 4000 simulated ms\n";
+ for(auto name:{"slotSpring","neutralSpring","detentSpring"}){
+    auto fx=core->output.effects.at(name).effect;
+    assert(fx->playing&&fx->duration==0xffffffffu&&fx->startCount==1);
+ }
+ int stopsBefore=continuousStops;
+ assert(SlClose()==1&&continuousStops==stopsBefore+3);
+ std::cout<<"PASS all three H springs started once and explicitly stopped\n";
+ for(int gap:{141,249,250,297,499,500,550,600,700,800,900,1000}){
    o.gain=12;open();for(int j=0;j<260;j++)assert(step()==1);
    assert(s.gain==12);
    int before=closed;
@@ -301,7 +393,7 @@ int main(){
    if(reason==3)core->output.effects.at("slotSpring").tx.expires=ms+10;
    assert(step()==0);SlClose();
  }
- std::cout<<"PASS interval 141/249/250/297/499/500/550/1000 ms, movement, playback loss, device loss and expiry\n";
+ std::cout<<"PASS interval 141/249/250/297/499/500/550/600/700/800/900/1000 ms, movement, playback loss, device loss and expiry\n";
  open();SlClose();o.assist=1;
  {
    const int x0=axisX,y0=axisY;
@@ -478,14 +570,21 @@ int main(){
  std::cout<<"PASS handover rejects drift, status error and silent spring, accepts explicit Stop\n";
  o.gain=3;o.assist=0;axisX=axisY=32767;
  o.layout=0;open();assert(SlClose()==1);o.assist=1;
- assert(SlReopen(1,&o)==1);int quietStarts=starts;
- for(int i=0;i<1249;i++){
+ assert(SlResume(1,&o,300)==1);int quietStarts=starts;
+ for(int i=0;i<100&&dev;i++){int rc=step();assert(!rc||s.phase==4);}
+ assert(!dev&&stage=="recovery window elapsed"&&starts==quietStarts);SlClose();
+ assert(SlReopen(1,&o)==1);
+ for(int i=0;i<1249;i++){axisY=32767+400*(i%2);assert(step()==1&&s.phase==4);}
+ assert(step()==0&&stage=="recovery lever still moving"&&starts==quietStarts);SlClose();
+ std::cout<<"PASS deadline before guide and original five-second mode switch timeout\n";
+ assert(SlResume(1,&o,30000)==1);
+ for(int i=0;i<2499;i++){
    axisY=32767+400*(i%2);
    assert(step()==1&&s.phase==4&&starts==quietStarts);
  }
  assert(step()==0&&stage.find("lever still moving")!=std::string::npos&&starts==quietStarts);
  SlClose();o.assist=0;
- std::cout<<"PASS continuous motion cancels after five seconds with no force starts\n";
+ std::cout<<"PASS continuous motion cancels after ten seconds with no force starts\n";
  open();assert(SlClose()==1);o.assist=1;
  assert(SlOpen(1,&o)==1);assert(step()==1&&s.phase==1);
  assert(assist&&assist->actualGain==200&&assist->coeff==10000&&assist->sat==10000);
@@ -506,8 +605,9 @@ int main(){
    std::cout<<"PASS stationary guide at gain "<<master<<" caps and aborts with position diagnostics\n";
  }
  o.assist=0;o.gain=3;axisX=axisY=32767;
+ testPower=100;
  for(int test=0;test<9;test++){
-   open();int before=closed;int count=starts;
+   open();core->output.effects.at("engineVibration").tx.due=ms;int before=closed;int count=starts;
    if(test==8)startResult=DIERR_INPUTLOST;
    delayStart=test==6?1000:531;
    int result=step();
@@ -519,23 +619,30 @@ int main(){
      case 2:stoppedEffect=true;break;
      case 3:healthFlags=DIGFFS_DEVICELOST;break;
      case 4:delayPoll=90;break;
-     case 5:ms+=400;break;
+     case 5:ms+=450;break; // 531 + 450 + 4 ms enters active wave expiry guard
      case 7:assert(SlClose()==1&&closed==before+1);continue;
    }
    int next=step();
    if(test==3)assert(SlRetryKind()==0);
+   if(test==5)assert(stage.find("expired or near expiry engineVibration")==0);
    if(test==1||test==2)assert(SlRetryKind()==3);
-   if(!test){assert(next==1&&closed==before&&s.playing==9);for(int i=0;i<500;i++)assert(step()==1);}
+   if(!test){assert(next==1&&closed==before&&s.playing==7);for(int i=0;i<500;i++)assert(step()==1);}
    else assert(next==0&&closed==before+1);
    SlClose();
  }
  std::cout<<"PASS 531 ms recovery without unacquiring, abort on movement, lost playback, device loss, repeated delay, expiry, 1000 ms, STOP and lost access\n";
 
- // Same low gain and unchanged payloads: all channels must bypass the cache.
+ testPower=0;
+ // Same low gain and unchanged payloads: all active channels must bypass the cache.
  open();
  for(auto& pair:core->output.effects)if(auto e=pair.second.effect)e->setCount=0;
- delayPoll=533;assert(step()==2);assert(step()==1&&s.refreshes==1);
+ int callDuration=0;
+ delayPoll=533;assert(step()==2);
+ assert(SlStepPeak(&callDuration)==1&&callDuration==533000);
+ assert(step()==1&&s.refreshes==1);
+ SlStepPeak(&callDuration);assert(callDuration==0);
  for(auto& pair:core->output.effects)if(auto e=pair.second.effect){
+    if(pair.second.tx.idle){assert(e->setCount==0);continue;}
     assert(e->setCount==1 && (e->lastFlags&DIEP_GAIN) && (e->lastFlags&DIEP_TYPESPECIFICPARAMS));
  }
  assert(step()==1&&core->output.effects.at("slotSpring").effect->setCount==1);
@@ -544,27 +651,36 @@ int main(){
  assert(s.gain==12);
  report=0;delayStatus=533;healthFlags=DIGFFS_STOPPED;
  assert(step()==2&&delayed=="status 533 ms");
- assert(s.playing==9&&s.flags==DIGFFS_STOPPED);
- int beforeRecheck=statusCalls;assert(step()==1&&s.gain==3&&s.refreshes==1);assert(statusCalls-beforeRecheck==9);
- for(auto& pair:core->output.effects)if(auto e=pair.second.effect)assert(e->lastGain==10000);
+ assert(SlStepPeak(&callDuration)==5&&callDuration==533000);
+ std::cout<<"PASS per-step peak distinguishes injected Poll and device status delays and resets on next tick\n";
+ assert(s.playing==6&&s.flags==DIGFFS_STOPPED);
+ int beforeRecheck=statusCalls;assert(step()==1&&s.gain==3&&s.refreshes==1);assert(statusCalls-beforeRecheck==6);
+ for(auto& pair:core->output.effects)if(auto e=pair.second.effect)if(!pair.second.tx.idle)assert(e->lastGain==10000);
  for(int i=0;i<150;i++)assert(step()==1);
  assert(s.gain==12);o.gain=3;
  core->output.effects.at("neutralSpring").effect->statusFailure=E_HANDLE;
  core->output.effects.at("detentSpring").effect->playing=false;
  health();assert(sample.statusError==256&&sample.missing==512);
  SlClose();
- std::cout<<"PASS 533 ms stall, nine forced writes, gain capped at 3%, ramp restoration, cache and per-effect diagnostics\n";
+ std::cout<<"PASS 533 ms stall, six active writes, gain capped at 3%, ramp restoration, cache and per-effect diagnostics\n";
+ testPower=100;
  auto invalid=[&](){
     open();core->output.effects.at("detentSpring").effect->stopFailure=E_HANDLE;
-    startResult=E_HANDLE;assert(step()==0);assert(SlClose()==2);
+    core->output.effects.at("engineVibration").tx.due=ms;startResult=E_HANDLE;assert(step()==0);assert(SlClose()==2);
     assert(uncertain&&ownership&&!hardFailure);
  };
  invalid();int old=starts;healthFlags=DIGFFS_STOPPED;reads=0;
  identity=8;assert(SlRecover(1)==2&&uncertain);identity=7;
+ for(int hr:{DIERR_OTHERAPPHASPRIO,DIERR_INPUTLOST,DIERR_NOTACQUIRED}){
+    acquireResult=hr;assert(SlRecover(1)==3&&uncertain&&reads==0&&starts==old);
+ }
+ acquireResult=E_FAIL;assert(SlRecover(1)==2&&uncertain);
+ acquireResult=0;
+ std::cout<<"PASS only transient access conflicts allow retry before stop proof, no motor starts\n";
  failRead=2;assert(SlRecover(1)==2&&uncertain&&reads==2);
  failRead=reads=0;assert(SlRecover(1)==1&&reads==2&&!uncertain&&starts==old);
  std::cout<<"PASS invalid effect, reject changed identity and missing second stop, verified release with no motor start\n";
- open();startResult=E_HANDLE;assert(step()==0&&SlClose()==2);
+ open();core->output.effects.at("engineVibration").tx.due=ms;startResult=E_HANDLE;assert(step()==0&&SlClose()==2);
  healthFlags=DIGFFS_STOPPED;assert(SlRecover(1)==1);
  std::cout<<"PASS invalid start still requires independent proof when individual stop succeeds\n";
  // Each negative test starts with a new simulated process.

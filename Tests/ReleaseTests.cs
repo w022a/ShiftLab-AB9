@@ -18,6 +18,9 @@ static class ReleaseTests {
                     return json==null?Task.FromException<string>(new TimeoutException()):Task.FromResult(json);
                 }).GetAwaiter().GetResult();
             }
+            test(Check(data.Replace("v0.75","v1.00"),new Version(0,99))=="v1.00"&&
+                 Check(data.Replace("v0.75","v1.01"),new Version(1,0))=="v1.01","two-digit release rollover");
+            calls=0;
             var tag=Check(data);
             test(tag=="v0.75"&&ReleaseCheck.Link(tag)=="https://github.com/w022a/ShiftLab-AB9/releases/tag/v0.75","new stable release and exact GitHub destination");
             test(Check(null,null,false)==tag&&calls==1,"cache reused across page openings");

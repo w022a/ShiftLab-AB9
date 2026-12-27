@@ -15,13 +15,13 @@ class HShifterSynchroGuard
 {
 
 public:
-	HRESULT start(DeviceConfiguration*, SlotPattern*);
-
-public:
-	void grindingStateChanged(GrindingState);
-	void updateGrindEffectRPM(float);
-	void setGrindEffectStrength(int);
-	void setRumbleRPM();
+    HRESULT start(DeviceConfiguration*, SlotPattern*);
+    void configureGrind(int strength,int rpm){
+        grind_strength=strength*100;
+        // Preserve the stored 10 RPM resolution of the original profiles.
+        grindPeriod=60000000/(rpm-rpm%10);
+    }
+    void updateGrind(GrindingState state,int clutch);
 	void engine(int magnitude,int period) {
         engineVibration.dwMagnitude = magnitude;
         engineVibration.dwPeriod = period;
@@ -31,13 +31,9 @@ private:
 	DeviceConfiguration* devices = nullptr;
 	SlotPattern* slotPattern = nullptr;
 
-	SynchroState synchroState = SynchroState::ENTERING_SYNCH;
-	GrindingState grindingState = GrindingState::OFF;
-
-	float grindRPM = 3000;
-	int grind_strength = 1500;
-
-	int grindPushbackScalingRange = 5000;
+    int grind_strength=0;
+    DWORD grindPeriod=40000;
+    static constexpr int grindPushbackScalingRange=5000;
 
 	DIEFFECT rumbleEff = {};
 	DIEFFECT rumblePushbackEff = {};
@@ -45,10 +41,6 @@ private:
 	DIPERIODIC rumble = { 0, 0, 0, 40000 };
 	DICONSTANTFORCE rumblePushback = { 0 };
 
-	float engine_vibration_strength = 0;
-	float engineRPM = 2000;
-
-	DIEFFECT engineVibrationEff = {};
-	DIPERIODIC engineVibration = { (DWORD)engine_vibration_strength, 0, 0, (DWORD)(6e7 / engineRPM) };
-
+    DIEFFECT engineVibrationEff = {};
+    DIPERIODIC engineVibration = {0,0,0,30000};
 };

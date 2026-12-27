@@ -9,7 +9,7 @@ namespace ShiftLab {
     sealed class Illustration:FrameworkElement {
         readonly Host h;
         public string Key="";
-        public int Preview=-1;
+        public int PreviewShape;
         readonly BitmapSource[] pieces=new BitmapSource[8];
         static BitmapSource Load(string resource){
             using(var stream=typeof(Host).Assembly.GetManifestResourceStream("ShiftLab."+resource+".png"))
@@ -31,9 +31,8 @@ namespace ShiftLab {
             pieces[7]=Load("Detent");var sheet=Load("Parts");
             pieces[0]=Cut(sheet,70,0,885,383);pieces[1]=Cut(sheet,1205,48,866,301);
             pieces[2]=Cut(sheet,246,420,602,275);pieces[3]=Cut(sheet,1120,468,1038,171);
-            var old=Load("Mechanisms");int w=old.PixelWidth/2,k=old.PixelHeight/2;
-            pieces[4]=Cut(old,w,0,w,k,true);
-            pieces[5]=Cut(old,w,k,w/2,k,true);pieces[6]=Cut(old,w+w/2,k,w-w/2,k,true);
+            var old=Load("Mechanisms");int w=old.PixelWidth,k=old.PixelHeight;
+            pieces[5]=Cut(old,0,0,w/2,k,true);pieces[6]=Cut(old,w/2,0,w-w/2,k,true);
         }
         protected override void OnRender(DrawingContext d){
             var a=h.settings;if(a==null)return;
@@ -46,6 +45,76 @@ namespace ShiftLab {
                 d.PushOpacity(.23);Line(x,y,u,v,Amber,8);d.Pop();d.Pop();
             }
             switch(Key){
+                case "shapeOverview":{
+                    for(int i=0;i<4;i++){
+                        double centre=45+90*i;
+                        bool selected=o.shape==i;
+                        var ink=selected?Cyan:Brushes.LightSteelBlue;
+                        if(selected)d.DrawRoundedRectangle(Slate,new Pen(Cyan,1.4),new Rect(centre-42,23,84,124),6,6);
+                        foreach(int side in new[]{-1,1}){
+                            double x=centre+side*14,reach=i==0?0:i==2?12:20;
+                            double cut=i==3&&side<0?5:reach;
+                            Line(x,45,x,101-reach,ink,2);
+                            Line(x+side*cut,101,centre+side*36,101,ink,2);
+                            if(i==1){
+                                var curve=new StreamGeometry();
+                                using(var c=curve.Open()){
+                                    c.BeginFigure(new Point(x,101-reach),false,false);
+                                    c.QuadraticBezierTo(new Point(x,101),new Point(x+side*cut,101),true,false);
+                                }
+                                d.DrawGeometry(null,new Pen(ink,2),curve);
+                            }else if(i>1)Line(x,101-reach,x+side*cut,101,ink,2);
+                        }
+                        var label=new FormattedText(SettingHelp.ShapeNames[i].ToUpperInvariant(),CultureInfo.InvariantCulture,
+                            FlowDirection.LeftToRight,new Typeface(Display,FontStyles.Normal,FontWeights.Bold,FontStretches.Normal),15,ink,VisualTreeHelper.GetDpi(this).PixelsPerDip);
+                        d.DrawText(label,new Point(centre-label.Width/2,116));
+                    }
+                    return;
+                }
+                case "longitudinal":{
+                    Line(52,42,308,42,Cyan,2);Line(52,138,308,138,Cyan,2);
+                    for(int x=58;x<308;x+=10)Line(x,90,x+4,90,Brushes.SlateGray,1);
+                    double phase=t%3.6/1.8;
+                    double travel=Math.Max(0,1-(phase%1)*1.5);
+                    double y=90+(phase<1?-1:1)*37*travel*travel;
+                    d.DrawEllipse(null,new Pen(Cyan,1.6),new Point(180,90),12,12);
+                    d.DrawEllipse(Amber,new Pen(Brushes.White,1.6),new Point(180,y),7,7);
+                    return;
+                }
+                case "shape":{
+                    double cut=PreviewShape==0?0:PreviewShape==2?46:PreviewShape==3?69:42;
+                    foreach(int side in new[]{-1,1}){
+                        double x=180+side*53;
+                        Line(x,22,x,126-cut,Cyan,4);
+                        Line(x+side*cut,126,180+side*151,126,Cyan,4);
+                        if(PreviewShape==1){
+                            var curve=new StreamGeometry();
+                            using(var c=curve.Open()){
+                                c.BeginFigure(new Point(x,126-cut),false,false);
+                                c.QuadraticBezierTo(new Point(x,126),new Point(x+side*cut,126),true,false);
+                            }
+                            d.DrawGeometry(null,new Pen(Amber,4),curve);
+                        }else if(cut>0)Line(x,126-cut,x+side*cut,126,Amber,4);
+                        else {Line(x,105,x,126,Amber,4);Line(x,126,x+side*21,126,Amber,4);}
+                    }
+                    return;
+                }
+                case "gateWidth":{
+                    double half=29*Math.Min(o.gateWidth,DesignerGeometry.GateLimit(o.width,Layout.All[o.layout].Slots.Length/2))/100.0;
+                    for(int j=0;j<3;j++){
+                        double cx=75+106*j;
+                        Line(cx-half,135,cx+half,135,Cyan,3);
+                        foreach(int side in new[]{-1,1}){
+                            double x=cx+side*half;
+                            Line(x,135,x,45,Cyan,3);
+                            Line(x,45,cx+side*48,45,Cyan,3);
+                            Glow(x,65,x,129,pulse);
+                            Line(x,150,x,166,Amber,3);
+                        }
+                        Line(cx-half,158,cx+half,158,Amber);
+                    }
+                    return;
+                }
                 case "Profile":case "layout":{
                     // Project three translucent drawings onto parallel planes.
                     for(int layer=2;layer>=0;layer--){
@@ -122,27 +191,6 @@ namespace ShiftLab {
                     if(h.visibilityState==11)Line(228,56,326,146,Amber,4);
                     return;
                 }
-                case "shape":
-                    for(int j=0;j<4;j++){
-                        double x=46+j*90,r=j==3?19:j==0?0:10;
-                        Brush pen=j==(Preview>=0?Preview:o.shape)?Cyan:Brushes.CadetBlue;
-                        Line(x-16,42,x+16,42,pen);
-                        foreach(int sign in new[]{-1,1}){
-                            double u=x+sign*16;
-                            Line(u,42,u,115-r,pen);
-                            for(int i=0;i<12;i++){
-                                Point P(double f)=>j==1?new Point(u+sign*r*(1-Math.Cos(f*1.5708)),115-r+r*Math.Sin(f*1.5708)):
-                                    new Point(u+sign*r*f,115-r+r*f);
-                                d.DrawLine(new Pen(pen,2),P(i/12.0),P((i+1)/12.0));
-                            }
-                            Line(u+sign*r,115,x+sign*41,115,pen);
-                        }
-                        var label=new FormattedText(ShapeNames[j],CultureInfo.InvariantCulture,
-                            FlowDirection.LeftToRight,new Typeface(Body,FontStyles.Normal,FontWeights.Normal,FontStretches.Normal),12,pen,VisualTreeHelper.GetDpi(this).PixelsPerDip);
-                        d.DrawText(label,new Point(x-label.Width/2,130));
-                        if(j==(Preview>=0?Preview:o.shape))Glow(x-36,153,x+36,153,pulse);
-                    }
-                    return;
                 case "damper":
                     double head=147+wave*26;
                     Part(0,-3,34,266,115);
@@ -351,14 +399,9 @@ namespace ShiftLab {
                         }else Line(x,90,x,y,Key=="depth"&&"34".Contains(layout.Slots[j].ToString())?Amber:Cyan,3);
                         d.DrawEllipse(Night,new Pen(Cyan,2),new Point(x,y),5,5);
                     }
-                    if(Key=="wall"&&layout.Wall!=0){
-                        double wall=layout.Wall>0?304-.4*stride:60+.4*stride;
-                        Line(wall,68,wall,112,Amber,3);Line(wall+5,72,wall+5,108,Amber,2);
-                        d.DrawEllipse(Cyan,new Pen(Brushes.White,2),new Point(wall+layout.Wall*wave*28,90),7,7);return;
-                    }
-                    bool vertical=Key=="longitudinal"||Key=="depth";
+                    bool vertical=Key=="depth";
                     double home=60+stride*(layout.Slots.IndexOf('3')/2);
-                    d.DrawEllipse(Cyan,new Pen(Brushes.White,2),vertical?new Point(home,90+wave*45):new Point(182+wave*100,90),7,7);
+                    d.DrawEllipse(Cyan,new Pen(Brushes.White,2),(Key=="reverseSpeed"||Key=="reverseLock")?new Point(home,90):vertical?new Point(home,90+wave*45):new Point(182+wave*100,90),7,7);
                     return;
             }
         }

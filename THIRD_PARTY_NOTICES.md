@@ -10,7 +10,7 @@ Copyright © 2024–2026 Ken Monteith. [Source revision 361c6740](https://github
 **giantorth and contributors · [AZOM](https://github.com/giantorth/AZOM)**  
 GPL version 3. The keyboard routing and RPM vibration work came through our own experimental branch of AZOM. That branch is part of this project's development history. See Plugin/BonusGearKeyboardRouter.cs, BonusTelemetryVibration.cs and Host.cs. No separate AZOM installation is required.
 
-**Changes by the ShiftLab AB9 project, 13–20 December 2026.** Adapted these components for an in-process SimHub plugin with a native DirectInput worker. Added guided engagement and recovery, modified torque retention and clutch entry, shape-dependent assistance, telemetry and keyboard routing, profile handling, monitoring, visibility helpers and offline regression tests. The source package records the development history and release changes.
+**Changes by the ShiftLab AB9 project, 13–27 December 2026.** Adapted these components for an in-process SimHub plugin with a native DirectInput worker. Added guided engagement and recovery, modified torque retention and clutch entry, shape-dependent assistance, telemetry and keyboard routing, profile handling, monitoring, visibility helpers and offline regression tests. The source package records the development history and release changes.
 
 ## Research credit
 
@@ -23,4 +23,4 @@ The Windows build uses SimHub interfaces from a separately installed copy. SimHu
 
 ## Fonts
 
-See the Barlow Condensed, DM Mono, Inter and Space Grotesk licence files in Notices.
+See the Barlow Condensed and DM Mono licence files in Notices.

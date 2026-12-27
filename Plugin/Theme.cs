@@ -54,7 +54,7 @@ namespace ShiftLab {
         logoText.Inlines.Add("SHIFTLAB ");
         logoText.Inlines.Add(new System.Windows.Documents.Run("AB9"){Foreground=Cyan});
         bar.Children.Add(logoText);
-        bar.Children.Add(new TextBlock{Text=ReleaseCheck.Installed.ToString(2),Foreground=Brushes.LightSlateGray,FontFamily=Display,FontSize=13,Margin=new Thickness(8,5,12,0),VerticalAlignment=VerticalAlignment.Center});
+        bar.Children.Add(new TextBlock{Text=ReleaseCheck.DisplayVersion,Foreground=Brushes.LightSlateGray,FontFamily=Display,FontSize=13,Margin=new Thickness(8,5,12,0),VerticalAlignment=VerticalAlignment.Center});
     }
     static void StyleButton(Button b,Brush color=null){
         b.FontFamily=Display;b.FontWeight=FontWeights.Bold;b.FontSize=16;

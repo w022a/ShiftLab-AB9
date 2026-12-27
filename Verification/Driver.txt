@@ -1,6 +1,7 @@
 PASS scaled asymmetric spring, saturation, vibration and pushback preserve geometry and timing
 PASS original guide gain timing, master limit and progress reset
-PASS neutral channel adjusts during active output without reopening
+PASS live neutral adjustment and return to reference without re-engagement
+PASS live gate width and fixed reference neutral clearance
 PASS live H-pattern gain 1/100/1/50/100/5 reaches all allocated channels via software scaling
 PASS shortening throw mid-stroke emits no gear until new stroke after centre
 PASS live sequential gain 1/100/1/50/100/5 reaches all allocated channels via software scaling
@@ -9,19 +10,25 @@ PASS grind range guard and 30 Hz default
 PASS physical disconnection classified separately from transient loss
 PASS monitoring skips reset and onboard configuration
 PASS AB9 input only vs absent or different controller, no acquisition or motor start
+PASS silent engine parked past expiry and immediate same-strength restart
 PASS state-only axes and RPM 20 ms coalescing, immediate silence and mixed expiry durations
-PASS gain-scaled edge output and no mechanical resistance switching across four divider boundaries
+PASS grind and pushback start together twice, stop immediately on release
+PASS gain-scaled edge output and reference ramp across four divider boundaries
 PASS SlStep holds second on lateral travel, divider blocks gear output in both directions
 PASS SlStep retains 5 through lateral and depth rebound and accepts 6 after one neutral sample
 PASS SlStep seated fifth through full sweep with lock off, raw X and normal 5 to 6
 PASS 4/5/6+R lock signals, gear results and raw axes through SlStep
 PASS SlStep 6+R high-speed 4 to 5 and 6, raw coordinates, unchanged channel count, reverse restored
 PASS seated Y tolerance, strict lateral, gear, neutral and unseated checks
+PASS unpowered busy reopen classified separately from loss during driving
 PASS same identity guided reopen, refusal of wrong identity or direct start
+PASS R+4 60207/29411 replay, retry after double stop proof, movement, missing proof, no progress and repeated stall guards
+PASS status-only actuator fault detected at next 1000 ms check, no automatic restart
 PASS one staggered startup read per effect
-PASS zero steady-state effect checks and 26 device checks in 4 seconds, no routine effect batches
-PASS 9 channels, 54 renewal starts in 4000 simulated ms
-PASS interval 141/249/250/297/499/500/550/1000 ms, movement, playback loss, device loss and expiry
+PASS zero steady-state effect checks and 4 device checks in 4 seconds, no routine effect batches
+PASS 9 allocated channels, 12 passive renewal starts in 4000 simulated ms
+PASS all three H springs started once and explicitly stopped
+PASS interval 141/249/250/297/499/500/550/600/700/800/900/1000 ms, movement, playback loss, device loss and expiry
 PASS step diagnostics expose both counters without resetting them
 PASS 207/917 replay same coarse tick, 0/309 us trip, 310/1000/5000 us accepted
 PASS motion resets quiet window, no early Start, fresh guide reference and overspeed trip
@@ -44,13 +51,16 @@ PASS observed boundary abort guide deviated - left neutral channel phase 3 xy 21
 PASS observed boundary abort guide deviated - left neutral channel phase 3 xy 21277,28066 target 21845,32767 originX 21277 best 568 support 40/100%
 PASS excess handover drift and sustained out-of-window position abort
 PASS handover rejects drift, status error and silent spring, accepts explicit Stop
-PASS continuous motion cancels after five seconds with no force starts
+PASS deadline before guide and original five-second mode switch timeout
+PASS continuous motion cancels after ten seconds with no force starts
 PASS original guide spring and initial DirectInput gain
 PASS ordinary engage has no extra wait and reports guide deviation reason
 PASS stationary guide at gain 1 caps and aborts with position diagnostics
 PASS stationary guide at gain 100 caps and aborts with position diagnostics
 PASS 531 ms recovery without unacquiring, abort on movement, lost playback, device loss, repeated delay, expiry, 1000 ms, STOP and lost access
-PASS 533 ms stall, nine forced writes, gain capped at 3%, ramp restoration, cache and per-effect diagnostics
+PASS per-step peak distinguishes injected Poll and device status delays and resets on next tick
+PASS 533 ms stall, six active writes, gain capped at 3%, ramp restoration, cache and per-effect diagnostics
+PASS only transient access conflicts allow retry before stop proof, no motor starts
 PASS invalid effect, reject changed identity and missing second stop, verified release with no motor start
 PASS invalid start still requires independent proof when individual stop succeeds
 PASS failed device-wide stop or release blocks reactivation in both shutdown and verification

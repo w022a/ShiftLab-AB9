@@ -1,4 +1,4 @@
-// Experimental output-only adapter. Does not energize the AB9.
+// Keyboard output adapter. Does not energize the AB9.
 // Foreground game output uses the dedicated virtual-key path only.
 using System;
 using ShiftLab;

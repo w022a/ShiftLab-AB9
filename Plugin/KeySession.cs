@@ -9,6 +9,17 @@ namespace ShiftLab {
     int savedPhysical,savedLogical;
     long resumeAt;
     internal KeySession(BonusGearKeyboardRouter r){router=r;}
+    // Called under the sender lock on the force worker. Never replay a held
+    // gear or sequential stroke with a replacement key on save.
+    internal void ApplyBindings(KeyMap next){
+        if(next==null||ReferenceEquals(router.Map,next))return;
+        bool changed=!System.Linq.Enumerable.SequenceEqual(router.Map.Codes,next.Codes);
+        if(changed){
+            router.Enable(); // flush old output and wait for physical neutral
+            savedPhysical=savedLogical=0;
+        }
+        router.Map=next;
+    }
     internal string Status=>state==State.Away?"waiting for foreground game":state==State.Paused?"paused":
         state==State.Menu?"menu • "+router.OutputState:savedLogical!=0?"resuming":router.OutputState;
     internal void Update(uint pid,State next,long now,bool seq,int gear,bool neutral,double speed,bool valid,

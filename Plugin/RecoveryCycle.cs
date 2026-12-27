@@ -1,9 +1,18 @@
 namespace ShiftLab {
  // A new object per manually started session. Never persisted across restarts.
  internal sealed class RecoveryCycle {
-    internal bool active, retry;
+    internal bool active, retry,nearRetry;
+    internal const int NearTarget=5;
+    internal bool AllowGuide(int kind,int release){
+        return kind==NearTarget && release==4 && !nearRetry;
+    }
     internal int count;
-    internal long interrupted;
+    internal const int WindowMs=30000;
+    internal long interrupted=-1;
+    internal bool busyAcquire;
+    internal void BeginLoss(long now){if(interrupted<0)interrupted=now;}
+    internal long Deadline=>interrupted+WindowMs;
+    internal static int Backoff(int attempt)=>attempt==1?1000:attempt==2?2000:5000;
     internal string cause="";
     // A brief successful reopen must not erase recent attempts.
     readonly System.Collections.Generic.Queue<long> attempts=new System.Collections.Generic.Queue<long>();
@@ -14,17 +23,19 @@ namespace ShiftLab {
         return true;
     }
     internal void Running(){
-        active=true;count=0;interrupted=0;
+        active=true;nearRetry=false;count=0;interrupted=-1;busyAcquire=false;
     }
     internal static bool Eligible(bool enabled,bool active,int kind,bool released,bool stop,bool fault){
-        return enabled&&active&&(kind==1||kind==3)&&released&&!stop&&!fault;
+        return enabled&&(kind==NearTarget||(active&&(kind==1||kind==3||kind==4)))&&released&&!stop&&!fault;
     }
-    internal static bool MonitorOnly(bool input,int kind,bool released,bool unsafeState)=>
-        released&&!unsafeState&&(kind==2||input&&kind==1);
+    // Only guided restart depends on retry kind. A released native fault can
+    // return to the ordinary input-only probe even when no restart is eligible.
+    internal static bool MonitorOnly(bool nativeFailure,bool watchdogStop,bool released,bool unsafeState)=>
+        (nativeFailure||watchdogStop)&&released&&!unsafeState;
     internal int Next(long now){
-        if(count==0)interrupted=now;
+        BeginLoss(now);
         count++;
-        return count==1?1000:count==2?2000:5000;
+        return Backoff(count);
     }
  }
 }

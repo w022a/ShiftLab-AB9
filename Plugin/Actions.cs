@@ -180,17 +180,28 @@ namespace ShiftLab {
             DriverEvents.Record("button queued on input worker");
         }
     }
-    bool VerifyRelease(IntPtr hwnd){
-        DriverEvents.Record("fresh stop verification requested");
+    bool VerifyRelease(IntPtr hwnd,bool automatic=false,long deadline=0){
+        if(automatic&&deadline==0)deadline=clock.ElapsedMilliseconds+RecoveryCycle.WindowMs;
         int rc=0;
-        try{rc=SlRecover(hwnd);}catch(Exception e){status=e.Message;}
-        try{DriverEvents.Record("verification result "+rc+" • "+Error());}catch{}
+        for(int attempt=1;;attempt++){
+            if(ended)return false;
+            if(attempt>1&&(clock.ElapsedMilliseconds>=deadline||cancel||stalled||blocked||visibilityBusy||visibilityUnsafe))break;
+            try{rc=SlRecover(hwnd);}catch(Exception e){rc=0;DriverEvents.Record("Verification failed • "+e.Message);}
+            try{DriverEvents.Record($"stop verification {attempt} • result {rc} • "+Error());}catch{}
+            // Only retry a busy acquisition. No retry for a changed device,
+            // missing stop confirmation or an error after acquiring the base.
+            if(rc!=3||!automatic||clock.ElapsedMilliseconds>=deadline||cancel||stalled||blocked)break;
+            status=$"AB9 busy • retrying stop verification ({attempt+1}) • Toggle or STOP cancels restart";
+            long until=Math.Min(deadline,clock.ElapsedMilliseconds+RecoveryCycle.Backoff(attempt));
+            while(clock.ElapsedMilliseconds<until&&!ended&&!cancel&&!stalled&&!blocked)WaitForRetry();
+            if(cancel||stalled||blocked)break;
+        }
         if(rc!=1)try{lastFault+="\nLast verification • "+Error();}catch{}
         if(rc==1){
             Interlocked.Exchange(ref claimed,0);
             status="Driver reports stopped • returning to monitoring. Press again to engage.";
             resetNeeded=false;recovering=false;
-        }else if(rc==2){
+        }else if(rc==2||rc==3){
             status="Stop unconfirmed • cut power and investigate. Reset or Toggle can only verify release.";
         }else{
             blocked=true;recovering=false;status="Release verification failed.";

@@ -15,7 +15,7 @@ namespace ShiftLab {
         static readonly Brush ink=Paint(16,31,47), rail=Paint(189,207,221), soft=Paint(143,166,187),
            aqua=Paint(65,236,202),red=Paint(255,102,121),blue=Paint(96,166,255),well=Paint(40,61,80);
         static Brush Paint(byte r,byte g,byte b){var p=new SolidColorBrush(Color.FromRgb(r,g,b));p.Freeze();return p;}
-        public Diagram(Host host){h=host;Width=816;Height=480;}
+        public Diagram(Host host){h=host;Width=816;Height=510;}
         public string FocusId="";
         protected override void OnRender(DrawingContext d){
             void Line(double x,double y,double a,double b,Brush color,double thick=1){
@@ -50,7 +50,7 @@ namespace ShiftLab {
             string depthKey=seq?"seqThrow":"depth";
             double depthAxis=seq?ThrowX:DepthX;
             void Stops(double x,double y,double a,double b,bool across){
-                bool lit=id==(across?"width":depthKey);
+                bool lit=id==(across?(y==PositionY?"width":"gateWidth"):depthKey);
                 d.PushOpacity(lit?.95:.4);
                 Line(x,y,a,b,lit?Cyan:soft,2);
                 d.Pop();
@@ -88,7 +88,9 @@ namespace ShiftLab {
             }else{
                 double band=164*o.channel*.01,det=164*o.depth*.01*(1-o.size*.01),grind=164*Math.Max(o.channel,o.zone)*.01;
                 int columns=pattern.Slots.Length/2;
-                double dx=w/(columns-1),half=HalfSlot(o.width,columns);
+                double dx=w/(columns-1),half=HalfSlot(o.width,columns,o.gateWidth);
+                double second=SecondGate(pattern,o.width,o.position);
+                Stops(second-half,GateY(o.depth),second+half,GateY(o.depth),true);
                 bool locked=Layout.HasLock(o.layout)&&limit==1;
                 if(Layout.HasLock(o.layout)&&limit!=0)Label(locked?"R LOCKED":"R PENDING",581,104,locked?red:Brushes.Orange,15);
                 bool previewLock=Layout.HasLock(o.layout)&&Hit("reverseLock","reverseSpeed");
@@ -107,15 +109,33 @@ namespace ShiftLab {
                                 int col=sign<0?j:columns-1-j;
                                 if(pattern.Slots[col*2+(sign<0?0:1)]=='X')continue;
                                 double x=left+dx*col,dir=-sign;
-                                double bevel=Math.Min((dx-2*r)*.4,o.shape==0?0:o.shape==3?19:10);
-                                void Bend(double a,double y,double u,double v){
-                                    if(o.shape==1)c.QuadraticBezierTo(new Point(a,y),new Point(u,v),true,false);
-                                    else Edge(u,v);
+                                int Face(int neighbour){
+                                    int pair=Math.Max(col,neighbour);
+                                    if(neighbour<0||neighbour>=columns||(pattern.Wall<0&&pair==1)||(pattern.Wall>0&&pair==columns-1))return 1;
+                                    int row=sign<0?0:1;
+                                    return char.IsDigit(pattern.Slots[2*col+row])&&char.IsDigit(pattern.Slots[2*neighbour+row])?o.shape:1;
+                                }
+                                void Corner(int shape,double edge,bool entering){
+                                    double cut=shape==1?Math.Min((dx-2*r)*.4,10):
+                                        shape==0?0:(dx-2*half)*(shape==2?.30:.45);
+                                    double reach=shape>=2?Math.Min(cut*Range*2/TrackWidth,Math.Max(0,det-band)):cut;
+                                    if(shape==3&&active&&s.sample.phase==0&&s.sample.sourceSlot>=0&&s.sample.crossPercent>50){
+                                        int straight=s.sample.sourceSlot^1,row=sign<0?0:1;
+                                        int neighbour=col+(entering?sign:-sign);
+                                        double shift=(dx-2*half)*(s.sample.crossPercent*.01-.5);
+                                        if(2*col+row==straight)cut-=shift;
+                                        else if(2*neighbour+row==straight)cut+=shift;
+                                    }
+                                    double outside=edge+(entering?-dir:dir)*cut,inside=channel+sign*reach;
+                                    Edge(entering?outside:edge,entering?channel:inside);
+                                    var endPoint=new Point(entering?edge:outside,entering?inside:channel);
+                                    if(shape==1)c.QuadraticBezierTo(new Point(edge,channel),endPoint,true,false);
+                                    else if(cut>0)Edge(endPoint.X,endPoint.Y);
                                 }
                                 double enter=x-dir*r,exit=x+dir*r;
-                                if(j>0){Edge(enter-dir*bevel,channel);Bend(enter,channel,enter,channel+sign*bevel);}
+                                if(j>0)Corner(Face(col+sign),enter,true);
                                 Edge(enter,end);Edge(exit,end);
-                                if(j<columns-1){Edge(exit,channel+sign*bevel);Bend(exit,channel,exit+dir*bevel,channel);}
+                                if(j<columns-1)Corner(Face(col-sign),exit,false);
                             }
                             Edge(sign<0?left+w+r:left-r,channel);
                             Edge(sign<0?left+w+r:left-r,mid-sign*b);
@@ -145,7 +165,7 @@ namespace ShiftLab {
                     Line(x-half,mid+sign*det,x+half,mid+sign*det,blue,hold?4:1.5);
                     if(setup.o.grind>0||showGrind)Line(x-half,mid+sign*grind,x+half,mid+sign*grind,red,showGrind?4:1);
                     if(!hold&&!showGrind)d.Pop();
-                    if(slot=='R'&&Hit("speed","wall"))Line(x,mid,x,end,Brushes.Orange,2+4*pulse);
+                    if(slot=='R'&&id=="speed")Line(x,mid,x,end,Brushes.Orange,2+4*pulse);
                     if(hold){
                         double y=mid+sign*det;
                         if(Hit("retention","torque","load")){
@@ -170,7 +190,7 @@ namespace ShiftLab {
                 }
                 if(pattern.Wall!=0){
                     double x=(pattern.Wall<0?left:left+w)-pattern.Wall*dx*.4;
-                    Line(x,mid-18,x,mid+18,Brushes.Orange,id=="wall"?4+3*pulse:3);
+                    Line(x,mid-18,x,mid+18,Brushes.Orange,3);
                     Line(x-pattern.Wall*6,mid-13,x-pattern.Wall*6,mid+13,Brushes.Orange,2);
                 }
                 void Measure(double x,double y,double a,double b,string key){
@@ -179,13 +199,13 @@ namespace ShiftLab {
                     Arrow(x,y,a,b,color);Arrow(a,b,x,y,color);
                     d.Pop();
                 }
-                double first=OuterEdge(o.width,o.position,columns,-1);
-                double last=OuterEdge(o.width,o.position,columns,1);
+                double first=OuterEdge(o.width,o.position,columns,-1,o.gateWidth);
+                double last=OuterEdge(o.width,o.position,columns,1,o.gateWidth);
                 if(o.width<100){
                     var extension=new Pen(soft,1.6){DashStyle=DashStyles.Dot};
                     d.PushOpacity(Hit("position","width")?.9:.55);
-                    d.DrawLine(extension,new Point(OuterEdge(100,50,columns,-1),PositionY),new Point(first,PositionY));
-                    d.DrawLine(extension,new Point(last,PositionY),new Point(OuterEdge(100,50,columns,1),PositionY));
+                    d.DrawLine(extension,new Point(OuterEdge(100,50,columns,-1,o.gateWidth),PositionY),new Point(first,PositionY));
+                    d.DrawLine(extension,new Point(last,PositionY),new Point(OuterEdge(100,50,columns,1,o.gateWidth),PositionY));
                     d.Pop();
                 }
                 Stops(first,PositionY,last,PositionY,true);
@@ -220,11 +240,12 @@ namespace ShiftLab {
                     Line(origin,top,origin,bottom,Amber,2);
                     Arrow(home,top+35,home,top+22-12*pulse,Cyan);
                     Arrow(home,bottom-35,home,bottom-22+12*pulse,Cyan);
-                }else if(Hit("centre","shape","longitudinal")){
+                }else if(Hit("centre","longitudinal")){
                     bool vertical=id=="longitudinal";
                     foreach(int sign in new[]{-1,1}){
                         double off=sign*(25+10*pulse);
-                        Arrow(home+(vertical?0:off),mid+(vertical?off:0),home,mid,aqua);
+                        double tip=sign*15;
+                        Arrow(home+(vertical?0:off),mid+(vertical?off:0),home+(vertical?0:tip),mid+(vertical?tip:0),aqua);
                     }
                 }
                 bool editing=id=="xTrim";
@@ -252,7 +273,7 @@ namespace ShiftLab {
                 double seconds=h.clock.ElapsedMilliseconds*.001;
                 double phase=seconds*2*Math.PI*(1+setup.frequency*.022);
                 double amplitude=1+o.rpm*.055;
-                var echo=new Point(lever.X,lever.Y+amplitude*Math.Sin(phase));
+                var echo=new Point(lever.X+amplitude*Math.Sin(phase),lever.Y);
                 d.PushOpacity(.55+.4*pulse);
                 d.DrawEllipse(null,new Pen(Amber,2){DashStyle=DashStyles.Dot},lever,23,23);
                 d.DrawEllipse(null,new Pen(Amber,1.6),echo,15,15);

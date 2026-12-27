@@ -2,7 +2,7 @@
 
 **[Watch the ShiftLab AB9 introduction on YouTube](https://youtu.be/2bC125jg7LM)**
 
-**[Download ShiftLab AB9 0.97 for Windows x86](https://github.com/w022a/ShiftLab-AB9/releases/tag/v0.97)** · [Installation and first drive](COMMUNITY-SETUP.md) · [Compatibility](#compatibility) · [Acknowledgements](#acknowledgements)
+**[Download ShiftLab AB9 1.21 for Windows x86](https://github.com/w022a/ShiftLab-AB9/releases/tag/v1.21)** · [Installation and first drive](COMMUNITY-SETUP.md) · [What’s new](#changes-in-121-since-097) · [Tuning](TUNING.md) · [Compatibility](#compatibility) · [Acknowledgements](#acknowledgements)
 
 **[Report a bug](https://github.com/w022a/ShiftLab-AB9/issues/new?template=bug.md)** · **[Request a feature](https://github.com/w022a/ShiftLab-AB9/issues/new?template=feature.md)** · [View existing issues](https://github.com/w022a/ShiftLab-AB9/issues) · **[Research findings](docs/Research.md)**
 
@@ -102,6 +102,22 @@ See the [full credits and licence notices](THIRD_PARTY_NOTICES.md) for source re
 
 ---
 
+## Changes in 1.21 since 0.97
+
+- **Cleaner shifts into fifth.** On 6+R, a quick fourth-to-fifth shift can finish in fifth even if you push past the rail towards the empty corner. Keep light outward pressure on the lever to slide between fifth and sixth. Layouts with reverse on the left get the same guidance between first and second.
+- **More control over the gate.** Adjust Gate Width from 80% to 120% without moving the gear centres. Set Neutral Zone independently of pattern width. Choose Standard, Round, Angled or Dynamic entrances. Dynamic adjusts the divider tips based on the gear you just left.
+- **Reverse and recovery.** To select reverse on a dedicated outer column, move sideways through neutral from the driving gears, then enter R. A stale speed lock can clear after game exit and a return to neutral. A near-centre stall can trigger one automatic retry after ShiftLab verifies that the same base has stopped.
+- **Lower DirectInput traffic.** Routine force-feedback health checks run once per second. The active polling interval is unchanged. Delayed updates now log the slowest timed call in `driver.log`.
+- **Smaller plugin and corrected preview.** The engine vibration preview moves left and right around the measured lever position. Unused fonts and artwork have been removed.
+
+**Upgrading from 0.97?** Stop forces, confirm release and close the game and SimHub completely, including the tray icon. Back up your installed files and `%LOCALAPPDATA%\ShiftLab`. Extract the Windows ZIP and run `CHECK_WINDOWS.cmd`. Copy the **entire contents of `Install-x86`** beside `SimHubWPF.exe`, including **both DLLs** and both subfolders. Reopen SimHub and check for **1.21**.
+
+**Trying the new defaults.** Save your current tuning under a separate name. With forces off, choose **Default → Load**. The new H-pattern preset uses Dynamic entrances, 100% gate width, 35% neutral zone, 45% grind point, 30% damper, 35% lateral strength, 20% shift resistance and 50% detent strength. Gear retention is 60%, throttle influence is 40% and engine vibration strength is 20%.
+
+Named 0.97 profiles load with Round entrances and 100% gate width. Their previously linked neutral zone becomes a fixed value. Keep a backup for rollback because 0.97 cannot read profiles saved in 1.21.
+
+See the [tuning guide](TUNING.md) and [visibility and recovery instructions](COMMUNITY-SETUP.md#visibility-and-recovery).
+
 ## Changes in 0.97 since 0.92
 
 - Drag either end of **Total Width** to resize the gearbox symmetrically until a travel limit is reached. Drag the centre dot to reposition it. Dotted guides show unused travel.
@@ -151,7 +167,7 @@ The higher displayed number reflects the new scale. Existing settings convert au
 
 ## First drive
 
-Use the 0.97 Windows x86 release ZIP for 32-bit SimHub on 64-bit Windows. Read the [installation and first-drive guide](COMMUNITY-SETUP.md) before enabling output. SimHub is installed separately. Use one AB9 in Flight Simulation mode and disable other controllers that drive its forces.
+Use the 1.21 Windows x86 release ZIP for 32-bit SimHub on 64-bit Windows. Read the [installation and first-drive guide](COMMUNITY-SETUP.md) before enabling output. SimHub is installed separately. Use one AB9 in Flight Simulation mode and disable other controllers that drive its forces.
 
 **Keep the lever path clear and the power cutoff accessible.** Guided starts, mode changes and automatic recovery can move the lever. Test at low gain while stationary. If shutdown is unconfirmed, cut power and investigate.
 
