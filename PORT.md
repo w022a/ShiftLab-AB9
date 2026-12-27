@@ -4,6 +4,12 @@ This is a new SimHub plugin. Source adapted on 13 December 2026 from Ken Monteit
 
 Shift Lab replaces the BonusFFB Qt application, vJoy output and external telemetry connection with an in-process SimHub plugin, WPF monitor, direct key routing and a native DirectInput worker. The native slot, guard, shifter and sequential logic derives from BonusFFB. The keyboard and telemetry-driven vibration code draws on the supplied [AZOM](https://github.com/giantorth/AZOM) development tree. The source review identified no copied Gugic plugin code. This is a limited provenance review.
 
+## 1.22 engineering notes
+
+SlReopen and SlResume now use a common passive wait until stability or deadline. The automatic path inherits the remaining recovery budget. Native timeout diagnostics include stability reset count and peak axis deviation from the current rest reference. The powered guide and ABI 200 are unchanged.
+
+The native DLL is identical to the hardware-tested recovery candidate. The managed DLL uses the 1.21 binary with updated version metadata and module ID. Verification/Driver.txt includes simulated motion for 12 seconds followed by settling, cancellation and expiry on each path. Verification/Defaults.txt covers the updated assembly. Visual.txt records the earlier 1.21 comparison.
+
 ## 1.21 engineering notes
 
 The matched pair uses native ABI 200. The new SlStepPeak export reports the longest timed call of the latest step. The per-step maximum is independent of the rolling monitor. Routine device health checks use 1000 ms. Startup, guidance, stall revalidation and stop proof remain separate. Inactive-axis offsets are ignored only for comparison in the steady spring filter. The last transmitted payload remains authoritative.

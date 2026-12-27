@@ -51,8 +51,8 @@ PASS observed boundary abort guide deviated - left neutral channel phase 3 xy 21
 PASS observed boundary abort guide deviated - left neutral channel phase 3 xy 21277,28066 target 21845,32767 originX 21277 best 568 support 40/100%
 PASS excess handover drift and sustained out-of-window position abort
 PASS handover rejects drift, status error and silent spring, accepts explicit Stop
-PASS deadline before guide and original five-second mode switch timeout
-PASS continuous motion cancels after ten seconds with no force starts
+PASS layout switch passive 12s then 500ms quiet, deadline and cancellation
+PASS automatic recovery passive 12s then 500ms quiet, deadline and cancellation
 PASS original guide spring and initial DirectInput gain
 PASS ordinary engage has no extra wait and reports guide deviation reason
 PASS stationary guide at gain 1 caps and aborts with position diagnostics

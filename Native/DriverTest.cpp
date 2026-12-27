@@ -572,19 +572,33 @@ int main(){
  o.layout=0;open();assert(SlClose()==1);o.assist=1;
  assert(SlResume(1,&o,300)==1);int quietStarts=starts;
  for(int i=0;i<100&&dev;i++){int rc=step();assert(!rc||s.phase==4);}
- assert(!dev&&stage=="recovery window elapsed"&&starts==quietStarts);SlClose();
- assert(SlReopen(1,&o)==1);
- for(int i=0;i<1249;i++){axisY=32767+400*(i%2);assert(step()==1&&s.phase==4);}
- assert(step()==0&&stage=="recovery lever still moving"&&starts==quietStarts);SlClose();
- std::cout<<"PASS deadline before guide and original five-second mode switch timeout\n";
- assert(SlResume(1,&o,30000)==1);
- for(int i=0;i<2499;i++){
-   axisY=32767+400*(i%2);
-   assert(step()==1&&s.phase==4&&starts==quietStarts);
+ assert(!dev&&stage.find("recovery window elapsed")==0&&starts==quietStarts);SlClose();
+ for(bool automatic:{false,true}){
+   for(int scenario:{0,1,2}){
+     axisY=32767;
+     assert((automatic?SlResume(1,&o,28000):SlReopen(1,&o))==1);
+     quietStarts=starts;
+     auto deadline=recoveryEnd;
+     for(int i=0;i<3000;i++){
+       axisY=32767+400*(i%2);
+       assert(step()==1&&s.phase==4&&starts==quietStarts&&recoveryEnd==deadline);
+     }
+     if(scenario==0){
+       for(int i=0;i<124;i++)assert(step()==1&&s.phase==4&&starts==quietStarts);
+       assert(step()==1&&s.phase!=4&&starts>quietStarts);
+     }else if(scenario==1){
+       for(int i=0;i<5000&&dev;i++){
+         axisY=32767+400*(i%2);
+         int result=step();assert(!result||s.phase==4);
+       }
+       assert(!dev&&starts==quietStarts&&stage.find("recovery window elapsed")==0);
+       assert(stage.find("peak axis delta 400")!=std::string::npos&&SlRetryKind()==0);
+     }else assert(starts==quietStarts);
+     SlClose();assert(!dev&&!assist);
+   }
+   std::cout<<"PASS "<<(automatic?"automatic recovery":"layout switch")<<" passive 12s then 500ms quiet, deadline and cancellation\n";
  }
- assert(step()==0&&stage.find("lever still moving")!=std::string::npos&&starts==quietStarts);
- SlClose();o.assist=0;
- std::cout<<"PASS continuous motion cancels after ten seconds with no force starts\n";
+ axisY=32767;o.assist=0;
  open();assert(SlClose()==1);o.assist=1;
  assert(SlOpen(1,&o)==1);assert(step()==1&&s.phase==1);
  assert(assist&&assist->actualGain==200&&assist->coeff==10000&&assist->sat==10000);

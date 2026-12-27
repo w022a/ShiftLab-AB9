@@ -1,4 +1,4 @@
-# ShiftLab AB9 1.21 · Setup and recovery
+# ShiftLab AB9 1.22 · Setup and recovery
 
 Use the complete extracted package. See [Start here](START-HERE.md) for the short upgrade checklist and [Tuning](TUNING.md) for the force settings.
 
@@ -36,7 +36,7 @@ AB9Visibility/
 ShiftLab-Licences/
 ```
 
-4. Start SimHub and enable **ShiftLab AB9** if prompted. Open the page. Check for **1.21** and **Monitoring**. If upgrading, previous settings can include high gain. Check the gain even if the profile list says Default.
+4. Start SimHub and enable **ShiftLab AB9** if prompted. Open the page. Check for **1.22** and **Monitoring**. If upgrading, previous settings can include high gain. Check the gain even if the profile list says Default.
 5. Leave DirectInput visibility as it is for a normal installation. Hiding is optional and can persist across applications. Read [Visibility and recovery](#visibility-and-recovery) before enabling it.
 
 ## Choosing a pattern
@@ -83,7 +83,7 @@ In practice, confirm that SimHub sees the game and that the pedal bars move in t
 
 In SimHub **Controls and events**, bind a spare button to `ShiftLab.ToggleSequential` on a single press with repeat disabled. Press once for Sequential and again to return to the last H-pattern selected. If there is no previous H-pattern, the fallback is 6+R. This changes only the layout. Check the gain and game bindings for both modes.
 
-Test while stationary at low gain with the lever path clear. With forces active, the button releases the held key and stops output, then changes layout and waits for 500 ms of stillness on the same AB9 before automatically centring and engaging without a prompt. Keep the lever clear during the pause. If movement continues for five seconds, output stays off. The lever can move even if you started in gear. Wait for centring to finish. In monitoring, the same button changes layout with forces off.
+Test while stationary at low gain with the lever path clear. With forces active, the button releases the held key and stops output, then changes layout and waits for 500 ms of stillness on the same AB9 before automatically centring and engaging without a prompt. Keep the lever clear during the pause. Centring can start at any point within 30 seconds. Stop Forces cancels the wait. If the lever never settles, output stays off. The lever can move even if you started in gear. Wait for centring to finish. In monitoring, the same button changes layout with forces off.
 
 Stop Forces cancels a pending restart. A late request or unconfirmed release prevents the restart. Check the status before trying again. Never retry through a stop warning.
 
@@ -102,7 +102,7 @@ To restore visibility, close games, stop output and choose **Restore AB9 visibil
 | Symptom | What to do |
 |---|---|
 | No monitoring | Check power, USB, Flight Simulation mode and DirectInput. Input-only monitoring normally retries when the device becomes available. |
-| Temporary loss of game or driver access | Keep clear. After confirmed release, an eligible active session can retry the same base for up to 30 seconds and automatically begin guided centring. Stop Forces cancels recovery. |
+| Temporary loss of game or driver access | Keep clear. After confirmed release, an eligible active session can retry the same base for up to 30 seconds. Guided centring needs 500 ms of stability within the remaining time. Stop Forces cancels recovery. |
 | Near-target stall | A single guided retry may follow movement towards home, two stop confirmations and a stable near-centre position on the same device. Keep clear. Stop cancels. |
 | Device disconnected, watchdog stop or other centring failure | Expect forces to remain off. After release is verified, wait for monitoring and check the cause before starting manually. |
 | Stop or release unconfirmed | Cut power. Resolve the fault before resuming. Do not repeatedly press Start. |

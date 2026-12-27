@@ -7,7 +7,7 @@ class Check{
  var load=t.GetMethod("Load",flags);
  var d=(Dictionary<string,int>)load.Invoke(o,new object[]{"Default"});
  Console.WriteLine(a.GetName().Version+" "+d.Count+" "+d["detent"]+" "+d["retention"]+" "+d["load"]);
- if(a.GetName().Version.Minor==21){
+ if(a.GetName().Version.Minor==22){
  if(d["detent"]!=50||d["retention"]!=60||d["load"]!=40)throw new Exception();
  d["detent"]=75;d["retention"]=40;d["load"]=30;
  t.GetMethod("Save",flags).Invoke(o,new object[]{"Saved",d,false});

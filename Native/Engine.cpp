@@ -146,7 +146,9 @@ static int inspectBase(IDirectInputDevice8W* device){
 API SlHidden(){return visibility;}
 static Startup startup;
 static bool waitingForRest=false;
+static constexpr int RecoveryWindowMs=30000;
 static ULONGLONG restingSince=0,recoveryEnd=0;
+static int restResets=0,peakRestDelta=0;
 static bool seenNeutral=false;
 static GainRamp ramp,drivingRamp;
 // Only these preallocated effects may play before the guide is released.
@@ -457,8 +459,8 @@ API SlError(wchar_t* out,int length){
  return 1;
 }
 using Prepare=int (__cdecl*)();
-static int openBase(HWND window,Options* config,bool retry,Prepare prepare){
- retryNear=retry && recoveryEnd && nearStall;
+static int openBase(HWND window,Options* config,bool retry,Prepare prepare,bool automatic=false){
+ retryNear=automatic && nearStall;
  nearStall=false;
  missingBase=reopenBusy=false;
  if(!retry)havePin=false;
@@ -525,6 +527,7 @@ static int openBase(HWND window,Options* config,bool retry,Prepare prepare){
       // Device setup may have blocked while the lever moved.
       poll();
       waitingForRest=retry;
+      restResets=peakRestDelta=0;
       restingSince=GetTickCount64();
       auto posUs=positionTimeUs();
       check(posUs<0?E_ABORT:S_OK,"guide clock unavailable");
@@ -547,14 +550,14 @@ static int fakePrepare(){return 1;}
 #endif
 API SlOpen(HWND window,Options* config,Prepare prepare DEFAULT_PREP){return openBase(window,config,false,prepare);}
 API SlReopen(HWND window,Options* config,Prepare prepare DEFAULT_PREP){
- recoveryEnd=0;return openBase(window,config,true,prepare);
+ recoveryEnd=GetTickCount64()+RecoveryWindowMs;return openBase(window,config,true,prepare);
 }
-// Passive rest can last longer on automatic recovery. Manual mode and
-// profile changes retain their original timeout. Setup consumes the budget.
+// Both reopen paths wait passively until stable. Automatic retries inherit
+// the remaining session budget, including time spent in device setup.
 API SlResume(HWND window,Options* config,int remainingMs,Prepare prepare DEFAULT_PREP){
- if(remainingMs<=0||remainingMs>30000){code=E_INVALIDARG;stage="recovery deadline";return 0;}
+ if(remainingMs<=0||remainingMs>RecoveryWindowMs){code=E_INVALIDARG;stage="recovery deadline";return 0;}
  recoveryEnd=GetTickCount64()+remainingMs;
- return openBase(window,config,true,prepare);
+ return openBase(window,config,true,prepare,true);
 }
 API SlStep(Options* live,int clutch,int throttle,int limit,int magnitude,int period,Sample* data){
  priorDiUs=stepDiUs;stepDiUs=0;peakOperation=peakDuration=0;
@@ -604,9 +607,16 @@ API SlStep(Options* live,int clutch,int throttle,int limit,int magnitude,int per
    if(!valid(limit,-1,1)||!valid(throttle,0,100)||!valid(clutch,0,100)||!valid(magnitude,0,opt.rpm*100)||!valid(period,5000,100000))check(E_INVALIDARG,"telemetry");
    if(opt.mode==2){
      if(waitingForRest){
-        if(recoveryEnd&&GetTickCount64()>=recoveryEnd){guideAbort=true;check(E_ABORT,"recovery window elapsed");}
-        if(now-startup.began>=(recoveryEnd?10000ULL:5000ULL)){guideAbort=true;check(E_ABORT,"recovery lever still moving");}
-        if(std::abs(sample.x-startup.watchX)>250||std::abs(sample.y-startup.watchY)>250){
+        // No effect starts or device reopen while waiting. Never extend the deadline.
+        if(GetTickCount64()>=recoveryEnd){
+           guideAbort=true;
+           check(E_ABORT,"recovery window elapsed before centring, stability resets "+
+             std::to_string(restResets)+" peak axis delta "+std::to_string(peakRestDelta));
+        }
+        int delta=std::max(std::abs(sample.x-startup.watchX),std::abs(sample.y-startup.watchY));
+        peakRestDelta=std::max(peakRestDelta,delta);
+        if(delta>250){
+           ++restResets;
            restingSince=now;startup.watchX=sample.x;startup.watchY=sample.y;
         }
         if(now-restingSince<500){
