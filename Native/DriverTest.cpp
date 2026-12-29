@@ -191,6 +191,31 @@ int main(){
  assert(SlClose()==1);resetResult=0;
  std::cout<<"PASS monitoring skips reset and onboard configuration\n";
  std::cout<<"PASS AB9 input only vs absent or different controller, no acquisition or motor start\n";
+ {
+   VibrationLimiter v;
+   for(int span:{328,492,655,983,1311}){
+     v={};
+     assert(v.update(0,5,40000,5000)==5000);
+     assert(v.update(5,5,40000+span,5000)==5000);
+     assert(v.update(10,5,40000,5000)==5000);
+     int allowed=span==328?5000:span==492?4250:span==655?3000:span==983?1250:0;
+     assert(v.update(15,5,40000+span,5000)==allowed);
+   }
+   assert(v.update(300,5,41311,5000)==0);
+   assert(v.update(315,5,41311,5000)==100);
+   assert(v.update(330,0,2000,5000)==5000);
+   for(int gear:{-1,1,5,6}){
+     for(int sign:{1,-1}){
+       v.update(0,0,30000,5000);
+       int t=0;
+       for(int d:{0,2000,4000,6000,3700,3700,3700,3700}){
+         t+=5;assert(v.update(t,gear,30000+sign*d,5000)==5000);
+       }
+       assert(v.update(t+100,gear,30000+sign*6000,5000)==5000);
+     }
+   }
+   std::cout<<"PASS alternating vibration curve, hold, neutral, reverse, entry and isolated rebound both directions\n";
+ }
  Sample s{};
  int testPower=0;auto step=[&](){ms+=4;return SlStep(&o,100,0,0,testPower,20000,&s);};
  auto open=[&](){
@@ -217,6 +242,40 @@ int main(){
  std::cout<<"PASS silent engine parked past expiry and immediate same-strength restart\n";
  assert(!polls);SlClose();
  std::cout<<"PASS state-only axes and RPM 20 ms coalescing, immediate silence and mixed expiry durations\n";
+ {
+   auto saved=o;
+   int originalX=axisX;
+   o.rpm=50;
+   for(int pass=0;pass<3;pass++){
+     axisX=axisY=32767;o.layout=SeqLayout;assert(SlOpen(1,&o)==1);assert(step()==1);
+     auto move=[&](int dx,int dy,int gear,int expected){
+       axisX=32767+dx;axisY=32767+dy;engine(5000);
+       assert(s.gear==gear && (expected<0||s.buzz==expected));
+     };
+     move(0,0,0,5000);
+     for(int sign:{-1,1}){
+       move(0,sign*28000,sign,5000);
+       move(0,0,0,5000);
+       assert(s.ready);
+     }
+     // Same alternating X trace at rest, across strokes, or held forward.
+     int y=pass==2?-28000:0;
+     move(1500,pass==1?28000:y,pass==1?1:pass==2?-1:0,5000);
+     move(0,y,pass==2?-1:0,5000);
+     move(1500,pass==1?-28000:y,pass? -1:0,0);
+     move(1500,0,0,0);
+     assert(!core->output.effects.at("engineVibration").effect->playing);
+     if(!pass)for(int i=0;i<510;i++)move(1500,0,0,i==509?5000:-1);
+     assert(SlClose()==1);
+     o.layout=13;axisX=32767;open();
+     for(int dx:{0,1500,0,1500})move(dx,0,0,5000);
+     assert(SlClose()==1);
+   }
+   axisX=originalX;o=saved;
+   std::cout<<"PASS sequential full vibration on fore/aft strokes and centre rearm\n";
+   std::cout<<"PASS lateral limiter at centre, across both shifts and held forward, then recovery\n";
+   std::cout<<"PASS repeated sequential to H resets, H neutral unrestricted\n";
+ }
  open();
  auto grindAt=[&](int y,int clutch){
     axisY=y;ms+=4;
@@ -277,6 +336,33 @@ int main(){
  for(int x:{51992,54613,65535,54613,43690})shift(x,2000,0,5);
  shift(43690,32767,0,0);shift(43690,65000,0,6);
  std::cout<<"PASS SlStep seated fifth through full sweep with lock off, raw X and normal 5 to 6\n";
+ {
+   o.rpm=50;axisX=43690;
+   for(int i=0;i<160;i++){axisY=62000+2500*(i%2);engine(5000);assert(s.gear==6&&s.buzz==5000);}
+   auto fx=core->output.effects.at("engineVibration").effect;
+   for(int x:{44345,43690}){axisX=x;engine(5000);assert(s.buzz==5000);}
+   axisX=44345;engine(5000);
+   assert(s.buzz==3000&&core->lastMag==3000&&core->lastPeriod==20000&&fx->playing);
+   for(int x:{42845,44345,42845}){axisX=x;engine(5000);}
+   assert(s.buzz==0&&!fx->playing&&s.gear==6);
+   for(int i=0;i<80;i++){axisX=43690+1600*(i%2);engine(5000);assert(!s.buzz&&!fx->playing);}
+   for(int i=0;i<55;i++){engine(5000);assert(!s.buzz);}
+   for(int i=0;i<440;i++){engine(5000);assert(s.buzz<=5000&&s.gear==6);}
+   assert(s.buzz==5000&&fx->playing);
+   int startsBefore=fx->startCount;
+   for(int dir:{-1,1}){
+     axisX=32767;axisY=32767;engine(5000);assert(!s.gear&&s.buzz==5000);
+     axisX=43690;engine(5000);
+     axisY=32767+dir*29000;
+     for(int dx:{0,1200,2800,4500,2500,2100,2100,2100}){
+       axisX=43690+dx;engine(5000);
+       assert(s.gear==(dir<0?5:6)&&s.buzz==5000&&fx->playing&&fx->startCount==startsBefore);
+     }
+   }
+   std::cout<<"PASS continuous engine playback through 6-neutral-5-neutral-6 with lateral slide and rebound\n";
+   engine(0);assert(!s.buzz&&!fx->playing);o.rpm=3;
+   std::cout<<"PASS pure Y travel, fast X cut, effect stop, sustained suppression, held offset and full restoration\n";
+ }
  shift(32767,32767,0,0);shift(65535,32767,0,0);shift(65535,65534,0,-1);
  assert(SlClose()==1);
  for(int id:{12,13,ClassicFiveR}){

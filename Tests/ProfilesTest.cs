@@ -11,14 +11,17 @@ internal static class ProfilesTest {
             var profiles=prefs.Cars;
             var initial=Profiles.Snapshot(prefs);
             test(initial.Count==44&&initial["gateWidth"]==100&&initial["gain"]==5&&initial["seqGain"]==5&&
-                initial["grindRpm"]==1800&&initial["bite"]==70&&initial["rpm"]==20&&initial["hz"]==150&&
+                initial["grindRpm"]==1800&&initial["bite"]==70&&initial["rpm"]==30&&initial["hz"]==150&&
                 initial["push"]==1&&initial["layout"]==Layout.SixR&&initial["seqThrow"]==86&&initial["seqDetent"]==0,
                 "clean installation and preset defaults");
             Profiles.Validate(initial);
             string migration=Path.Combine(temp.FullName,"migration.txt");
             File.WriteAllLines(migration,new[]{"rpmTenths=40","gateWidth=70"});
-            test(Profiles.Snapshot(new Preferences(migration))["rpm"]==40,"saved 40 percent engine strength survives the 20 percent factory default");
+            test(Profiles.Snapshot(new Preferences(migration))["rpm"]==40,"saved 40 percent engine strength survives the 30 percent factory default");
             test(Profiles.Snapshot(new Preferences(migration))["gateWidth"]==80,"previous gate preference raised to 80 percent");
+            File.WriteAllLines(migration,new[]{"rpmTenths=20","centre=35","resistance=20"});
+            var previous=Profiles.Snapshot(new Preferences(migration));
+            test(previous["rpm"]==20&&previous["centre"]==35&&previous["resistance"]==20,"1.22 saved tuning survives the new defaults");
             File.WriteAllLines(migration,new[]{"width=60","layout=13","channel=20","manualChannel=0"});
             var older=new Preferences(migration);
             test(Profiles.Snapshot(older)["channel"]==18,"linked 60 percent 6+R freezes at displayed 18 percent");
@@ -64,10 +67,10 @@ internal static class ProfilesTest {
                 if(width==100)centres &= centre==307;
             }
             test(centres,"position tracks the whole pattern and stays centred at full width");
-            test(initial["channel"]==35&&initial["manualChannel"]==1&&initial["zone"]==45&&initial["size"]==35&&initial["centre"]==35&&
-                initial["longitudinal"]==15&&initial["detent"]==50&&initial["resistance"]==20&&
+            test(initial["channel"]==35&&initial["manualChannel"]==1&&initial["zone"]==45&&initial["size"]==35&&initial["centre"]==40&&
+                initial["longitudinal"]==15&&initial["detent"]==50&&initial["resistance"]==25&&
                 initial["friction"]==0&&initial["damper"]==30&&initial["retention"]==60&&initial["load"]==40,
-                "1.15 independent neutral and H defaults");
+                "1.26 independent neutral and H defaults");
             test(profiles.Names().SequenceEqual(new[]{"Default"}),"clean profile directory");
             foreach(int savedRpm in new[]{1500,1550,1800,12000}){
                 var copy=Profiles.Snapshot();copy["grindRpm"]=savedRpm;

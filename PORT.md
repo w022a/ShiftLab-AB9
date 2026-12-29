@@ -4,6 +4,12 @@ This is a new SimHub plugin. Source adapted on 13 December 2026 from Ken Monteit
 
 Shift Lab replaces the BonusFFB Qt application, vJoy output and external telemetry connection with an in-process SimHub plugin, WPF monitor, direct key routing and a native DirectInput worker. The native slot, guard, shifter and sequential logic derives from BonusFFB. The keyboard and telemetry-driven vibration code draws on the supplied [AZOM](https://github.com/giantorth/AZOM) development tree. The source review identified no copied Gugic plugin code. This is a limited provenance review.
 
+## 1.26 engineering notes
+
+The managed x86 plugin was built from source with .NET SDK 8.0.416 targeting .NET Framework 4.8. The native ABI 200 binary is identical to the 1.25 test build. Its lateral vibration limiter tracks three alternating strokes within 80 ms of the first turning point. The shortest stroke determines the cut. H-pattern neutral clears the history. Sequential uses one continuous history across both strokes and centre.
+
+Host checks covered managed preferences, native logic, simulated driver behaviour, diagonal shifts and outer rails. The profile round trip used a temporary copy of the managed assembly with the x86 requirement cleared for the host. The shipped assembly requires x86. These checks do not exercise Windows, SimHub or physical hardware.
+
 ## 1.22 engineering notes
 
 SlReopen and SlResume now use a common passive wait until stability or deadline. The automatic path inherits the remaining recovery budget. Native timeout diagnostics include stability reset count and peak axis deviation from the current rest reference. The powered guide and ABI 200 are unchanged.

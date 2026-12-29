@@ -10,13 +10,19 @@ PASS grind range guard and 30 Hz default
 PASS physical disconnection classified separately from transient loss
 PASS monitoring skips reset and onboard configuration
 PASS AB9 input only vs absent or different controller, no acquisition or motor start
+PASS alternating vibration curve, hold, neutral, reverse, entry and isolated rebound both directions
 PASS silent engine parked past expiry and immediate same-strength restart
 PASS state-only axes and RPM 20 ms coalescing, immediate silence and mixed expiry durations
+PASS sequential full vibration on fore/aft strokes and centre rearm
+PASS lateral limiter at centre, across both shifts and held forward, then recovery
+PASS repeated sequential to H resets, H neutral unrestricted
 PASS grind and pushback start together twice, stop immediately on release
 PASS gain-scaled edge output and reference ramp across four divider boundaries
 PASS SlStep holds second on lateral travel, divider blocks gear output in both directions
 PASS SlStep retains 5 through lateral and depth rebound and accepts 6 after one neutral sample
 PASS SlStep seated fifth through full sweep with lock off, raw X and normal 5 to 6
+PASS continuous engine playback through 6-neutral-5-neutral-6 with lateral slide and rebound
+PASS pure Y travel, fast X cut, effect stop, sustained suppression, held offset and full restoration
 PASS 4/5/6+R lock signals, gear results and raw axes through SlStep
 PASS SlStep 6+R high-speed 4 to 5 and 6, raw coordinates, unchanged channel count, reverse restored
 PASS seated Y tolerance, strict lateral, gear, neutral and unseated checks

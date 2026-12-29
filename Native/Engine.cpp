@@ -1,6 +1,8 @@
 // GPL-3.0-or-later. DirectInput acquisition and effect handling adapted from
 // Ken Monteith's BonusFFB DeviceInfo.cpp. See PORT.md for differences.
 #include "Core.h"
+#include "VibrationLimiter.h"
+static VibrationLimiter vibrationLimiter;
 #include "ReleasePolicy.h"
 #include <cwctype>
 #include <cstdio>
@@ -488,7 +490,7 @@ static int openBase(HWND window,Options* config,bool retry,Prepare prepare,bool 
    DIDEVCAPS formatCaps{};formatCaps.dwSize=sizeof formatCaps;
    check(dev->GetCapabilities(&formatCaps),"format capabilities");
    sample.explicitPoll=(formatCaps.dwFlags&DIDC_POLLEDDATAFORMAT)?1:0;
-   epoch=nextRpm=0;priorClutch=priorState=-1;
+   vibrationLimiter={};epoch=nextRpm=0;priorClutch=priorState=-1;
    check(dev->SetCooperativeLevel(window,DISCL_BACKGROUND|(opt.mode?DISCL_EXCLUSIVE:DISCL_NONEXCLUSIVE)),"cooperative level");
    if(opt.mode){
      DIPROPDWORD p{};p.diph={sizeof p,sizeof p.diph,0,DIPH_DEVICE};p.dwData=DIPROPAUTOCENTER_OFF;
@@ -724,8 +726,18 @@ API SlStep(Options* live,int clutch,int throttle,int limit,int magnitude,int per
    // An already-engaged gear is a starting position, not a new shift.
    core->lockAvailable=opt.mode==2&&opt.layout!=SeqLayout&&opt.retention>0&&
       !(sample.unavailable&64)&&core->output.effects.at("torqueSpring").effect!=nullptr;
+   // Sequential has one lateral rail across both strokes and centre.
+   // In H mode a confirmed gear identifies the rail and neutral clears it.
+   int vibrationRail=0;
+   if(opt.mode==2 && !assist && !(sample.unavailable&1)){
+      if(opt.layout==SeqLayout)vibrationRail=SeqLayout;
+      else if(!sample.neutral && !before.grind)vibrationRail=before.gear;
+   }
+   magnitude=vibrationLimiter.update(now,vibrationRail,sample.x,magnitude);
+   // A protective cut bypasses the RPM timer. Never re-scale a cached value.
+   const bool cutting=vibrationLimiter.percent<100 && magnitude<core->lastMag;
    // Coalesce steady engine parameter changes, never delay silence or onset.
-   if(opt.mode==2 && magnitude>0 && core->lastMag>0 && now<nextRpm&&!changed&&!gate.pending){
+   if(opt.mode==2 && magnitude>0 && core->lastMag>0 && now<nextRpm&&!cutting&&!changed&&!gate.pending){
       magnitude=core->lastMag;period=core->lastPeriod;
    }
    if(magnitude!=core->lastMag||period!=core->lastPeriod)nextRpm=now+20;

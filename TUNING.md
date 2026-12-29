@@ -27,9 +27,9 @@ The 80/20 split describes the divider tip position, not a force multiplier. The 
 
 | If you want to change… | Try this first |
 |---|---|
-| Sideways return | Adjust Lateral Strength, initially 35%. Its effect fades as the lever moves towards the end of a slot. |
+| Sideways return | Adjust Lateral Strength, initially 40%. Its effect fades as the lever moves towards the end of a slot. |
 | Forward or rearward drift | Adjust Fore/Aft Strength, initially 15%. It works in the inner half of neutral and fades to zero across the outer half. Stronger existing divider resistance takes priority. |
-| Effort entering a gear | Adjust Shift Resistance, initially 20%. It also sets the normal limit for detent force. It does not set the stiffness of the divider between gears. |
+| Effort entering a gear | Adjust Shift Resistance, initially 25%. It also sets the normal limit for detent force. It does not set the stiffness of the divider between gears. |
 | Pull into the seated position | Adjust Detent Strength, initially 50%. If the change feels small, check the Shift Resistance limit. |
 | Unwanted rapid movement | Check Damper first. Defaults are 30% in H-pattern and 20% in Sequential. Inertia and Friction both start at 0%. |
 
@@ -40,7 +40,8 @@ The orange clutch marker sets the bite point, initially 70%. Below bite, the ped
 - **Clutch Effects** starts at 100% Grind Strength and 30 Hz. Strength controls vibration magnitude. Frequency controls pulse rate, independently of engine RPM.
 - **Torque Lock** starts at 60% Gear Retention and 40% Throttle Influence. With the clutch released, throttle can add up to 40 percentage points. Pressing the clutch to bite restores normal release.
 - **Reverse Lockout** defaults to 16 km/h on supported patterns. The shared 5+R/6 layout uses Sixth From instead. See [pattern selection](COMMUNITY-SETUP.md#choosing-a-pattern).
-- **Engine Vibration** is shared between modes. Strength defaults to 20% on the capped scale, Redline Frequency to 150 Hz and RPM Mix to 0%. Zero mix keeps amplitude steady as pitch rises. Higher mix reduces amplitude at lower RPM. Missing or stale RPM silences the effect.
+- **Engine Vibration** is shared between modes. Strength defaults to 30% on the capped scale, Redline Frequency to 150 Hz and RPM Mix to 0%. Zero mix keeps amplitude steady as pitch rises. Higher mix reduces amplitude at lower RPM. Missing or stale RPM silences the effect.
+- **Vibration limiter.** Repeated, rapid sideways movement can reduce or mute the engine effect in an H-pattern gear or anywhere in Sequential. A single rebound or a fore/aft shift alone does not trigger it. After 300 ms without another trigger the vibration ceiling rises by two percentage points every 40 ms. H-pattern neutral bypasses the limiter. If oscillation persists, stop forces and lower the vibration setting.
 
 ## Sequential
 

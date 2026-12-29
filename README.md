@@ -2,7 +2,7 @@
 
 **[Watch the ShiftLab AB9 introduction on YouTube](https://youtu.be/2bC125jg7LM)**
 
-**[Download ShiftLab AB9 1.22 for Windows x86](https://github.com/w022a/ShiftLab-AB9/releases/tag/v1.22)** · [Installation and first drive](COMMUNITY-SETUP.md) · [What’s new](#changes-in-122) · [Tuning](TUNING.md) · [Compatibility](#compatibility) · [Acknowledgements](#acknowledgements)
+**[Download ShiftLab AB9 1.26 for Windows x86](https://github.com/w022a/ShiftLab-AB9/releases/tag/v1.26)** · [Installation and first drive](COMMUNITY-SETUP.md) · [What’s new](#changes-in-126) · [Tuning](TUNING.md) · [Compatibility](#compatibility) · [Acknowledgements](#acknowledgements)
 
 **[Report a bug](https://github.com/w022a/ShiftLab-AB9/issues/new?template=bug.md)** · **[Request a feature](https://github.com/w022a/ShiftLab-AB9/issues/new?template=feature.md)** · [View existing issues](https://github.com/w022a/ShiftLab-AB9/issues) · **[Research findings](docs/Research.md)**
 
@@ -102,11 +102,16 @@ See the [full credits and licence notices](THIRD_PARTY_NOTICES.md) for source re
 
 ---
 
+## Changes in 1.26
+
+- **Adaptive engine vibration.** If the lever starts bouncing rapidly from side to side, ShiftLab reduces engine vibration and gradually brings it back as the lever settles. This works in gear in H-pattern and throughout the sequential channel, including centre. Fore/aft movement alone leaves vibration unchanged. The limiter leaves the springs and vibration frequency alone.
+- **Updated defaults.** H-pattern Lateral Strength rises from 35% to 40% and Shift Resistance from 20% to 25%. Engine Vibration strength rises from 20% to 30% in both modes. Existing saved settings stay in place.
+
 ## Changes in 1.22
 
 **Automatic centring now waits longer for the lever to settle.** In 1.21, changing layouts could leave forces off after five seconds of movement. Automatic recovery could give up after ten seconds. Both now wait for 500 ms of stability within a 30-second window. Automatic recovery uses the time left in its original window.
 
-**Keep the lever path clear throughout the wait.** Centring can start automatically as soon as the lever settles. Use Stop Forces to cancel. If time runs out, forces stay off. Gearbox feel, profiles and defaults are unchanged from 1.21.
+**Keep the lever path clear throughout the wait.** Centring can start automatically as soon as the lever settles. Use Stop Forces to cancel. If time runs out, forces stay off. Version 1.22 retained the 1.21 gearbox feel and defaults.
 
 ## Changes in 1.21 since 0.97
 
@@ -116,11 +121,11 @@ See the [full credits and licence notices](THIRD_PARTY_NOTICES.md) for source re
 - **Lower DirectInput traffic.** Routine force-feedback health checks run once per second. The active polling interval is unchanged. Delayed updates now log the slowest timed call in `driver.log`.
 - **Smaller plugin and corrected preview.** The engine vibration preview moves left and right around the measured lever position. Unused fonts and artwork have been removed.
 
-**Upgrading?** Stop forces, confirm release and close the game and SimHub completely, including the tray icon. Back up your installed files and `%LOCALAPPDATA%\ShiftLab`. Extract the Windows ZIP and run `CHECK_WINDOWS.cmd`. Copy the **entire contents of `Install-x86`** beside `SimHubWPF.exe`, including **both DLLs** and both subfolders. Reopen SimHub and check for **1.22**.
+**Upgrading?** Stop forces, confirm release and close the game and SimHub completely, including the tray icon. Back up your installed files and `%LOCALAPPDATA%\ShiftLab`. Extract the Windows ZIP and run `CHECK_WINDOWS.cmd`. Copy the **entire contents of `Install-x86`** beside `SimHubWPF.exe`, including **both DLLs** and both subfolders. Reopen SimHub and check for **1.26**.
 
-**Trying the new defaults.** Save your current tuning under a separate name. With forces off, choose **Default → Load**. The new H-pattern preset uses Dynamic entrances, 100% gate width, 35% neutral zone, 45% grind point, 30% damper, 35% lateral strength, 20% shift resistance and 50% detent strength. Gear retention is 60%, throttle influence is 40% and engine vibration strength is 20%.
+**Trying the new defaults.** Save your current tuning under a separate name. With forces off, choose **Default → Load**. The new H-pattern preset uses Dynamic entrances, 100% gate width, 35% neutral zone, 45% grind point, 30% damper, 40% lateral strength, 25% shift resistance and 50% detent strength. Gear retention is 60%, throttle influence is 40% and engine vibration strength is 30%.
 
-Named 0.97 profiles load with Round entrances and 100% gate width. Their previously linked neutral zone becomes a fixed value. Keep a backup for rollback because 0.97 cannot read profiles saved in 1.22.
+Named 0.97 profiles load with Round entrances and 100% gate width. Their previously linked neutral zone becomes a fixed value. Keep a backup for rollback because 0.97 cannot read profiles saved in 1.26.
 
 See the [tuning guide](TUNING.md) and [visibility and recovery instructions](COMMUNITY-SETUP.md#visibility-and-recovery).
 
@@ -173,7 +178,7 @@ The higher displayed number reflects the new scale. Existing settings convert au
 
 ## First drive
 
-Use the 1.22 Windows x86 release ZIP for 32-bit SimHub on 64-bit Windows. Read the [installation and first-drive guide](COMMUNITY-SETUP.md) before enabling output. SimHub is installed separately. Use one AB9 in Flight Simulation mode and disable other controllers that drive its forces.
+Use the 1.26 Windows x86 release ZIP for 32-bit SimHub on 64-bit Windows. Read the [installation and first-drive guide](COMMUNITY-SETUP.md) before enabling output. SimHub is installed separately. Use one AB9 in Flight Simulation mode and disable other controllers that drive its forces.
 
 **Keep the lever path clear and the power cutoff accessible.** Guided starts, mode changes and automatic recovery can move the lever. Test at low gain while stationary. If shutdown is unconfirmed, cut power and investigate.
 

@@ -13,6 +13,7 @@ PASS inhibit engagement • invalid gain
 PASS inhibit engagement • mute rejected
 PASS inhibit engagement • spring readback failed
 PASS inhibit engagement • stop during setup
+PASS two-digit release rollover
 PASS new stable release and exact GitHub destination
 PASS cache reused across page openings
 PASS updated installation ignores cached notice
@@ -21,6 +22,14 @@ PASS current and older releases hidden
 PASS numeric release comparison
 PASS unpublished and preview releases ignored
 PASS invalid JSON and unsafe tags ignored
+PASS busy launch then verified release with no force starts
+PASS verification interlock 0
+PASS verification interlock 2
+PASS verification interlock 3
+PASS stop cancels busy retries
+PASS manual verification stays single-shot
+PASS 1202 access and verification conflicts up to 60 seconds, no attempts past deadline
+PASS no delayed restart on waking past deadline
 PASS cold start never engages
 PASS no handoff after uncertain release
 PASS no switch without original configuration
@@ -367,6 +376,10 @@ PASS reserved key 255
 PASS OEM, mode overlap and numpad plus persist
 PASS cleared keys survive restart
 PASS restore new defaults
+PASS live edit releases old mapping without replay, sequential=False
+PASS next shift sends new mapping, sequential=False
+PASS live edit releases old mapping without replay, sequential=True
+PASS next shift sends new mapping, sequential=True
 PASS background shifts never replay
 PASS no telemetry needed and no repeats on lost speed
 PASS pause releases and waits
@@ -410,10 +423,17 @@ PASS no sequential replay on resume
 PASS fresh sequential input accepted
 PASS sequential centre and cleared upshift send nothing
 PASS clean installation and preset defaults
+PASS saved 40 percent engine strength survives the 30 percent factory default
+PASS previous gate preference raised to 80 percent
+PASS 1.22 saved tuning survives the new defaults
+PASS linked 60 percent 6+R freezes at displayed 18 percent
+PASS migrated neutral survives width and layout changes and restart
+PASS manual neutral survives restart
 PASS existing sequential detent strength survives 0.85 defaults
+PASS gate drawing matches slot spacing cap and linked zone rounding
 PASS sequential handle positions match native shift and rearm distances across all slider combinations
 PASS position tracks the whole pattern and stays centred at full width
-PASS Nordschleife defaults
+PASS 1.26 independent neutral and H defaults
 PASS clean profile directory
 PASS frequency profile round-trip 1500
 PASS frequency profile round-trip 1550
@@ -460,12 +480,14 @@ PASS manual profile and settings restart rpm
 PASS manual profile and settings restart hz
 PASS manual profile and settings restart influence
 PASS manual profile and settings restart channel
+PASS manual profile and settings restart manualChannel
+PASS manual profile and settings restart gateWidth
 PASS manual profile and settings restart width
 PASS manual profile and settings restart depth
 PASS manual profile and settings restart position
 PASS manual profile and settings restart centre
 PASS manual profile and settings restart longitudinal
-PASS manual profile and settings restart shape
+PASS manual profile and settings restart entranceShape
 PASS manual profile and settings restart detent
 PASS manual profile and settings restart resistance
 PASS manual profile and settings restart zone
@@ -490,7 +512,26 @@ PASS default immutable
 PASS invalid and duplicate names rejected
 PASS no partial application of bad settings
 PASS duplicate sequential bindings rejected
+PASS 1.14 narrow gate upgrade 70
+PASS 1.14 narrow gate upgrade 75
+PASS 1.14 narrow gate upgrade 79
+PASS Dynamic default
+PASS 1.09 Round with manual 35% neutral
+PASS Shape round trip 0
+PASS Shape round trip 1
+PASS Shape round trip 2
+PASS Shape round trip 3
+PASS format 9 manual neutral zone
+PASS 1.08 ignores stale neutral value without rescaling vibration
 PASS muted vibration persists with saved strength
+PASS v7 default gate width and unmodified vibration
+PASS reject invalid gate width
+PASS reject invalid gate width
+PASS reject invalid gate width
+PASS gate width round trip 80
+PASS gate width round trip 100
+PASS gate width round trip 120
+PASS reject invalid gate width
 PASS migrate settings once 1
 PASS migrate muted v6 profile 1
 PASS migrate settings once 5
@@ -512,7 +553,7 @@ PASS 0.33 profile retained
 PASS 0.31 profile drops obsolete inversion
 PASS legacy bias ignored, global trim preserved
 PASS channel reserves detent margin
-PASS Angled Wide and 45 percent grind round trip, Angled Wide default
+PASS Dynamic and 45 percent grind round trip, Dynamic default
 PASS grind above 45 rejected
 PASS unknown gate shape rejected
 PASS oversized neutral rejected
@@ -565,14 +606,18 @@ PASS visibility interlock 12
 PASS visibility interlock 13
 PASS visibility interlock 14
 PASS visibility interlock 15
+PASS reverse exit requires known targets, no active manager and no matching process
+PASS near-target retry requires specific release and native approval
+PASS no second near-stall retry
 PASS three recovery attempts allowed
 PASS rolling recovery limit survives brief success and expires oldest only
 PASS no auto start on fresh installation
 PASS diagnostics persist, retired recovery setting ignored, cold start disarmed
 PASS retry backoff
 PASS reset backoff after successful guide
-PASS removed device resumes input only after verified release, no bypass for faults
-PASS 160 combinations of release, activation, preference, cancellation, fault and reason
+PASS native faults including polling delay resume monitoring only after release and without interlocks
+PASS watchdog allows only monitoring after release, never a guided restart
+PASS 192 combinations of release, activation, preference, cancellation, fault and reason
 PASS new delay 5 ms
 PASS migration of polling choice 0
 PASS migration of polling choice 1

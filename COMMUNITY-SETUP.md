@@ -1,4 +1,4 @@
-# ShiftLab AB9 1.22 · Setup and recovery
+# ShiftLab AB9 1.26 · Setup and recovery
 
 Use the complete extracted package. See [Start here](START-HERE.md) for the short upgrade checklist and [Tuning](TUNING.md) for the force settings.
 
@@ -36,7 +36,7 @@ AB9Visibility/
 ShiftLab-Licences/
 ```
 
-4. Start SimHub and enable **ShiftLab AB9** if prompted. Open the page. Check for **1.22** and **Monitoring**. If upgrading, previous settings can include high gain. Check the gain even if the profile list says Default.
+4. Start SimHub and enable **ShiftLab AB9** if prompted. Open the page. Check for **1.26** and **Monitoring**. If upgrading, previous settings can include high gain. Check the gain even if the profile list says Default.
 5. Leave DirectInput visibility as it is for a normal installation. Hiding is optional and can persist across applications. Read [Visibility and recovery](#visibility-and-recovery) before enabling it.
 
 ## Choosing a pattern

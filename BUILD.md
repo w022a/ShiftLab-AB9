@@ -2,11 +2,11 @@
 
 Install Visual Studio 2022 with the C++ desktop workload, x86 and x64 build tools, a Windows SDK, the .NET 8 SDK and .NET Framework 4.8 targeting pack. Install SimHub separately. Set SimHubDir to the folder containing SimHub.Plugins.dll and GameReaderCommon.dll if the default location is unsuitable. NuGet restore may need network access.
 
-## Build 1.22
+## Build 1.26
 
 Run `BUILD_WINDOWS.cmd` from the extracted root. It uses the x64 and x86 Visual Studio toolchains to build the visibility tools, compiles the native checks and driver, runs the managed suite and builds the WPF plugin. The output goes to `Rebuilt-x86`. The script checks the assembly version and native ABI with 32-bit Windows PowerShell. It does not install the plugin.
 
-Expect managed version **1.22.0.0** and native **ABI 200**. Copy only the plugin pair, AB9Visibility helpers and accompanying licences to SimHub. Never install the test executables. The packaged native DLL was cross-compiled using MinGW-w64. See [source and verification notes](PORT.md) for the managed assembly changes. A local rebuild can differ in bytes from the release. The local MSVC build and SimHub rendering still require Windows verification.
+Expect managed version **1.26.0.0** and native **ABI 200**. Copy only the plugin pair, AB9Visibility helpers and accompanying licences to SimHub. Never install the test executables. The packaged native DLL was cross-compiled using MinGW-w64. See [source and verification notes](PORT.md) for the managed assembly changes. A local rebuild can differ in bytes from the release. The local MSVC build and SimHub rendering still require Windows verification.
 
 ## Offline verification
 
