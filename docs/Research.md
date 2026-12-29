@@ -1,10 +1,10 @@
 # ShiftLab AB9 · Technical findings
 
-**Scope** · MOZA AB9, SimHub and ShiftLab AB9 through version 0.49, December 2026
+**Scope** · MOZA AB9 and SimHub · ShiftLab AB9 through version 0.49 (sections 1–7) and standalone Workbench 0.5.0–0.6.0 (section 8), December 2026
 
 I tested one base, primarily in 5+R and 6+R, with Assetto Corsa EVO and Assetto Corsa Rally. I did not measure shaft torque, record frame times or run a controlled study across multiple units. My observations of resistance, vibration and shift quality are subjective. The tables identify software outputs separately from physical observations.
 
-The file paths below refer to the 0.49 source archive. Historical comparisons require the corresponding earlier source or recorded output. A repeatable simulation result establishes what the controller did for the specified inputs.
+The file paths in sections 1–7 refer to the 0.49 source archive. Historical comparisons require the corresponding earlier source or recorded output. A repeatable simulation result establishes what the controller did for the specified inputs.
 
 ## 1. Native shifter mode and force control
 
@@ -60,7 +60,7 @@ Coefficients use a 10,000-unit scale. The separate neutral X spring remained act
 | Add a spring over a short displacement | I could barely distinguish clutch up from clutch down. | Use more of the available travel. |
 | Increase detent size under load | I felt substantially greater resistance while retaining full throw. | Extend the active detent within bounds after a gear is seated. |
 
-I did not verify motor saturation. I did not test constant-force gate walls. In 7+R, seventh and reverse share the outer column. A complete speed lock on that column would prevent seventh selection.
+I did not verify motor saturation. I tested constant-force gate walls later in the standalone Workbench (see [section 8](#8-moza-flight-sdk-vs-directinput-for-force-feedback)). In 7+R, seventh and reverse share the outer column. A complete speed lock on that column would prevent seventh selection.
 
 **Torque lock.** The controller waits 250 ms after seating and tracks withdrawal relative to the deepest seated position. With 50% retention and 40% throttle influence, full throttle can raise the load term to 90%. At 100% retention there is no additional headroom. Pressing the clutch removes the extra retention.
 
@@ -111,3 +111,23 @@ I could engage the newly selected layout manually. The logs exclude a failure to
 **Intervention and result.** Version 0.48 requires the same device and 500 ms of stable position before establishing a fresh guide reference. Continued motion cancels the attempt after five seconds. The simulated device completed both directions and produced no force starts during the continuous-motion test. I confirmed that switching worked on my AB9. The required settling period resolved my observed symptom. The original motion was not independently measured.
 
 Version 0.49 retains that implementation. See `Native/DriverTest.cpp`, `Native/Tuning.h`, `Verification/Driver.txt` and `Verification/Managed.txt`.
+
+## 8. MOZA Flight SDK vs DirectInput for force feedback
+
+**Question.** Could the MOZA Flight SDK replace DirectInput and produce firmer gate walls without oscillation? I wanted to lean against a wall and slide along it without pushing through or feeling the lever kick back.
+
+**Method.** I used Workbench 0.5.0 to compare synchronous and asynchronous SDK commands at a 4 ms target interval. The timing probes sent zero-magnitude commands without starting an effect. I then tested constant-force walls on the AB9. In Workbench 0.6.0 I kept a DirectInput effect running and changed its magnitude as the lever moved.
+
+| Test | Mean software timing |
+|---|---:|
+| SDK synchronous constant-force command (727 writes) | 7.82 ms to return |
+| SDK asynchronous constant-force command (522 writes) | 0.04 ms to submit, 7.59 ms from submission to reply |
+| DirectInput continuous wall (24,024 effect calls) | 0.89 ms per call |
+
+These measurements cover different stages of the software path. I did not measure motor response time or physical torque.
+
+**Findings.** Asynchronous submission freed the application to process input. I allowed one outstanding request per command type to avoid queuing stale forces. Under that limit, a constant-force reply still took nearly two target intervals. I also found that the SDK needed repeated torque queries to sustain forces in this setup.
+
+With both APIs, a steep increase in force produced buzzing or kickback. Spreading the increase over more travel made the wall easier to push through. With DirectInput, reducing the force during withdrawal introduced more buzzing. Equal force in both directions felt steadier, but I could still push through the wall.
+
+**Decision.** I retained DirectInput and ShiftLab’s existing spring-based gates. The SDK did not improve gate feel enough to justify the slower command updates.
