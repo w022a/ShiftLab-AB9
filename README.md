@@ -1,6 +1,6 @@
 # ShiftLab AB9
 
-**[Download ShiftLab AB9 1.33 for Windows x86](https://github.com/w022a/ShiftLab-AB9/releases/tag/v1.33)** · **[Watch the ShiftLab AB9 introduction on YouTube](https://youtu.be/2bC125jg7LM)**
+**[Download ShiftLab AB9 1.33 for Windows x86](https://github.com/w022a/ShiftLab-AB9/releases/tag/v1.33)** · **[Watch the ShiftLab AB9 setup and features walkthrough](https://youtu.be/Uyb9QfIHj5o)**
 
 [Installation and first drive](COMMUNITY-SETUP.md) · [What’s new](#changes-in-133) · [Tuning](TUNING.md) · [Compatibility](#compatibility) · [Acknowledgements](#acknowledgements)
 
