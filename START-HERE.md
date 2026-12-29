@@ -1,53 +1,39 @@
-# ShiftLab AB9 1.26 · Community release
+# ShiftLab AB9 1.33 · Windows x86 community release
 
-**Keep the lever path clear and a physical power cutoff within reach.** Start Forces can move the lever out of gear and across neutral immediately. Actual force may exceed the requested gain. Effects can remain loaded if SimHub or the driver stops responding. If movement is unexpected or stopping is uncertain, cut base power.
+> [!WARNING]
+> The AB9 can move during startup, layout changes and recovery. Secure the base, keep the lever path clear and keep a physical power cutoff within reach. Start at 5% overall force in each mode with the game closed. Cut power if movement is unexpected or stopping is uncertain.
 
-## Changes in 1.26
+## Install or update
 
-- **Adaptive engine vibration.** If the lever starts bouncing rapidly from side to side, ShiftLab reduces engine vibration and gradually brings it back as the lever settles. This works in gear in H-pattern and throughout the sequential channel, including centre. Fore/aft movement alone leaves vibration unchanged. The limiter leaves the springs and vibration frequency alone.
-- **Updated defaults.** H-pattern Lateral Strength rises from 35% to 40% and Shift Resistance from 20% to 25%. Engine Vibration strength rises from 20% to 30% in both modes. Existing saved settings stay in place.
+**Upgrading from 1.26?** Your existing Toggle Sequential assignment now opens the favourites selector. Use just one mapping. Older profiles keep your current stars until you save them again. Back up your profiles before saving because 1.26 cannot read the new format.
 
-## Install or upgrade
+1. Stop forces, confirm release and exit the game and SimHub, including the tray icon. Back up both DLLs, AB9Visibility, the ShiftLab AB9 Status template and your settings outside SimHub.
+2. Extract the ZIP and run CHECK_WINDOWS.cmd. Expect ShiftLab 1.33.0.0 and ABI 201.
+3. Copy **everything inside Install-x86** into the SimHub folder beside SimHubWPF.exe. Merge folders and replace matching files. Leave unrelated dashboards and plugins in place.
+4. Restart SimHub with Dash Studio enabled. Confirm 1.33 and Monitoring. Use your existing button first. For a new assignment choose ShiftLab.ToggleFavorites in Controls and events, single press with repeat disabled. Never map both names to the same button.
 
-Keep the lever path clear during recovery or a layout change. Centring can begin as soon as the lever settles. Stop Forces cancels the wait.
+The two font licences remain in Notices in the ZIP. The old ShiftLab-Licences folder can stay in place after an upgrade. The plugin does not read it.
 
-1. Stop forces, confirm release and close the game and SimHub, including the tray icon. Back up the installed DLLs, helper folder and `%LOCALAPPDATA%\ShiftLab`. Preserve any visibility backup in place.
-2. Extract the ZIP. Run `CHECK_WINDOWS.cmd` from the extracted directory. Expect **1.26.0.0** and **ABI 200**. If verification fails, keep the previous installation.
-3. Copy the contents of `Install-x86` into the folder containing `SimHubWPF.exe`. Replace **ShiftLab.dll and ShiftLabNative.dll together**. Keep the AB9Visibility and ShiftLab-Licences folders intact.
-4. Open SimHub and confirm **1.26** and **Monitoring**. Check the selected profile and Overall Force. The factory gain is 5%, but upgrading retains previous settings. Save a named copy of any unsaved tuning before loading another profile.
+## Overlay
 
-For a first installation, read [the full setup guide](COMMUNITY-SETUP.md) before engaging forces.
+Check the white and teal ShiftLab AB9 title on the selector and force status views. The default 360 × 78 overlay sits 72 pixels from the top and right on a 3440 × 1440 display at 100% scaling. A saved SimHub placement takes precedence. The driver log records the position used.
 
-## Profiles and tuning
+## Saved favourites
 
-**Trying the new defaults.** Save your current tuning under a separate name. With forces off, choose **Default → Load**. The new H-pattern preset uses Dynamic entrances, 100% gate width, 35% neutral zone, 45% grind point, 30% damper, 40% lateral strength, 25% shift resistance and 50% detent strength. Gear retention is 60%, throttle influence is 40% and engine vibration strength is 30%.
+Save and Save As include the current stars. Loading a saved profile restores its stars. Older profiles keep the current stars until saved again. Default restores 6+R and Sequential. Profile format 11 requires 1.31 or later. Back up the Profiles folder before overwriting older files if you may roll back.
 
-Named 0.97 profiles load with Round entrances and 100% gate width. Their previously linked neutral zone becomes a fixed value. Keep a backup for rollback because 0.97 cannot read profiles saved in 1.26.
+## First checks
 
-See [Tuning](TUNING.md) for the full list.
+Keep the car stationary, the lever path clear and a physical power cutoff within reach. Start with 5% overall force in both modes. The lever can move automatically when the countdown finishes. Cut power if movement is unexpected or stopping is uncertain.
 
-## Before engaging
+Press once to see the current layout. A cyan dot marks the current layout and an amber outline shows the selection. Each further press advances one favourite in menu order and resets the 1.5-second countdown. If the current layout is unstarred, it appears separately and the second press highlights the first favourite. The selector supports up to five stars. From an older set of more than five, the first five in menu order are used.
 
-Use one securely mounted AB9 with DirectInput enabled in Flight Simulation mode. Close other force controllers and applications using the configuration port. Record the base torque limit and onboard spring, damper, inertia and friction values. When preparation finds nonzero effects, ShiftLab temporarily reduces torque to zero, clears those four effects, verifies them and restores the previous torque limit. **The four onboard effects stay at zero after stopping or uninstalling.** If preparation is interrupted, check the base settings before retrying.
+1. With forces off, press once and wait. The selector should close without changing anything.
+2. Press twice and wait. Check that the chosen layout applies with forces still off.
+3. With only 6+R and Sequential starred and one active, enable forces. Press three times with less than 1.5 seconds between presses. The highlight should return to the active layout and forces should continue uninterrupted.
+4. Press twice and wait. The new selection should trigger one guided restart. Check that Disable Forces during another preview cancels it and stops forces.
+5. Try five stars, then fewer than two. With fewer than two, the button does nothing. With forces off, save two test profiles with different stars. Switch between them and check that each restores its own set.
 
-Start at **5% Overall Force** in each mode. Keep clear during centring, active profile or layout changes and automatic recovery. Stop Forces cancels a pending restart. Changing tabs, leaving a game or pausing does not stop output.
+If feedback is missing, check the supplied template and `%LOCALAPPDATA%\ShiftLab\driver.log`. To roll back, stop forces, confirm release, exit SimHub and restore your backed-up installation and settings.
 
-## First drive
-
-With forces at 5%, check that the lever releases when you stop. In 6+R, try a diagonal shift from fourth to fifth and slide between fifth and sixth. A quick diagonal can select fifth at normal detent depth even if the dot moves outside the drawn rail. For reverse, start in neutral on the driving side, push sideways through the wall and then pull back. Check the gear indicator before using it in a game.
-
-**Assetto Corsa Rally.** Intermittent stage-start crashes can still occur with the AB9 visible to DirectInput. Optional auto-hide is a workaround. It affects other applications and can persist after exit. Restore visibility before uninstalling. [Visibility instructions](COMMUNITY-SETUP.md#visibility-and-recovery)
-
-## Before racing
-
-- With the game closed, check the diagram follows the lever. Start and stop at low gain before driving. Confirm the lever releases and monitoring returns.
-- In practice, check a straight 4→3, diagonal 4→5 and 2→3, then pause in neutral. With Dynamic selected, the opposite entrances should return to symmetry after settling.
-- Compare neutral centring with your previous profile. At 0% Fore/Aft Strength, the extra return spring is off.
-- Check the clutch and throttle bars with live telemetry. Verify that releasing the clutch changes retention and that the game accepts the expected key.
-- If you use Sequential, check both strokes and the reset point. Check Shift Resistance affects the effort before the click.
-
-Stop on unexpected movement, oscillation or unexplained loss of force. Expand the monitor and use **Copy report** to record a fault.
-
-## Rollback
-
-Stop output and confirm release. Exit the game and SimHub. Restore both previous DLLs, the matching helper folder and your backed-up settings together. Restoring plugin files does not restore onboard effects or DirectInput visibility. See [visibility and recovery](COMMUNITY-SETUP.md#visibility-and-recovery).
+**Assetto Corsa Rally** can still crash at stage start with the AB9 visible to DirectInput. Optional auto-hide affects other applications and can persist after exit. Restore visibility before uninstalling. [Setup and recovery](COMMUNITY-SETUP.md)

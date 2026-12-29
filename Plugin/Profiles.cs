@@ -11,7 +11,7 @@ namespace ShiftLab {
     internal static double GrindHz(int rpm)=>rpm/60.0;
     internal static int GrindRpm(double hz)=>(int)Math.Round(hz*60);
     internal const string BuiltIn="Default";
-    const string Header="ShiftLab profile 10";
+    const string Header="ShiftLab profile 11";
     internal static int LegacyStrength(int value)=>Math.Min(10,Math.Max(0,value))*10;
     readonly string folder;
     internal Profiles(string parent){folder=Path.Combine(parent,"Profiles");}
@@ -21,6 +21,7 @@ namespace ShiftLab {
         internal bool Accept(int value)=>value>=Min&&value<=Max;
     }
     internal static readonly Dictionary<string,Field> Fields=new Dictionary<string,Field>{
+        {Favorites.Key,new Field(0,(1<<(Layout.Classic+1))-1,Favorites.Defaults)},
         {"layout",new Field(0,Layout.Classic,Layout.SixR)},
         {"seqDown",new Field(0,35,25)},
         {"seqUp",new Field(0,35,0)},
@@ -51,7 +52,7 @@ namespace ShiftLab {
         {"detent",new Field(0,100,50)},
         {"resistance",new Field(0,100,25)},
         {"zone",new Field(10,45,45)},
-        {"size",new Field(5,40,35)},
+        {"size",new Field(5,40,40)},
         {"seqGain",new Field(1,100,5)},
         {"seqThrow",new Field(20,100,86)},
         {"seqSize",new Field(5,40,25)},
@@ -72,6 +73,7 @@ namespace ShiftLab {
             prefs.Get(x.Key,x.Value.Initial,x.Value.Min,x.Value.Max));
         if(prefs!=null)values["gateWidth"]=UpgradeGate(prefs.Get("gateWidth",100,70,120));
         if(!Layout.Supported(values["layout"]))values["layout"]=Layout.SixR;
+        values[Favorites.Key]=Favorites.LimitMask(values[Favorites.Key]);
         Normalize(values);
         return values;
     }
@@ -97,6 +99,7 @@ namespace ShiftLab {
     internal static void Validate(Dictionary<string,int> values){
         if(values.Count!=Fields.Count||Fields.Any(x=>!values.TryGetValue(x.Key,out int n)||!x.Value.Accept(n)))
             throw new InvalidDataException("Incomplete or out-of-range profile.");
+        if(Favorites.LimitMask(values[Favorites.Key])!=values[Favorites.Key])throw new InvalidDataException("Invalid layout favourites.");
         if(!Layout.Supported(values["layout"]))throw new InvalidDataException("This profile uses a discontinued shift pattern.");
         if(values["channel"]>MaxChannel(values["depth"],values["size"]))
             throw new InvalidDataException("Neutral zone too wide for this length and detent point.");
@@ -128,24 +131,27 @@ namespace ShiftLab {
             else File.Move(tmp,path);
         }finally{if(File.Exists(tmp))File.Delete(tmp);}
     }
-    internal Dictionary<string,int> Load(string name){
+    internal Dictionary<string,int> Load(string name,int currentFavorites=Favorites.Defaults){
         if(DefaultName(name))return Snapshot();
         var path=FileFor(name);
         if(new FileInfo(path).Length>16384)throw new InvalidDataException("Profile too large.");
         string[] lines=File.ReadAllLines(path);
-        int oldCount=Fields.Count-3;
+        int previousFields=Fields.Count-1;
+        bool v11=lines.Length==Fields.Count+1&&lines[0]==Header;
+        int oldCount=previousFields-3;
         bool legacy=lines.Length==oldCount&&lines[0]=="ShiftLab profile 1";
         bool v2=lines.Length==oldCount+2&&lines[0]=="ShiftLab profile 2";
         bool v3=lines.Length==oldCount+2&&lines[0]=="ShiftLab profile 3";
         bool v5=lines.Length==oldCount+3&&lines[0]=="ShiftLab profile 5";
         bool v4=lines.Length==oldCount+1&&lines[0]=="ShiftLab profile 4";
-        bool modern=lines.Length==Fields.Count+1&&lines[0]==Header;
-        bool v9=lines.Length==Fields.Count+1&&lines[0]=="ShiftLab profile 9";
-        bool v8=lines.Length==Fields.Count&&lines[0]=="ShiftLab profile 8";
-        bool v7=lines.Length==Fields.Count-1&&lines[0]=="ShiftLab profile 7";
-        bool v6=lines.Length==Fields.Count-1&&lines[0]=="ShiftLab profile 6";
+        bool modern=v11||(lines.Length==previousFields+1&&lines[0]=="ShiftLab profile 10");
+        bool v9=lines.Length==previousFields+1&&lines[0]=="ShiftLab profile 9";
+        bool v8=lines.Length==previousFields&&lines[0]=="ShiftLab profile 8";
+        bool v7=lines.Length==previousFields-1&&lines[0]=="ShiftLab profile 7";
+        bool v6=lines.Length==previousFields-1&&lines[0]=="ShiftLab profile 6";
         if(!legacy&&!v2&&!v3&&!v4&&!v5&&!v6&&!v7&&!v8&&!modern&&!v9)throw new InvalidDataException("Unsupported profile format.");
         var values=new Dictionary<string,int>();
+        if(!v11)values.Add(Favorites.Key,currentFavorites);
         if(!modern&&!v9)values.Add("manualChannel",0);
         if(!modern&&!v9&&!v8)values.Add("gateWidth",100);
         if(legacy)foreach(var key in new[]{"reverseLock","reverseSpeed"})values.Add(key,Fields[key].Initial);

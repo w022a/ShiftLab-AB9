@@ -95,6 +95,7 @@ namespace ShiftLab {
            settings==null))DropSwitch("interlock");
         if(changingMode||!visibilityStarted||visibilityBusy||visibilityUnsafe)return;
         try{
+            if(connected&&readOnly&&!cancel&&queued==null&&!autoPending&&!transferring)PrimeDashboard();
             lockSettings?.Invoke(Busy&&!readOnly);
             long now=clock.ElapsedMilliseconds;
             if(recovering||!Conflict.CanMonitor(monitorWanted,ended,blocked,resetNeeded,Busy)||now<nextProbe)return;

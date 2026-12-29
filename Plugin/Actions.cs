@@ -16,13 +16,17 @@ namespace ShiftLab {
     void Reject(string why){
         DriverEvents.Record("button rejected • "+why);
         buttonNotice="Button • "+why;
+        Interlocked.Increment(ref rejectionCount);
         Interlocked.Exchange(ref noticeUntil,clock.ElapsedMilliseconds+3500);
     }
     void RegisterActions(){
-        foreach(var name in new[]{"ToggleForces","DisableForces","AutoCentreAndEngage","ToggleSequential"}){
+        foreach(var name in new[]{"ToggleForces","DisableForces","AutoCentreAndEngage"}){
             string cmd=name;
-            this.AddAction("ShiftLab."+cmd,(a,b)=>Dispatch(cmd),null);
+            this.AddAction("ShiftLab."+cmd,(a,b)=>ObserveAction(cmd),null);
         }
+        this.AddAction("ShiftLab.ToggleFavorites",(a,b)=>CycleFavorites(),null);
+        // Keep 1.28 assignments working without offering a second mapping.
+        PluginManager.AddAction("ShiftLab.ToggleSequential",typeof(Host),(a,b)=>CycleFavorites(),null,true);
         this.AttachDelegate("ShiftLab.Connected",()=>connected);
         this.AttachDelegate("ShiftLab.ForcesActive",()=>connected&&!readOnly&&!cancel);
         this.AttachDelegate("ShiftLab.Pattern",()=>Layout.All[settings?.o.layout??0].Name);
@@ -63,14 +67,13 @@ namespace ShiftLab {
     }
     // Use the same dropdown as manual selection. Only the dispatcher touches WPF.
     Action<int> selectPattern;
-    int lastHPattern=Layout.SixR;
     volatile bool changingMode;
     bool ModeBlocked()=>ended||blocked||resetNeeded||recovering||visibilityBusy||visibilityUnsafe||
         stalled||autoPending||handoff!=null||transferring||!monitorWanted;
-    void ToggleMode(long sent,int ticket,int requestedLayout=-1,Action loadProfile=null){
+    void ToggleMode(long sent,int ticket,int requestedLayout,Action loadProfile=null){
         var ui=Application.Current?.Dispatcher;
         var before=settings;
-        if(requestedLayout!=-1&&(!Layout.Supported(requestedLayout)||(loadProfile==null&&before?.o.layout==requestedLayout)))return;
+        if(!Layout.Supported(requestedLayout)||(loadProfile==null&&before?.o.layout==requestedLayout))return;
         var old=worker;
         bool restart=!readOnly;
         lock(buttonGate){
@@ -93,7 +96,7 @@ namespace ShiftLab {
                                 (!connected||!readOnly||cancel||!Busy))){
                         Reject("Mode change expired, cancelled or release unconfirmed");return;
                     }
-                    int target=requestedLayout!=-1?requestedLayout:before.o.layout==Layout.Seq?lastHPattern:Layout.Seq;
+                    int target=requestedLayout;
                     if(loadProfile==null)selectPattern(target);else loadProfile();
                     var next=settings;
                     if(next==null||next.o.layout!=target||generation!=ticket||ModeBlocked()){
@@ -137,17 +140,21 @@ namespace ShiftLab {
             }else AfterStop();
         }catch(Exception e){Abort("Mode stop failed • "+e.Message);}
     }
-    void Dispatch(string command){
+    void Dispatch(string command,ref Intent intent){
         long sent=clock.ElapsedMilliseconds;
         int ticket=Volatile.Read(ref generation);
-        if(command=="ToggleSequential"){ToggleMode(sent,ticket);return;}
+        var preview=CancelPreview();
+        if(preview!=null&&command=="ToggleForces"&&readOnly){
+            intent=Intent.Stop;return;
+        }
         bool stop=command=="DisableForces"||(command=="ToggleForces"&&(changingMode||autoPending||(Busy&&(!readOnly||transferring)&&(!recovering||settings!=null))));
-        if(stop){Interlocked.Exchange(ref lastPress,sent);Stop();}
+        if(stop){intent=Intent.Stop;Interlocked.Exchange(ref lastPress,sent);Stop();}
         DriverEvents.Record($"button {command} • panel loaded {panelLoaded} • connected {connected} • monitor {readOnly} • {ForegroundInfo()}");
         if(stop){DriverEvents.Record("button STOP requested");return;}
         if(visibilityBusy){Reject("Visibility check in progress");return;}
         if(ended||blocked){Reject("Closed or hard interlock");return;}
         if(recovering||resetNeeded){
+            intent=Intent.Verify;
             var ui=Application.Current?.Dispatcher;
             if(ui==null||ui.HasShutdownStarted){Reject("No reset dispatcher");return;}
             DriverEvents.Record("button requests verification or monitoring only");
@@ -164,7 +171,7 @@ namespace ShiftLab {
         lock(buttonGate){
             if(changingMode){Reject("Mode change in progress");return;}
             if(queued!=null){
-                if(command=="ToggleForces"){queued=null;Stop();Reject("Pending start cancelled");}
+                if(command=="ToggleForces"){intent=Intent.Stop;queued=null;Stop();Reject("Pending start cancelled");}
                 else Reject("Already pending");
                 return;
             }

@@ -51,24 +51,28 @@ namespace System.Windows.Interop {
 }
 namespace ShiftLab {
  static class DriverEvents {internal static void Record(string s)=>Console.WriteLine(s);}
+ static class Preferences {internal const int DefaultTrim=0;}
  static class Profiles {internal static Dictionary<string,int> Snapshot(object p)=>throw new Exception();}
  public sealed partial class Host {
-    struct Options {public int mode,gain,assist,grind,rpm,retention,layout,width,depth,position,centre,resistance,detent,zone,reset,size,grindRpm,channel,shape,bias;}
+    struct Options {public int mode,gain,assist,grind,rpm,retention,layout,width,depth,position,centre,resistance,detent,zone,reset,size,grindRpm,channel,shape,bias,gateWidth,manualChannel;}
     class Setup {public Options o=new Options{mode=1,gain=100,assist=1,grind=1,rpm=1,retention=50};public int threshold=16;}
     Setup settings=new Setup();
     Thread worker=null;
     bool changingMode=false,ended=false,visibilityBusy=false,visibilityStarted=false,visibilityUnsafe=false,recovering=false,blocked=false,readOnly=true;
-    object savedPanel=null,PluginManager=null,handoff=null,floating=null;
+    object savedPanel=null,PluginManager=null,handoff=null;
     string status="";
     Stopwatch clock=Stopwatch.StartNew();
     Host prefs=>this;
-    bool Flag(string s)=>false;
     int Get(string k,int f,int l,int h)=>f;
     Action<bool> lockSettings=null;
     void GetWPFSettingsControl(object o){savedPanel=this;}
     void RefreshTargets(){}
+    bool connected=false,cancel=false,autoPending=false,transferring=false;
+    object queued=null;
+    int primes;
+    void CheckReverseExit(){}
+    void PrimeDashboard(){primes++;}
     void Stop(){}
-    void ShowMonitor(){}
     void RetryVerification(){}
     void DropSwitch(string s){}
     bool TrySwitch(IntPtr h)=>false;
@@ -138,6 +142,11 @@ namespace ShiftLab {
         h.VisibilityRequest(false);
         app.pending();
         Check(h.starts==1&&!h.unsafeStart,"normal dispatcher callback starts monitoring without background tick");
+        Check(h.primes==0,"no dashboard priming before connection");
+        h.connected=true;h.Probe();
+        Check(h.primes==1,"dashboard primed during connected monitoring");
+        h.readOnly=false;h.Probe();
+        Check(h.primes==1,"no dashboard priming during force operation");
         h.ended=true;h.FinishWindows();
         foreach(var reason in new[]{"ended","blocked","unsafe","busy","reset","stop"}){
             h=new Host();

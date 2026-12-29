@@ -10,11 +10,22 @@ internal static class ProfilesTest {
             var prefs=new Preferences(path);
             var profiles=prefs.Cars;
             var initial=Profiles.Snapshot(prefs);
-            test(initial.Count==44&&initial["gateWidth"]==100&&initial["gain"]==5&&initial["seqGain"]==5&&
+            test(initial.Count==45&&initial["gateWidth"]==100&&initial["gain"]==5&&initial["seqGain"]==5&&
                 initial["grindRpm"]==1800&&initial["bite"]==70&&initial["rpm"]==30&&initial["hz"]==150&&
                 initial["push"]==1&&initial["layout"]==Layout.SixR&&initial["seqThrow"]==86&&initial["seqDetent"]==0,
                 "clean installation and preset defaults");
             Profiles.Validate(initial);
+            string favpath=Path.Combine(temp.FullName,"favorites.txt");
+            var fp=new Preferences(favpath);
+            test(Favorites.Read(fp)==((1<<Layout.SixR)|(1<<Layout.Seq))&&initial[Favorites.Key]==Favorites.Defaults,"default profile stars");
+            fp.Set(Favorites.Key,0);profiles.Save("Empty",Profiles.Snapshot(fp),false);
+            fp.Apply(initial);test(Favorites.Read(fp)==Favorites.Defaults,"restore default pair");
+            fp.Apply(profiles.Load("Empty"));fp.Finish();profiles.Delete("Empty");
+            fp=new Preferences(favpath);
+            test(Favorites.Read(fp)==0,"no stars survives car profile and preferences reload");
+            fp.Set(Favorites.Key,1<<Layout.LeftFour);fp.Finish();
+            fp=new Preferences(favpath);
+            test(Favorites.Read(fp)==(1<<Layout.LeftFour),"single favourite is preserved");fp.Finish();
             string migration=Path.Combine(temp.FullName,"migration.txt");
             File.WriteAllLines(migration,new[]{"rpmTenths=40","gateWidth=70"});
             test(Profiles.Snapshot(new Preferences(migration))["rpm"]==40,"saved 40 percent engine strength survives the 30 percent factory default");
@@ -67,11 +78,19 @@ internal static class ProfilesTest {
                 if(width==100)centres &= centre==307;
             }
             test(centres,"position tracks the whole pattern and stays centred at full width");
-            test(initial["channel"]==35&&initial["manualChannel"]==1&&initial["zone"]==45&&initial["size"]==35&&initial["centre"]==40&&
+            test(initial["channel"]==35&&initial["manualChannel"]==1&&initial["zone"]==45&&initial["size"]==40&&initial["centre"]==40&&
                 initial["longitudinal"]==15&&initial["detent"]==50&&initial["resistance"]==25&&
                 initial["friction"]==0&&initial["damper"]==30&&initial["retention"]==60&&initial["load"]==40,
-                "1.26 independent neutral and H defaults");
+                "1.29 independent neutral and H defaults");
             test(profiles.Names().SequenceEqual(new[]{"Default"}),"clean profile directory");
+            int starsA=(1<<Layout.LeftSix)|(1<<Layout.LeftFive);
+            int starsB=Favorites.LimitMask((1<<18)-1);
+            var car=Profiles.Snapshot();car[ Favorites.Key ]=starsA;profiles.Save("A",car,false);
+            car[Favorites.Key]=starsB;profiles.Save("B",car,false);
+            test(profiles.Load("A")[Favorites.Key]==starsA&&profiles.Load("B")[Favorites.Key]==starsB,"independent favourites for two cars");
+            profiles.Save("A",car,true);
+            test(profiles.Load("A")[Favorites.Key]==starsB,"overwrite replaces favourites");
+            profiles.Delete("A");profiles.Delete("B");
             foreach(int savedRpm in new[]{1500,1550,1800,12000}){
                 var copy=Profiles.Snapshot();copy["grindRpm"]=savedRpm;
                 profiles.Save("Frequency",copy,false);
@@ -121,7 +140,15 @@ internal static class ProfilesTest {
             loaded["gain"]=3;loaded["seqUp"]=loaded["seqDown"];
             test(Rejected(()=>profiles.Save("Bad",loaded,false)),"duplicate sequential bindings rejected");
             var file=Directory.GetFiles(Path.Combine(temp.FullName,"Profiles")).Single();
-            var v10=File.ReadAllLines(file);
+            var v11=File.ReadAllLines(file);
+            test(v11[0]=="ShiftLab profile 11"&&v11.Contains("favoriteLayouts=0"),"save no favourites explicitly");
+            var v10=v11.Where(l=>!l.StartsWith("favoriteLayouts=")).ToArray();
+            File.WriteAllLines(file,v10);
+            test(Rejected(()=>profiles.Load("Car – 6+R")),"reject truncated v11");
+            v10[0]="ShiftLab profile 10";
+            File.WriteAllLines(file,v10);
+            test(profiles.Load("Car – 6+R",1<<Layout.Seq)[Favorites.Key]==1<<Layout.Seq,"older profiles keep active stars");
+            test(profiles.Load("Default",0)[Favorites.Key]==Favorites.Defaults,"built in restores defaults");
             foreach(int narrow in new[]{70,75,79}){
                 File.WriteAllLines(file,v10.Select(l=>l.StartsWith("gateWidth=")?"gateWidth="+narrow:l));
                 var gateProfile=profiles.Load("Car – 6+R");
@@ -173,7 +200,7 @@ internal static class ProfilesTest {
                 var v5=v4.Concat(new[]{"sound="+choice,"volume=100"}).ToArray();
                 v5[0]="ShiftLab profile 5";File.WriteAllLines(file,v5);
                 var imported=profiles.Load("Car – 6+R");
-                test(imported.Count==44&&imported["gateWidth"]==100&&imported["vibration"]==1&&imported.Where(p=>p.Key!="entranceShape"&&p.Key!="manualChannel"&&p.Key!="channel"&&p.Key!="vibration"&&p.Key!="gateWidth").All(pair=>pair.Key=="rpm"?pair.Value==30:v4.Contains(pair.Key+"="+pair.Value)),"format 5 preserves every active setting "+choice);
+                test(imported.Count==45&&imported["gateWidth"]==100&&imported["vibration"]==1&&imported.Where(p=>p.Key!=Favorites.Key&&p.Key!="entranceShape"&&p.Key!="manualChannel"&&p.Key!="channel"&&p.Key!="vibration"&&p.Key!="gateWidth").All(pair=>pair.Key=="rpm"?pair.Value==30:v4.Contains(pair.Key+"="+pair.Value)),"format 5 preserves every active setting "+choice);
             }
             File.WriteAllLines(file,v4);
             test(profiles.Load("Car – 6+R")["seqGain"]==23,"0.33 profile retained");

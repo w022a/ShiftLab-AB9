@@ -1,4 +1,4 @@
-# ShiftLab AB9 1.26 · Setup and recovery
+# ShiftLab AB9 1.33 · Setup and recovery
 
 Use the complete extracted package. See [Start here](START-HERE.md) for the short upgrade checklist and [Tuning](TUNING.md) for the force settings.
 
@@ -19,11 +19,11 @@ If preparation fails, stop testing. With ShiftLab closed, inspect the torque lim
 
 ## Install or update
 
-**From 0.97, replace both DLLs.** Back up your profiles before saving in the new format. [Read about profile migration](START-HERE.md#profiles-and-tuning).
+**Replace both DLLs and install the supplied DashTemplates and AB9Visibility folders.** Back up your profiles before saving in the new format. [Read about profile migration](START-HERE.md#saved-favourites).
 
 1. If upgrading, stop output and confirm release. Exit games and fully exit SimHub, including its tray icon. Back up the two old DLLs and the AB9Visibility folder outside SimHub. Back up `%LOCALAPPDATA%\ShiftLab`. Preserve `%LOCALAPPDATA%\ShiftLab-AB9-Visibility` in place.
-2. Extract the complete Windows ZIP locally. Run `CHECK_WINDOWS.cmd` from the extracted folder. Look for the matching x86 plugin and **ABI 200**. If any check fails, stop. The check loads the native DLL to read its version without opening the device. It does not authenticate the publisher.
-3. Copy the **contents** of `Install-x86` beside `SimHubWPF.exe`. Replace both DLLs together. Keep both subfolders intact. The install directory should contain these items.
+2. Extract the complete Windows ZIP locally. Run `CHECK_WINDOWS.cmd` from the extracted folder. Look for the matching x86 plugin and **ABI 201**. If any check fails, stop. The check loads the native DLL to read its version without opening the device. It does not authenticate the publisher.
+3. Copy the **contents** of `Install-x86` beside `SimHubWPF.exe`. Replace both DLLs together. Merge the supplied subfolders without removing your existing dashboards. The install directory should contain these items.
 
 ```text
 SimHubWPF.exe
@@ -33,10 +33,10 @@ AB9Visibility/
     AB9-Visibility.exe
     Probe32.exe
     Probe64.exe
-ShiftLab-Licences/
+DashTemplates/ShiftLab AB9 Status/
 ```
 
-4. Start SimHub and enable **ShiftLab AB9** if prompted. Open the page. Check for **1.26** and **Monitoring**. If upgrading, previous settings can include high gain. Check the gain even if the profile list says Default.
+4. Start SimHub and enable **ShiftLab AB9** if prompted. Open the page. Check for **1.33** and **Monitoring**. If upgrading, previous settings can include high gain. Check the gain even if the profile list says Default.
 5. Leave DirectInput visibility as it is for a normal installation. Hiding is optional and can persist across applications. Read [Visibility and recovery](#visibility-and-recovery) before enabling it.
 
 ## Choosing a pattern
@@ -79,11 +79,19 @@ H gears hold the key while selected. Leaving gear releases it immediately. After
 
 In practice, confirm that SimHub sees the game and that the pedal bars move in the expected direction. Press the clutch past the threshold and try first, neutral and second. Check the game display as well as the monitor. If the game disagrees, check the foreground window, the key bindings and the game’s neutral behaviour.
 
-## Switching between H-pattern and Sequential
+## Dash Studio overlay
 
-In SimHub **Controls and events**, bind a spare button to `ShiftLab.ToggleSequential` on a single press with repeat disabled. Press once for Sequential and again to return to the last H-pattern selected. If there is no previous H-pattern, the fallback is 6+R. This changes only the layout. Check the gain and game bindings for both modes.
+Enable Dash Studio in SimHub. The supplied ShiftLab AB9 Status template displays button actions, progress and the final force state. Its default top and right margins match on landscape displays. A saved SimHub placement overrides the default. If a layout is already displaying the template, ShiftLab uses it to avoid duplicates.
 
-Test while stationary at low gain with the lever path clear. With forces active, the button releases the held key and stops output, then changes layout and waits for 500 ms of stillness on the same AB9 before automatically centring and engaging without a prompt. Keep the lever clear during the pause. Centring can start at any point within 30 seconds. Stop Forces cancels the wait. If the lever never settles, output stays off. The lever can move even if you started in gear. Wait for centring to finish. In monitoring, the same button changes layout with forces off.
+## Favourite gear layouts
+
+Click a star in the layout dropdown to add or remove a favourite without changing layout. 6+R and Sequential are starred by default. Save and Save As include the current stars. Loading a saved profile restores its stars. Older profiles keep the current stars until saved again. Default restores 6+R and Sequential. Profile format 11 requires 1.31 or later. Back up the Profiles folder before overwriting older files if you may roll back.
+
+Map `ShiftLab.ToggleFavorites` in SimHub Controls and events to a single press with repeat disabled. The previous `ShiftLab.ToggleSequential` assignment is registered as a hidden alias. Use only one mapping. Fewer than two stars disable cycling.
+
+Press once to see the current layout. A cyan dot marks the current layout and an amber outline shows the selection. Each further press advances one favourite in menu order and resets the 1.5-second countdown. If the current layout is unstarred, it appears separately and the second press highlights the first favourite. The selector supports up to five stars. From an older set of more than five, the first five in menu order are used. Returning to the current pattern leaves forces and layout untouched. In monitoring, changing layout leaves forces off.
+
+Test while stationary at low gain with the lever path clear. With forces active, committing a different layout releases the held key and stops output, then changes layout and waits for 500 ms of stillness on the same AB9 before automatically centring and engaging without a prompt. Keep the lever clear during the pause. Centring can start at any point within 30 seconds. Stop Forces cancels the wait. If the lever never settles, output stays off. The lever can move even if you started in gear. Wait for centring to finish. In monitoring, the same button changes layout with forces off.
 
 Stop Forces cancels a pending restart. A late request or unconfirmed release prevents the restart. Check the status before trying again. Never retry through a stop warning.
 
@@ -102,7 +110,7 @@ To restore visibility, close games, stop output and choose **Restore AB9 visibil
 | Symptom | What to do |
 |---|---|
 | No monitoring | Check power, USB, Flight Simulation mode and DirectInput. Input-only monitoring normally retries when the device becomes available. |
-| Temporary loss of game or driver access | Keep clear. After confirmed release, an eligible active session can retry the same base for up to 30 seconds. Guided centring needs 500 ms of stability within the remaining time. Stop Forces cancels recovery. |
+| Temporary loss of game or driver access | Keep clear. After confirmed release, an eligible guided start or active session can retry the same base for up to 30 seconds. Guided centring needs 500 ms of stability within the remaining time. Stop Forces cancels recovery. |
 | Near-target stall | A single guided retry may follow movement towards home, two stop confirmations and a stable near-centre position on the same device. Keep clear. Stop cancels. |
 | Device disconnected, watchdog stop or other centring failure | Expect forces to remain off. After release is verified, wait for monitoring and check the cause before starting manually. |
 | Stop or release unconfirmed | Cut power. Resolve the fault before resuming. Do not repeatedly press Start. |

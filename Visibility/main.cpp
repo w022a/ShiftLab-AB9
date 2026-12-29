@@ -168,9 +168,9 @@ void restore(){
 bool attempted=false;
 HANDLE permission=nullptr;
 void allowed(){
-    if(permission)require(WaitForSingleObject(permission,0)==WAIT_OBJECT_0,"Shift Lab cancelled the change.");
+    if(permission)require(WaitForSingleObject(permission,0)==WAIT_OBJECT_0,"ShiftLab cancelled the change.");
 }
-void experiment(){
+void hideDevice(){
     require(!pending(),"Backup already present. Restore first.");
     auto s=check();
     bool ok=false;
@@ -186,21 +186,21 @@ void experiment(){
     Sleep(500);
     State after=check();
     if(!keep(ok,readFlags()==hide,after))throw "Hide not verified on both architectures.";
-    note("HIDDEN. Test complete. Use Restore AB9 before starting Shift Lab 0.16.");
+    note("HIDDEN. Use Restore AB9 to make the device visible to other DirectInput applications.");
 }
 bool busy=false;
 void run(int id){
     if(busy)return;
     busy=true;
     if(id!=1 && MessageBoxW(win,id==2?
-        L"Stop forces and close SimHub, games and controller tools first.\n\nChange the Windows DirectInput type for ALL MOZA AB9 units? This may persist after exit. Shift Lab 0.16 may lose access. Restore after testing. Recovery is not guaranteed.":
+        L"Stop forces and close SimHub, games and controller tools first.\n\nHide ALL MOZA AB9 units from normal DirectInput discovery? This setting can persist after exit or restart. Games and other tools may lose access. Use Restore AB9 to undo the change. Recovery is not guaranteed.":
         L"Close SimHub, games and controller tools. Restore the saved AB9 visibility configuration?",
-        L"AB9 visibility experiment",MB_YESNO|MB_DEFBUTTON2|MB_ICONWARNING)!=IDYES){busy=false;return;}
+        L"ShiftLab AB9 visibility",MB_YESNO|MB_DEFBUTTON2|MB_ICONWARNING)!=IDYES){busy=false;return;}
     for(int i=1;i<=3;i++)EnableWindow(GetDlgItem(win,i),FALSE);
     SYSTEMTIME t;GetLocalTime(&t);
-    note("\r\n%04u-%02u-%02u %02u:%02u:%02u  %s  v1.4",t.wYear,t.wMonth,t.wDay,t.wHour,t.wMinute,t.wSecond,id==2?"HIDE":id==3?"RESTORE":"CHECK");
+    note("\r\n%04u-%02u-%02u %02u:%02u:%02u  %s  v1.5",t.wYear,t.wMonth,t.wDay,t.wHour,t.wMinute,t.wSecond,id==2?"HIDE":id==3?"RESTORE":"CHECK");
     try{
-        if(id==2)experiment();
+        if(id==2)hideDevice();
         if(id==3){
             HANDLE file=CreateFileW(marker.c_str(),GENERIC_WRITE,FILE_SHARE_READ,nullptr,OPEN_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
             require(file!=INVALID_HANDLE_VALUE,"Cannot persist keep-visible preference.");
@@ -242,7 +242,7 @@ int automatic(std::wstring cmd){
     permission=OpenEventW(SYNCHRONIZE,FALSE,(L"Local\\ShiftLabAB9"+token).c_str());
     if(!permission)return 12;
     try{
-        note("Shift Lab 0.20 %s",undo?"restore":"startup");
+        note("ShiftLab AB9 %s",undo?"restore":"startup");
         State before=check();
         if(undo){
             allowed();
@@ -252,7 +252,7 @@ int automatic(std::wstring cmd){
         }
         if(before==hidden)return hidden;
         if(before!=visible||pending())return 12;
-        experiment();return hidden;
+        hideDevice();return hidden;
     }catch(const char* why){
         note("%s",why);
         if(attempted){
@@ -276,7 +276,7 @@ int WINAPI wWinMain(HINSTANCE inst,HINSTANCE,LPWSTR command,int){
     WNDCLASSW wc{};wc.lpfnWndProc=wnd;wc.hInstance=inst;wc.lpszClassName=L"AB9Visibility";
     wc.hCursor=LoadCursor(nullptr,IDC_ARROW);wc.hbrBackground=(HBRUSH)(COLOR_BTNFACE+1);
     RegisterClassW(&wc);
-    win=CreateWindowW(wc.lpszClassName,L"SHIFT LAB   /   AB9    -    DirectInput visibility 1.4    -    Experimental",
+    win=CreateWindowW(wc.lpszClassName,L"ShiftLab AB9   /   DirectInput visibility 1.5",
         WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX,CW_USEDEFAULT,CW_USEDEFAULT,710,570,nullptr,nullptr,inst,nullptr);
     if(!win)return 1;
     auto add=[&](LPCWSTR cls,LPCWSTR text,int x,int y,int width,int height,int id,DWORD style){
@@ -284,7 +284,7 @@ int WINAPI wWinMain(HINSTANCE inst,HINSTANCE,LPWSTR command,int){
         SendMessageW(c,WM_SETFONT,(WPARAM)GetStockObject(id==4?ANSI_FIXED_FONT:DEFAULT_GUI_FONT),TRUE);
         return c;
     };
-    add(L"STATIC",L"MOZA AB9 FFB Base    /    Flight mode    /    Close games and SimHub first. Restore before normal use.",14,12,665,22,0,0);
+    add(L"STATIC",L"MOZA AB9 FFB Base    /    Flight mode    /    Close games and SimHub first. Hiding can persist after restart.",14,12,665,22,0,0);
     add(L"BUTTON",L"Check visibility",14,40,212,34,1,0);
     add(L"BUTTON",L"Hide AB9...",238,40,212,34,2,0);
     add(L"BUTTON",L"Restore AB9...",462,40,212,34,3,0);

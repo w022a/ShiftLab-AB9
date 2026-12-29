@@ -35,6 +35,8 @@ PASS zero steady-state effect checks and 4 device checks in 4 seconds, no routin
 PASS 9 allocated channels, 12 passive renewal starts in 4000 simulated ms
 PASS all three H springs started once and explicitly stopped
 PASS interval 141/249/250/297/499/500/550/600/700/800/900/1000 ms, movement, playback loss, device loss and expiry
+PASS 140 ms at guide ages 0/40/76 ms and 300 ms expired guide followed by verified same-base restart
+PASS 140 ms startup gap in both layouts and all guide phases, dwell, no catch-up, expiry, actuator and deviation interlocks, passive stability reset
 PASS step diagnostics expose both counters without resetting them
 PASS 207/917 replay same coarse tick, 0/309 us trip, 310/1000/5000 us accepted
 PASS motion resets quiet window, no early Start, fresh guide reference and overspeed trip

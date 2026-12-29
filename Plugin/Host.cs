@@ -170,16 +170,18 @@ namespace ShiftLab {
     public void Init(PluginManager pluginManager){
         PluginManager=pluginManager;
         BeginInstance();
+        favorites=Favorites.Read(prefs);
         RegisterActions();
+        try{RegisterDisplay();}catch(Exception e){LogDisplayError(e);}
         ScheduleStartup();
         Application.Current?.Dispatcher.BeginInvoke(new Action(InstallWatcher));
     }
     public void End(PluginManager pluginManager){
         try{EndInstance();}
-        finally{startupTimer?.Dispose();FinishWindows();}
+        finally{EndDisplay();startupTimer?.Dispose();FinishWindows();}
     }
     void MarkStoppedLocked(){
-        Interlocked.Increment(ref generation);cancel=true;
+        CancelPreview();Interlocked.Increment(ref generation);cancel=true;
         DropSwitch("stop requested");
     }
     void Stop(){
@@ -227,7 +229,7 @@ namespace ShiftLab {
 
         Timer timeout=null;
         try{
-            if(IntPtr.Size!=4||SlAbi()!=200)throw new InvalidOperationException("Requires 32-bit SimHub and the matching ShiftLabNative DLL.");
+            if(IntPtr.Size!=4||SlAbi()!=201)throw new InvalidOperationException("Requires 32-bit SimHub and the matching ShiftLabNative DLL.");
             if(cancel||blocked||ended)return;
             close=true;
             DriverEvents.Record(readOnly?"opening monitor":"opening exclusive");
@@ -261,6 +263,7 @@ namespace ShiftLab {
                 DriverEvents.Record("button acquired after "+age+" ms");
                 if(age>500||settings!=requested||cancel||ended||blocked){Reject("Expired, cancelled or settings changed before guide");return;}
             }
+            if(o.mode==2&&o.assist!=0)cycle.GuideAccepted();
             if(reopen&&!automatic)DriverEvents.Record("mode switch • waiting for 500 ms of stable lever position");
             bool settlingMode=reopen&&!automatic;
             if(pressed>=0)transferring=false;
@@ -279,7 +282,7 @@ namespace ShiftLab {
             // No allocations or extra device calls on healthy steps. Count process-wide
             // collections from the previous step entry through this step's return.
             long priorStart=0,priorEnd=0;
-            int priorGc=GC.CollectionCount(0);
+            int priorGc=GC.CollectionCount(0),priorGc1=GC.CollectionCount(1),priorGc2=GC.CollectionCount(2);
             int observedExit=Volatile.Read(ref exitEpoch);
             bool reverseRequested=reverseDemand;int peak=0,latched=0;bool wasGrinding=false;int hits=0;
             bool awaitingRest=automatic;
@@ -312,7 +315,7 @@ namespace ShiftLab {
                 reverseRequested=Layout.ReverseRequest(o.layout,setup.reverseLock,reverseRequested,fresh?f.speed:0,fresh,setup.reverseSpeed);
                 reverseDemand=reverseRequested;
                 int limit=seq&&fresh?f.Limit(now):reverseRequested?1:0;
-                int gcAtEntry=GC.CollectionCount(0);
+                int gcAtEntry=GC.CollectionCount(0),gc1=GC.CollectionCount(1),gc2=GC.CollectionCount(2);
                 long stepStart=Stopwatch.GetTimestamp();
                 int rc=SlStep(ref o,clutch,throttle,limit,v.Magnitude,v.PeriodMicroseconds,out Sample s);
                 long stepEnd=Stopwatch.GetTimestamp();
@@ -330,9 +333,9 @@ namespace ShiftLab {
                     double us=1000000.0/Stopwatch.Frequency;
                     string previousTiming=priorEnd==0?"first step":
                         $"prev step {(priorEnd-priorStart)*us:F0} us (DI {previousDi} us) • between {(stepStart-priorEnd)*us:F0} us";
-                    DriverEvents.Record($"step timing • {previousTiming} • current {(stepEnd-stepStart)*us:F0} us (DI {currentDi} us) • peak {operations[op]} {peakUs} us • GC0 delta {collections}");
+                    DriverEvents.Record($"step timing • {previousTiming} • current {(stepEnd-stepStart)*us:F0} us (DI {currentDi} us) • peak {operations[op]} {peakUs} us • GC0 delta {collections} • GC1 delta {GC.CollectionCount(1)-priorGc1} • GC2 delta {GC.CollectionCount(2)-priorGc2}");
                 }
-                priorGc=gcAtEntry;priorStart=stepStart;priorEnd=stepEnd;
+                priorGc=gcAtEntry;priorGc1=gc1;priorGc2=gc2;priorStart=stepStart;priorEnd=stepEnd;
                 if(rc!=1&&rc!=2){nativeFailure=true;throw new InvalidOperationException(Error());}
                 if(cancel||blocked||ended)break;
                 if(rc==2){
@@ -412,7 +415,7 @@ namespace ShiftLab {
             }
         }catch(Exception e){finish="Fault • "+e.Message;}
         finally{
-            lock(buttonGate)connected=false;
+            lock(buttonGate){connected=false;CancelPreview();}
             Interlocked.Exchange(ref heartbeat,0);
             if(timeout!=null){using(var wait=new ManualResetEvent(false)){if(timeout.Dispose(wait))wait.WaitOne();}}
             if(stalled)finish="Watchdog ≥1000 ms • "+finish;
@@ -481,6 +484,13 @@ namespace ShiftLab {
                     }
                     cycle.retry=true;
                 }
+            }
+            if(nativeFailure&&o.mode==2){
+                string decision=cycle.retry?"eligible":cancel||ended?"cancelled":
+                    blocked||stalled||visibilityBusy||visibilityUnsafe?"interlock":
+                    !released?"release or guide not eligible":!cycle.active?"start not accepted":
+                    cycle.nearRetry?"guide retry used":settings==null?"settings unavailable":"non-transient fault";
+                DriverEvents.Record($"recovery decision • {decision} • kind {kind} • release {result} • attempts left {cycle.Remaining(clock.ElapsedMilliseconds)}");
             }
             // A watchdog stop cancels force recovery. Once the worker actually
             // returns and releases the device, allow input-only probing again.

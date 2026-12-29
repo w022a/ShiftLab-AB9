@@ -174,7 +174,7 @@ int main(){
    mockId=0x1000346e;
  }
  std::cout<<"PASS visible and hidden AB9 identity checks and rejection of mismatched hardware IDs\n";
- assert(SlAbi()==200 && SlCrossPercent()==SlotPattern::crossPercent);
+ assert(SlAbi()==201 && SlCrossPercent()==SlotPattern::crossPercent);
  {Options f{2,5,100,100,50,30,15,75,39,100,5};assert(f.grindRpm==1800);for(int n:{599,600,1800,12000,12001}){f.grindRpm=n;assert(acceptable(f)==(n>=600 && n<=12000));}std::cout<<"PASS grind range guard and 30 Hz default\n";}
  for(auto error:{DIERR_UNPLUGGED,DIERR_NOTFOUND}){code=error;assert(SlRetryKind()==2);}
  code=S_OK;std::cout<<"PASS physical disconnection classified separately from transient loss\n";
@@ -481,6 +481,65 @@ int main(){
  }
  std::cout<<"PASS interval 141/249/250/297/499/500/550/600/700/800/900/1000 ms, movement, playback loss, device loss and expiry\n";
  open();SlClose();o.assist=1;
+ {
+   const auto savedOptions=o;const int sx=axisX,sy=axisY;
+   for(int target:{SeqLayout,13})for(int phase:{1,2,3}){
+      o.layout=target;o.gain=30;axisX=12000;axisY=9000;
+      assert(SlOpen(1,&o)==1);
+      for(int i=0;i<2000;i++){
+         axisX=startup.tx;axisY=startup.ty;
+         assert(step()==1);if(s.phase==phase)break;
+      }
+      assert(s.phase==phase&&assist);
+      for(int i=0;i<10;i++){axisX=startup.tx;axisY=startup.ty;assert(step()==1);}
+      int tx=startup.tx,ty=startup.ty,prior=closed;
+      ms+=136;assert(step()==2&&guidePending);
+      assert(step()==1&&!guidePending&&closed==prior&&s.phase==phase);
+      assert(startup.tx==tx&&startup.ty==ty);
+      if(phase==3)assert(startup.stable==(long long)ms);
+      for(int i=0;i<3000&&s.phase;i++){axisX=startup.tx;axisY=startup.ty;assert(step()==1);}
+      assert(!s.phase&&SlClose()==1);
+   }
+   // Adjacent samples around the renewal boundary in the two failed starts.
+   for(int age:{0,40,76}){
+      axisX=32767;axisY=9000;
+      assert(SlOpen(1,&o)==1&&step()==1);
+      for(int i=0;i<age/4;i++)assert(step()==1);
+      int baseClose=closed;
+      ms+=136;assert(step()==2&&step()==1&&closed==baseClose);
+      assert(SlClose()==1);
+   }
+   axisX=axisY=32767;
+   assert(SlOpen(1,&o)==1&&step()==1);
+   ms+=296;assert(step()==2&&step()==0);
+   assert(SlClose()==1&&SlRetryKind()==3);
+   int baseCount=starts;
+   assert(SlResume(1,&o,28000)==1);
+   for(int i=0;i<124;i++)assert(step()==1&&s.phase==4&&starts==baseCount);
+   for(int i=0;i<1000&&s.phase;i++){axisX=startup.tx;axisY=startup.ty;assert(step()==1);}
+   assert(!s.phase&&starts>baseCount&&SlClose()==1);
+   std::cout<<"PASS 140 ms at guide ages 0/40/76 ms and 300 ms expired guide followed by verified same-base restart\n";
+   for(int reason:{0,1,2,3,4,5,6}){
+     axisX=32767;axisY=9000;assert(SlOpen(1,&o)==1&&step()==1);
+     ms+=reason==0?497:reason==1?496:136;
+     if(reason!=0)assert(step()==2);
+     if(reason==2)stoppedEffect=true;
+     if(reason==3)healthFlags=DIGFFS_SAFETYSWITCHOFF;
+     if(reason==4)axisX+=6000;
+     if(reason==5)o.gain++;
+     if(reason==6)ms+=120;
+     assert(step()==0);
+     assert(SlRetryKind()==((reason==3||reason==4)?0:3));
+     SlClose();stoppedEffect=false;healthFlags=0;
+   }
+   assert(SlReopen(1,&o)==1);
+   for(int i=0;i<95;i++)assert(step()==1&&s.phase==4);
+   int quiet=starts;ms+=492;assert(step()==2&&step()==1&&s.phase==4);
+   for(int i=0;i<124;i++)assert(step()==1&&s.phase==4);
+   assert(starts==quiet&&step()==1&&s.phase!=4);SlClose();
+   o=savedOptions;axisX=sx;axisY=sy;
+   std::cout<<"PASS 140 ms startup gap in both layouts and all guide phases, dwell, no catch-up, expiry, actuator and deviation interlocks, passive stability reset\n";
+ }
  {
    const int x0=axisX,y0=axisY;
    for(int elapsed:{0,309,310,1000,5000}){

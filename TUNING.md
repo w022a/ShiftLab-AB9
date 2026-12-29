@@ -12,7 +12,7 @@ Start with low Overall Force and change one setting at a time. H-pattern and Seq
 | Gate Width | 100% | Drag either stop below second gear. A narrower gate requires more precision, whilst a wider gate is more forgiving. The 80–120% scale changes all openings while keeping rail centres fixed. Narrow layouts cap each opening at 90% of rail spacing. |
 | X Offset | 0% | Drag the centre ring to move the lateral spring target relative to the third gear column. Double-click to reset. |
 | Neutral Zone | 35%, independent | Drag the amber handle to change clearance. Double-click to reset to 35%. Layout and width changes leave it fixed. The upper limit leaves room for the detent. |
-| Detent Point | 35% | A larger percentage starts the pull into gear farther from the slot end. |
+| Detent Point | 40% | A larger percentage starts the pull into gear farther from the slot end. |
 | Grind Point | 45% | Grinding can start only beyond both this point and the neutral boundary, with clutch effects active and the pedal below bite. |
 
 ## Choose the entrance shape

@@ -48,7 +48,7 @@ namespace ShiftLab {
             if(!CanSwitch()){Fail("Wait for monitoring or a settled pattern.");return;}
             bool restart=ActiveReady();
             int ticket=generation;
-            string name=choice;var data=store.Load(name);
+            string name=choice;var data=store.Load(name,favorites);
             int layout=data["layout"],gain=data[layout==Layout.Seq?"seqGain":"gain"];
             var note=restart?"Forces will stop, then the lever will automatically re-centre and re-engage. Keep clear.":"Forces stay off.";
             if(!Confirm($"Load “{name}” • {Layout.All[layout].Name} • {gain}% overall force?\nThis replaces current tuning. "+note))return;
@@ -58,8 +58,12 @@ namespace ShiftLab {
                 prefs.Apply(data);apply(data);Select(name);
             }
             if(ticket!=generation||!(restart?ActiveReady():CanLoadCar())){Fail("Session changed. Select the profile again.");return;}
+            CancelPreview();
+            var observation=new Observation{action=Intent.Change,profile=name,expectedOn=restart,
+                previousFault=lastFault,rejected=System.Threading.Volatile.Read(ref rejectionCount)};
             if(restart){
                 ToggleMode(clock.ElapsedMilliseconds,ticket,layout,Install);
+                ShowObservation(observation);
                 return;
             }
             lock(buttonGate){
@@ -67,6 +71,7 @@ namespace ShiftLab {
                 System.Threading.Interlocked.Increment(ref generation);
                 Install();
             }
+            ShowObservation(observation);
         }
         void Save(bool overwrite){
             string name=overwrite?choice:NewProfileName(Owner());

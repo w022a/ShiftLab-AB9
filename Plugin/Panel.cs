@@ -224,14 +224,16 @@ namespace ShiftLab {
             guide.Watch(area,key,label,button);return area;
         }
         var patternButton=Picker(layout,"Shift pattern",index=>{
+            CancelPreview();
             int targetId=Array.IndexOf(Layout.All,Layout.Menu[index]);
             if(changingMode||transferring||autoPending||queued!=null||handoff!=null)return;
             if(Busy&&!readOnly)ToggleMode(clock.ElapsedMilliseconds,System.Threading.Volatile.Read(ref generation),targetId);
             else if(CanLoadCar())layout.SelectedIndex=index;
-        });
+        },()=>caption());
 
         titleRow.Children.Add(HitArea(profileMenu,"Profile","Profile"));titleRow.Children.Add(HitArea(patternButton,"layout","Shift pattern"));
 
+        setters.Add(Favorites.Key,n=>System.Threading.Volatile.Write(ref favorites,n));
         setters.Add("layout",n=>layout.SelectedItem=Layout.All[n]);
         var motorRow=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
         void Divider()=>motorRow.Children.Add(new Border{Width=1,Height=22,Background=BrushFor(48,94,108),Margin=new Thickness(13,0,13,0)});
@@ -244,7 +246,6 @@ namespace ShiftLab {
         target=settingsPanel;
         Divider();motorRow.Children.Add(pollingRow);
         titleRow.Children.Add(motorRow);
-        lastHPattern=Layout.LastH(prefs.Get("lastHPattern",Layout.SixR,0,Layout.Classic));
         selectPattern=index=>layout.SelectedItem=Layout.All[index];
         layout.SelectionChanged+=(s,e)=>{
             if(layout.SelectedIndex<0)return;
@@ -617,7 +618,7 @@ namespace ShiftLab {
                 }finally{loading=false;}
             }
             bool seq=index==Layout.Seq;
-            if(!seq){PlaceGate(Layout.All[index]);lastHPattern=index;prefs.Set("lastHPattern",index);}
+            if(!seq)PlaceGate(Layout.All[index]);
             Range(baseFirst,seqBaseFirst,!seq);Range(seqBaseFirst,clutchFirst,seq);
             Range(clutchFirst,geomEnd,!seq);Range(geomEnd,seqEnd,seq);
             foreach(var field in seqFields)field.Visibility=seq?Visibility.Visible:Visibility.Collapsed;
@@ -649,7 +650,7 @@ namespace ShiftLab {
                a.damper=V(seqDamper);a.inertia=V(seqInertia);a.friction=V(seqFriction);
                next.o=a;
             }
-            settings=next;
+            CancelPreview();settings=next;
             map.InvalidateVisual();guide.Changed();
         };
         // The two sequential bindings stay in profiles only.
@@ -663,6 +664,7 @@ namespace ShiftLab {
         });
         publish();
         void Begin(){
+            CancelPreview();
             if(!CanEngage())return;
             var win=Window.GetWindow(root);
             if(win==null)throw new InvalidOperationException("Open the SimHub settings window.");

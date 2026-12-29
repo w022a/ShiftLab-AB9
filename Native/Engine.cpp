@@ -79,7 +79,9 @@ static std::string stage;
 static HRESULT code=S_OK;
 static StallGate gate;
 struct Recheck {};
-static bool steady=false;
+static bool steady=false,guidePending=false;
+static ULONGLONG guideExpires=0;
+static constexpr unsigned GuideLifeMs=250,GuideRefreshMs=80;
 static std::string delayed;
 static void leases(ULONGLONG now){
  for(auto& kv:core->output.effects){
@@ -427,7 +429,7 @@ API SlRecover(HWND window){
  // 3 is retryable only before STOPALL, on the original, uniquely identified AB9.
  return hardFailure?0:accessBusy?3:2;
 }
-API SlAbi(){return 200;}
+API SlAbi(){return 201;}
 API SlCrossPercent(){return SlotPattern::crossPercent;}
 API SlStepPeak(int* duration){
  if(duration)*duration=peakDuration;
@@ -449,12 +451,13 @@ API SlRetryKind(){
  if(code==E_ABORT&&(stage=="lever moved during stall"||stage=="shift or status change during stall"||
     stage=="effect not playing after stall"||stage=="settings changed during stall"||
     stage=="recheck timeout"||stage.find("expired or near expiry ")==0||
-    stage.find("late ")==0||stage.find("poll interval ")==0||stage.find("driver tick ")==0))return 3;
+    stage.find("guide recheck ")==0||stage.find("guide position ")==0||stage.find("guide renewal ")==0||
+    stage.find("resource update ")==0||stage.find("recovery sample ")==0||stage.find("late ")==0||stage.find("poll interval ")==0||stage.find("driver tick ")==0))return 3;
  return 0;
 }
 API SlError(wchar_t* out,int length){
  if(!out||length<16)return 0;
- auto msg=(gate.pending && code==S_OK?delayed:stage)+" | setup "+std::to_string(sample.setupMs)+" ms";
+ auto msg=((gate.pending||guidePending) && code==S_OK?delayed:stage)+" | setup "+std::to_string(sample.setupMs)+" ms";
  if(!slowCall.empty())msg+=" | slowest "+slowCall+" "+std::to_string(slowMs)+" ms";
  msg+=cleanup+proof;
  swprintf(out,length,L"%ls (0x%08X)%ls",std::wstring(msg.begin(),msg.end()).c_str(),(unsigned)code,uncertain?L" - stop uncertain":L"");
@@ -518,7 +521,7 @@ static int openBase(HWND window,Options* config,bool retry,Prepare prepare,bool 
    if(opt.mode==2 && opt.assist){
       // The initial reference is the actual lever, never the final centre.
       passive[3].configure(100);
-      auto& guide=passive[3];guide.desc.dwDuration=250000; // short, non-recoverable guide
+      auto& guide=passive[3];guide.desc.dwDuration=GuideLifeMs*1000; // never extend the unobserved travel window
       guide.desc.dwGain=std::min(2,opt.gain)*100;
       guide.axes[0].lOffset=joystickPositionToFFBOffset(sample.x);
       guide.axes[1].lOffset=joystickPositionToFFBOffset(sample.y);
@@ -540,7 +543,7 @@ static int openBase(HWND window,Options* config,bool retry,Prepare prepare,bool 
 
    if(!retry&&opt.mode==2){pinned=selected;havePin=true;}
    precision=timeBeginPeriod(1)==TIMERR_NOERROR;
-   stepDiUs=priorDiUs=0;previous=GetTickCount64();guideRenewal=report=0;traffic={};traffic.since=previous;
+   stepDiUs=priorDiUs=0;previous=GetTickCount64();guidePending=false;guideExpires=0;guideRenewal=report=0;traffic={};traffic.since=previous;
    return 1;
  }catch(...){closeDevice();return 0;}
 }
@@ -567,7 +570,16 @@ API SlStep(Options* live,int clutch,int throttle,int limit,int magnitude,int per
  try{
    auto now=GetTickCount64();
 
-   if(gate.pending){
+   const bool revalidate=guidePending;
+   const auto gap=now-previous;
+   if(revalidate){
+       if(!assist||gap>StallGate::windowMs)check(E_ABORT,"recheck timeout");
+   }else if(assist && gap>100 && gap<=StallGate::windowMs){
+       // Ask the host for current settings/telemetry before touching the device.
+       guidePending=true;
+       delayed="guide interval "+std::to_string(gap)+" ms";
+       throw Recheck{};
+   }else if(gate.pending){
        if(!gate.eligible(now,steady))check(E_ABORT,"recheck timeout");
        leases(now);
    }else if(now-previous>100 && now-previous<1000 && steady && active && !assist && opt.mode==2){
@@ -585,7 +597,39 @@ API SlStep(Options* live,int clutch,int throttle,int limit,int magnitude,int per
    if(!acceptable(desired))check(E_INVALIDARG,"live settings");
    sample.geometryPending=deferStroke(desired,opt,sample.y);
    bool changed=memcmp(&desired,&opt,sizeof opt)!=0;
-   if(gate.pending && changed)check(E_ABORT,"settings changed during stall");
+   if((revalidate||gate.pending) && changed)check(E_ABORT,"settings changed during stall");
+   if(revalidate){
+       deviceHealth();
+       if(waitingForRest){
+           // A gap cannot count towards the quiet period.
+           restingSince=now;startup.watchX=sample.x;startup.watchY=sample.y;
+           ++restResets;
+       }else{
+           auto liveEffect=[](IDirectInputEffect* effect){
+              DWORD state=0;
+              check(timed(6,[&]{return effect->GetEffectStatus(&state);}),"recheck effect status");
+              if(!(state&DIEGES_PLAYING))check(E_ABORT,"effect not playing after stall");
+           };
+           if(!guideExpires||!StallGate::alive(GetTickCount64(),guideExpires))
+               check(E_ABORT,"expired or near expiry guide");
+           liveEffect(assist);
+           for(auto& kv:core->output.effects){
+               auto& e=kv.second;
+               if(!e.effect||!e.tx.due||e.tx.idle)continue;
+               if(!StallGate::alive(GetTickCount64(),e.tx.expires))
+                   check(E_ABORT,"expired or near expiry "+kv.first);
+               liveEffect(e.effect);
+           }
+           if(!StallGate::alive(GetTickCount64(),guideExpires))
+               check(E_ABORT,"expired or near expiry guide");
+           // Preserve the original target, trajectory guards and total deadline.
+           // Skip travel and restart dwell after missing observations.
+           startup.last=now;startup.stable=-1;
+           guideRenewal=now;
+       }
+       timing("guide recheck",now,50);
+       guidePending=false;
+   }
    if(changed)steady=false;
    if(steady)boundary("poll");
    refresh(desired);
@@ -675,7 +719,10 @@ API SlStep(Options* live,int clutch,int throttle,int limit,int magnitude,int per
         }
         if(now>=guideRenewal){
            timing("guide renewal",now,50);
-           active=true;check(timed(4,[]{return assist->Start(1,0);}),"guide start");guideRenewal=now+125;
+           auto renewal=GetTickCount64();
+           if(guideExpires&&renewal>=guideExpires)check(E_ABORT,"expired or near expiry guide");
+           active=true;check(timed(4,[&]{return assist->Start(1,0);}),"guide start");
+           guideExpires=renewal+GuideLifeMs;guideRenewal=renewal+GuideRefreshMs;
         }
         if(phase!=3){
            traffic.publish(GetTickCount64(),sample);++sample.updates;*data=sample;return 1;

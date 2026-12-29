@@ -29,6 +29,8 @@ try {
 if ($LASTEXITCODE) {throw 'Managed checks failed'}
 & dotnet.exe build Plugin -c Release
 if ($LASTEXITCODE) {throw 'Plugin compilation failed'}
+$templates = if (Test-Path 'DashTemplates') { 'DashTemplates' } else { 'Install-x86\DashTemplates' }
+Copy-Item $templates Rebuilt-x86 -Recurse -Force
 Copy-Item Plugin\bin\Release\net48\ShiftLab.dll Rebuilt-x86 -Force
 & "$env:SystemRoot\SysWOW64\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File .\Verify.ps1 -Rebuilt
 if ($LASTEXITCODE) {throw 'Verification failed'}

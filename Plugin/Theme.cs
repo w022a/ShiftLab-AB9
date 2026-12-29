@@ -85,7 +85,7 @@ namespace ShiftLab {
         StyleButton(b);b.BorderBrush=Brushes.Transparent;b.Margin=new Thickness(0);b.Click+=(s,e)=>go();
         parent.Children.Add(b);return b;
     }
-    static Button Picker(ComboBox model,string label,Action<int> picked=null){
+    Button Picker(ComboBox model,string label,Action<int> picked,Action starsChanged){
         var b=new Button{MinWidth=102};StyleButton(b);
         System.Windows.Automation.AutomationProperties.SetName(b,label);
         var list=new StackPanel();var pop=Flyout(b,list);
@@ -94,9 +94,32 @@ namespace ShiftLab {
         b.SetBinding(UIElement.IsEnabledProperty,new System.Windows.Data.Binding("IsEnabled"){Source=model});
         b.Click+=(s,e)=>{
             list.Children.Clear();
+            Action refreshStars=null;
             for(int i=0;i<model.Items.Count;i++){
                 int n=i;bool chosen=i==model.SelectedIndex;
-                var option=Entry(list,(chosen?"✓  ":"     ")+model.Items[i],()=>{pop.IsOpen=false;if(!b.IsEnabled)return;if(picked==null)model.SelectedIndex=n;else picked(n);});
+                var row=new DockPanel();list.Children.Add(row);
+                int bit=Favorites.Bit(n);
+                var star=new Button{Width=38,Height=34,VerticalAlignment=VerticalAlignment.Center};
+                StyleButton(star);star.FontFamily=new FontFamily("Segoe UI Symbol");
+                star.FontSize=20;star.Padding=new Thickness(0);star.Margin=new Thickness(0);
+                star.BorderBrush=Brushes.Transparent;
+                void DrawStar(){
+                    bool on=(favorites&bit)!=0;
+                    star.Content=on?"★":"☆";star.Foreground=on?Amber:Brushes.LightSlateGray;
+                    bool full=!on&&Favorites.Ids(favorites).Length>=Favorites.Limit;
+                    star.IsEnabled=!full;
+                    ToolTipService.SetShowOnDisabled(star,true);
+                    star.ToolTip=on?"Remove from favourites":full?"Remove a favourite first (maximum five)":"Add to favourites";
+                    System.Windows.Automation.AutomationProperties.SetName(star,star.ToolTip+" • "+Layout.Menu[n].Name);
+                }
+                refreshStars+=DrawStar;DrawStar();star.Click+=(sender,args)=>{
+                    CancelPreview();
+                    int mask=favorites^bit;
+                    System.Threading.Volatile.Write(ref favorites,mask);
+                    prefs.Set(Favorites.Key,mask);refreshStars();starsChanged();args.Handled=true;
+                };
+                DockPanel.SetDock(star,Dock.Right);row.Children.Add(star);
+                var option=Entry(row,(chosen?"✓  ":"     ")+model.Items[i],()=>{pop.IsOpen=false;if(!b.IsEnabled)return;if(picked==null)model.SelectedIndex=n;else picked(n);});
                 if(chosen)option.Background=Slate;
             }
             pop.IsOpen=true;

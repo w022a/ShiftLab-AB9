@@ -19,7 +19,7 @@ namespace System.Windows {
 namespace ShiftLab {
  public sealed partial class Host {
     sealed class Setup {public Options o=default;public bool keys=false;public int threshold=16;}
-    sealed class Snap {public Sample sample=default;}
+    sealed class Snap {public int layout=0;public Sample sample=default;}
     Setup settings=new Setup();
     Snap lastSample=null;
     IntPtr InputHandle=>new IntPtr(1);
@@ -67,7 +67,13 @@ namespace ShiftLab {
 
         starts++;assist=o.assist;Busy=true;readOnly=cancel=false;
     }
+    Host(){PluginManager.owner=this;}
     sealed class StubManager {
+        internal Host owner;
+        internal void AddAction(string name,Type t,Action<object,object> action,object end,bool hidden){
+            if(!hidden||t!=typeof(Host))throw new Exception("Expected hidden legacy binding");
+            owner.AddAction(name,action,end);
+        }
         internal string GameName="SimA";internal StubManager GameManager=>this;
         internal bool GameProcessDetected=true;
         internal string[] names;
@@ -127,14 +133,20 @@ namespace ShiftLab {
         test(late.Wait(200,"SimB",true,0,30,true)<0&&late.Wait(200,"SimB",true,1,30,false)<0,"keys and layout must match");
     }
     static void ModeTests(Action<bool,string> test){
-        const string action="ShiftLab.ToggleSequential";
+        const string action="ShiftLab.ToggleFavorites";
+        void Select(Host host){
+            host.actions[action]();host.actions[action]();
+            if(host.pendingPreview==null)return;
+            host.clock.ElapsedMilliseconds+=Favorites.Pause;
+            host.CommitSelection(host.pendingPreview);
+        }
         Host Make(int layout,bool active){
             var h=new Host();
             h.RegisterActions();h.Listen();h.readOnly=!active;
             h.lastSample=new Snap{sample=new Sample{gear=4,phase=0}};
             h.modeReleaseConfirmed=true;
             h.selectPattern=id=>{
-                if(id!=Layout.Seq)h.lastHPattern=id;
+
                 h.settings=new Setup{o=new Options{layout=id,mode=2,gain=id==Layout.Seq?14:28}};
             };
             h.selectPattern(layout);
@@ -142,15 +154,15 @@ namespace ShiftLab {
         }
         for(int i=0;i<Layout.All.Length;i++){
             if(!Layout.Supported(i)||i==Layout.Seq)continue;
-            var a=Make(i,false);
-            a.actions[action]();
+            var a=Make(i,false);a.favorites=(1<<i)|(1<<Layout.Seq);
+            Select(a);
             test(a.settings.o.layout==Layout.Seq&&a.readOnly&&a.starts==0,"monitor only to sequential "+i);
-            a.clock.ElapsedMilliseconds+=600;a.actions[action]();
+            a.clock.ElapsedMilliseconds+=600;Select(a);
             test(a.settings.o.layout==i&&a.starts==0&&a.settings.o.gain==28,"restore previous H while off "+i);
-            var b=Make(i,true);
-            b.actions[action]();
+            var b=Make(i,true);b.favorites=a.favorites;
+            Select(b);
             test(b.generation==1&&b.starts==1&&b.reopened&&b.assist==1&&b.settings.o.layout==Layout.Seq&&b.settings.o.gain==14,"active from seated gear to guided sequential "+i);
-            b.reopened=false;b.clock.ElapsedMilliseconds+=600;b.actions[action]();
+            b.reopened=false;b.clock.ElapsedMilliseconds+=600;Select(b);
             test(b.generation==2&&b.starts==2&&b.reopened&&b.assist==1&&b.settings.o.layout==i,"active return guided H "+i);
         }
         foreach(var start in Layout.Menu)foreach(var end in Layout.Menu)foreach(bool active in new[]{false,true}){
@@ -184,7 +196,62 @@ namespace ShiftLab {
             Application.Current.Drain();Application.Current.defer=false;
             test(!h.changingMode&&h.starts==0&&calls==(reason=="error"||reason=="wrong layout"?1:0),"profile cancelled "+reason);
         }
-        var fresh=Make(Layout.Seq,false);fresh.actions[action]();
+        foreach(bool active in new[]{true,false}){
+            var h=Make(Layout.SixR,active);
+            h.actions["ShiftLab.ToggleSequential"]();
+            var first=h.pendingPreview;
+            test(first.target==Layout.SixR&&h.generation==0&&h.starts==0&&h.settings.o.layout==Layout.SixR&&h.readOnly!=active,"hidden alias only previews "+active);
+            h.clock.ElapsedMilliseconds+=750;
+            test(h.RemainingWidth()==26&&h.Describe(h.captured).layout==Layout.SixR,"half countdown on current layout");
+            h.CommitSelection(first);
+            test(h.pendingPreview==first&&h.generation==0,"no apply before deadline");
+            h.actions[action]();
+            var candidate=h.pendingPreview;
+            test(candidate.target==Layout.Seq&&candidate.At(2)==Layout.SixR&&candidate.At(3)==Layout.Seq&&candidate.At(4)==-1,"second press moves highlight only");
+            h.actions[action]();
+            var second=h.pendingPreview;
+            test(second.target==Layout.SixR&&h.RemainingWidth()==52,"cycle back resets countdown");
+            h.clock.ElapsedMilliseconds+=750;h.CommitSelection(first);
+            test(h.pendingPreview==second&&h.generation==0,"obsolete preview ignored");
+            h.clock.ElapsedMilliseconds+=750;h.CommitSelection(second);
+            test(h.pendingPreview==null&&h.starts==0&&h.generation==0&&h.readOnly!=active&&h.settings.o.layout==Layout.SixR,"unchanged favourite does not stop or restart "+active);
+            foreach(int mask in new[]{0,1<<Layout.Seq}){
+                h.favorites=mask;h.actions[action]();
+                test(h.pendingPreview==null&&h.generation==0&&h.starts==0,"less than two favourites no action "+mask);
+            }
+            foreach(string interrupt in new[]{"DisableForces","ToggleForces","settings","timeout","recovery","end","edit"}){
+                var z=Make(Layout.SixR,active);z.actions[action]();z.actions[action]();var old=z.pendingPreview;
+                switch(interrupt){
+                    case "settings":z.settings=new Setup();break;
+                    case "timeout":z.clock.ElapsedMilliseconds+=501;break;
+                    case "recovery":z.autoPending=true;break;
+                    case "end":z.ended=true;break;
+                    case "edit":z.CancelPreview();break;
+                    default:z.actions["ShiftLab."+interrupt]();break;
+                }
+                z.clock.ElapsedMilliseconds+=Favorites.Pause;z.CommitSelection(old);
+                test(z.starts==0&&z.queued==null&&z.settings.o.layout!=Layout.Seq&&!z.changingMode,"preview cancelled "+interrupt+" "+active);
+            }
+        }
+        int limit=Favorites.LimitMask((1<<18)-1);
+        test(Favorites.Ids(limit).Length==5,"legacy selections capped in menu order");
+        foreach(bool active in new[]{true,false}){
+            var single=Make(Layout.Seq,active);single.favorites=limit;
+            single.actions[action]();
+            var preview=single.pendingPreview;
+            test(preview.At(0)==Layout.Seq&&preview.At(5)==Layout.SevenR&&preview.target==Layout.Seq,"unstarred layout and five favourites");
+            single.clock.ElapsedMilliseconds+=Favorites.Pause;single.CommitSelection(preview);
+            test(single.starts==0&&single.generation==0&&single.settings.o.layout==Layout.Seq,"first press expires without applying");
+        }
+        var multi=Make(Layout.FourR,false);
+        multi.favorites=Favorites.Defaults|(1<<Layout.LeftFive);
+        foreach(int id in new[]{Layout.FourR,Layout.SixR,Layout.LeftFive,Layout.Seq,Layout.SixR}){
+            multi.actions[action]();
+            test(multi.pendingPreview.target==id&&multi.pendingPreview.row.Length==4&&multi.pendingPreview.At(1)==Layout.FourR&&multi.settings.o.layout==Layout.FourR,"dropdown order, wrap and non-favourite "+id);
+        }
+        multi.clock.ElapsedMilliseconds+=Favorites.Pause;multi.CommitSelection(multi.pendingPreview);
+        test(multi.settings.o.layout==Layout.SixR&&multi.starts==0,"only final candidate applied while off");
+        var fresh=Make(Layout.Seq,false);Select(fresh);
         test(fresh.settings.o.layout==Layout.SixR,"sequential with no history returns to 6+R");
         foreach(var reason in new[]{"release","fault","guide","recovery","claim","visibility","pending","shutdown"}){
             var h=Make(0,true);
@@ -194,17 +261,17 @@ namespace ShiftLab {
             if(reason=="guide")h.lastSample.sample.phase=1;
             if(reason=="claim")h.claimed=1;
             if(reason=="pending")h.queued=new Request();
-            h.actions[action]();
+            Select(h);
             test(h.starts==0&&h.settings.o.layout==0&&!h.changingMode,"blocked toggle "+reason);
         }
         var ui=Application.Current;
         ui.defer=true;
         foreach(var reason in new[]{"DisableForces","ToggleForces","expired","settings","overlap","end"}){
-            var h=Make(0,true);h.actions[action]();
+            var h=Make(0,true);Select(h);
             test(h.cancel&&h.changingMode&&h.starts==0,"stop precedes mode selection "+reason);
             if(reason=="expired")h.clock.ElapsedMilliseconds+=501;
             else if(reason=="settings")h.settings=new Setup();
-            else if(reason=="overlap")h.actions[action]();
+            else if(reason=="overlap")Select(h);
             else if(reason=="end")h.ended=true;
             else h.actions["ShiftLab."+reason]();
             ui.Drain();
@@ -244,6 +311,7 @@ namespace ShiftLab {
         test(late.starts==1&&late.claimed==0,"no delayed restart on waking past deadline");
         SwitchTests(test);
         ModeTests(test);
+        OverlayTests(test);
         var busy=new Host();busy.RegisterActions();busy.interruptions=10;busy.readOnly=false;
         busy.Run(new IntPtr(1),busy.settings.o,false,16);
         test(busy.starts==4&&!busy.resetNeeded&&!busy.autoPending&&busy.claimed==0,"repeated interruptions disarm after three retries");
@@ -273,7 +341,7 @@ namespace ShiftLab {
         h.visibilityBusy=true;toggle();test(h.queued==null&&h.starts==0,"visibility blocks engagement");h.visibilityBusy=false;
         var off=h.actions["ShiftLab.DisableForces"];
         var on=h.actions["ShiftLab.AutoCentreAndEngage"];
-        test(h.actions.Count==4,"exactly four mapped actions");
+        test(h.actions.Count==5&&h.actions.ContainsKey("ShiftLab.ToggleFavorites")&&h.actions.ContainsKey("ShiftLab.ToggleSequential"),"four mapped actions and hidden compatibility alias");
         h.Listen();toggle();
         test(!h.panelLoaded&&h.queued!=null&&h.starts==0,"hidden settings panel queues only");
         var app=Application.Current;Application.Current=null;

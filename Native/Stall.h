@@ -6,6 +6,7 @@ struct StallGate {
  Tick since=0;
  int x=0,y=0,gear=0,neutral=0;
  bool interval=false;
+ static constexpr unsigned windowMs=500;
  static constexpr unsigned continuousUs=0xffffffffu; // DirectInput INFINITE
  static constexpr unsigned durationUs=2000000, transientUs=1000000;
  static bool alive(Tick now,Tick expires){return expires>now && expires-now>20;}

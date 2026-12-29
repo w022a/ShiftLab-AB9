@@ -10,7 +10,7 @@ namespace ShiftLab {
         readonly Host h;
         public string Key="";
         public int PreviewShape;
-        readonly BitmapSource[] pieces=new BitmapSource[8];
+        readonly BitmapSource[] pieces=new BitmapSource[7];
         static BitmapSource Load(string resource){
             using(var stream=typeof(Host).Assembly.GetManifestResourceStream("ShiftLab."+resource+".png"))
                 return BitmapFrame.Create(stream,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);
@@ -28,11 +28,11 @@ namespace ShiftLab {
         }
         public Illustration(Host host){
             h=host;ClipToBounds=true;
-            pieces[7]=Load("Detent");var sheet=Load("Parts");
+            pieces[6]=Load("Detent");var sheet=Load("Parts");
             pieces[0]=Cut(sheet,70,0,885,383);pieces[1]=Cut(sheet,1205,48,866,301);
             pieces[2]=Cut(sheet,246,420,602,275);pieces[3]=Cut(sheet,1120,468,1038,171);
             var old=Load("Mechanisms");int w=old.PixelWidth,k=old.PixelHeight;
-            pieces[5]=Cut(old,0,0,w/2,k,true);pieces[6]=Cut(old,w/2,0,w-w/2,k,true);
+            pieces[4]=Cut(old,0,0,w/2,k,true);pieces[5]=Cut(old,w/2,0,w-w/2,k,true);
         }
         protected override void OnRender(DrawingContext d){
             var a=h.settings;if(a==null)return;
@@ -284,7 +284,7 @@ namespace ShiftLab {
                     return;
                 }
                 case "size":case "seqSize":
-                    Part(7,0,29,365,122);Glow(171,129,193,129,pulse);return;
+                    Part(6,0,29,365,122);Glow(171,129,193,129,pulse);return;
                 case "detent":case "seqDetent":case "resistance":case "seqDrag":{
                     bool cross=Key=="resistance"||Key=="seqDrag";
                     double amount=(cross?o.resistance:o.detent)*.01;
@@ -333,7 +333,7 @@ namespace ShiftLab {
                     double gap=pitch||impact?0:22*Math.Pow(1-pulse,2);
                     double buzz=Math.Sin(phase)*force*6;
                     double y=pitch?4:15;
-                    Part(5,30-gap,y+buzz,150,152);Part(6,Key=="zone"?183:183+gap,Key=="zone"?y:y-buzz,150,152);
+                    Part(4,30-gap,y+buzz,150,152);Part(5,Key=="zone"?183:183+gap,Key=="zone"?y:y-buzz,150,152);
                     foreach(int dir in new[]{-1,1}){
                         if(Key=="zone"&&dir>0)continue;
                         Glow(182+dir*(6+gap),y+42,182+dir*(6+gap),y+110,force*(.7+.3*Math.Cos(phase)));

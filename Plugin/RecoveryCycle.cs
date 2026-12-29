@@ -16,12 +16,18 @@ namespace ShiftLab {
     internal string cause="";
     // A brief successful reopen must not erase recent attempts.
     readonly System.Collections.Generic.Queue<long> attempts=new System.Collections.Generic.Queue<long>();
+    internal int Remaining(long now){
+        while(attempts.Count>0&&now-attempts.Peek()>=WindowMs)attempts.Dequeue();
+        return 3-attempts.Count;
+    }
     internal bool Reserve(long now){
-        while(attempts.Count>0&&now-attempts.Peek()>=30000)attempts.Dequeue();
-        if(attempts.Count>=3)return false;
+        if(Remaining(now)==0)return false;
         attempts.Enqueue(now);
         return true;
     }
+    // A confirmed guided start has a pinned device and a validated command.
+    // Allow loss recovery immediately without clearing the current retry budget.
+    internal void GuideAccepted(){active=true;}
     internal void Running(){
         active=true;nearRetry=false;count=0;interrupted=-1;busyAcquire=false;
     }

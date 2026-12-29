@@ -264,6 +264,49 @@ PASS profile cancelled stop
 PASS profile cancelled error
 PASS profile cancelled expired
 PASS profile cancelled wrong layout
+PASS hidden alias only previews True
+PASS half countdown on current layout
+PASS no apply before deadline
+PASS second press moves highlight only
+PASS cycle back resets countdown
+PASS obsolete preview ignored
+PASS unchanged favourite does not stop or restart True
+PASS less than two favourites no action 0
+PASS less than two favourites no action 65536
+PASS preview cancelled DisableForces True
+PASS preview cancelled ToggleForces True
+PASS preview cancelled settings True
+PASS preview cancelled timeout True
+PASS preview cancelled recovery True
+PASS preview cancelled end True
+PASS preview cancelled edit True
+PASS hidden alias only previews False
+PASS half countdown on current layout
+PASS no apply before deadline
+PASS second press moves highlight only
+PASS cycle back resets countdown
+PASS obsolete preview ignored
+PASS unchanged favourite does not stop or restart False
+PASS less than two favourites no action 0
+PASS less than two favourites no action 65536
+PASS preview cancelled DisableForces False
+PASS preview cancelled ToggleForces False
+PASS preview cancelled settings False
+PASS preview cancelled timeout False
+PASS preview cancelled recovery False
+PASS preview cancelled end False
+PASS preview cancelled edit False
+PASS legacy selections capped in menu order
+PASS unstarred layout and five favourites
+PASS first press expires without applying
+PASS unstarred layout and five favourites
+PASS first press expires without applying
+PASS dropdown order, wrap and non-favourite 12
+PASS dropdown order, wrap and non-favourite 13
+PASS dropdown order, wrap and non-favourite 2
+PASS dropdown order, wrap and non-favourite 16
+PASS dropdown order, wrap and non-favourite 13
+PASS only final candidate applied while off
 PASS sequential with no history returns to 6+R
 PASS blocked toggle release
 PASS blocked toggle fault
@@ -285,6 +328,32 @@ PASS stop precedes mode selection overlap
 PASS mode restart interlock overlap
 PASS stop precedes mode selection end
 PASS mode restart interlock end
+PASS ultrawide equal margins
+PASS 1080p equal margins
+PASS 4K equal margins
+PASS portrait inset stays inside available width
+PASS overlay sequential stays off
+PASS overlay names restored H
+PASS overlay queued enable
+PASS overlay holds for phase 4
+PASS overlay holds for phase 1
+PASS overlay holds for phase 2
+PASS overlay holds for phase 3
+PASS overlay gain still ramping
+PASS overlay ready
+PASS overlay repeat start
+PASS overlay toggle stop
+PASS overlay toggle start
+PASS overlay stop in guide waits
+PASS overlay uncertain stop
+PASS overlay stop interlock
+PASS overlay failed guide
+PASS overlay retry pending
+PASS overlay inactive profile
+PASS compact long profile name
+PASS overlay active mode change
+PASS overlay ignores stale H sample
+PASS overlay active profile
 PASS repeated interruptions disarm after three retries
 PASS retry worker survives transient reopen failure and forces guided start
 PASS ToggleForces during countdown prevents actual worker reopen
@@ -293,7 +362,7 @@ PASS five early presses discarded before monitor
 PASS monitor readiness never replays early commands
 PASS first fresh toggle works without opening panel
 PASS visibility blocks engagement
-PASS exactly four mapped actions
+PASS four mapped actions and hidden compatibility alias
 PASS hidden settings panel queues only
 PASS toggle requests guide from monitoring
 PASS toggle cancels guide immediately
@@ -423,6 +492,10 @@ PASS no sequential replay on resume
 PASS fresh sequential input accepted
 PASS sequential centre and cleared upshift send nothing
 PASS clean installation and preset defaults
+PASS default profile stars
+PASS restore default pair
+PASS no stars survives car profile and preferences reload
+PASS single favourite is preserved
 PASS saved 40 percent engine strength survives the 30 percent factory default
 PASS previous gate preference raised to 80 percent
 PASS 1.22 saved tuning survives the new defaults
@@ -433,8 +506,10 @@ PASS existing sequential detent strength survives 0.85 defaults
 PASS gate drawing matches slot spacing cap and linked zone rounding
 PASS sequential handle positions match native shift and rearm distances across all slider combinations
 PASS position tracks the whole pattern and stays centred at full width
-PASS 1.26 independent neutral and H defaults
+PASS 1.29 independent neutral and H defaults
 PASS clean profile directory
+PASS independent favourites for two cars
+PASS overwrite replaces favourites
 PASS frequency profile round-trip 1500
 PASS frequency profile round-trip 1550
 PASS frequency profile round-trip 1800
@@ -461,6 +536,7 @@ PASS savedLayout pattern 1
 PASS savedLayout pattern 2
 PASS savedLayout pattern 3
 PASS savedLayout pattern 16
+PASS manual profile and settings restart favoriteLayouts
 PASS manual profile and settings restart layout
 PASS manual profile and settings restart seqDown
 PASS manual profile and settings restart seqUp
@@ -512,6 +588,10 @@ PASS default immutable
 PASS invalid and duplicate names rejected
 PASS no partial application of bad settings
 PASS duplicate sequential bindings rejected
+PASS save no favourites explicitly
+PASS reject truncated v11
+PASS older profiles keep active stars
+PASS built in restores defaults
 PASS 1.14 narrow gate upgrade 70
 PASS 1.14 narrow gate upgrade 75
 PASS 1.14 narrow gate upgrade 79
@@ -614,6 +694,10 @@ PASS rolling recovery limit survives brief success and expires oldest only
 PASS no auto start on fresh installation
 PASS diagnostics persist, retired recovery setting ignored, cold start disarmed
 PASS retry backoff
+PASS no restart before validated device acquisition
+PASS startup timing and ownership interruptions allow retry
+PASS guide acceptance keeps retry deadline and reservations
+PASS mechanical fault, uncertain stop and user cancel suppress restart
 PASS reset backoff after successful guide
 PASS native faults including polling delay resume monitoring only after release and without interlocks
 PASS watchdog allows only monitoring after release, never a guided restart
