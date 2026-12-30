@@ -343,6 +343,7 @@ namespace ShiftLab {
 
         var bite=Slide("bite","Clutch bite",inline:true);
         hFields.Add(BiteHandle(stage,bite,guide));
+        hFields.Add(PedalHeader(stage,map));
         var channel=Field("channel","Neutral zone",528,HMid-24);
         var gate=Field("gateWidth","Gate width",0,0);
         var gateLabel=fieldItems[gate];
@@ -354,7 +355,7 @@ namespace ShiftLab {
         var position=Field("position","Position",TrackCentre-54,7);
         var zone=Field("zone","Grind point",528,334);
         var size=Field("size","Detent point",528,110);
-        var entrance=Text(strip,"GATE ENTRANCE SHAPE",15);
+        var entrance=Text(strip,"GATE ENTRANCE SHAPE",DiagramHeadingSize);
         entrance.FontFamily=Display;entrance.FontWeight=FontWeights.Bold;
         int entranceShape=initial["entranceShape"];
         guide.Watch(entrance,"shapeOverview","Gate entrance shape");

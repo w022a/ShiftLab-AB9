@@ -1,4 +1,4 @@
-ShiftLab AB9 1.36 | Community release | SimHub x86
+ShiftLab AB9 1.40 | Community release | SimHub x86
 
 INSTALL
 1. Stop forces, close the game and quit SimHub, including its tray icon.
@@ -13,6 +13,18 @@ The lever can move suddenly. Secure the base, keep the travel clear and
 keep the power switch accessible. Begin with 5% overall force.
 ShiftLab starts enabled and tries to reserve the detected AB9 port.
 Starting forces is a separate action.
+
+OPTIONAL DIRECT PEDAL INPUT
+With the game closed and forces stopped, select an H-pattern layout.
+Click the PEDALS cog and choose DIRECT. Assign each axis with
+SimHub's picker. Check 0% released and 100% pressed before saving.
+Either assignment can be left empty. A dash means no reading.
+Start at low force and check clutch pushback below the bite point,
+clean engagement above it and increased retention under throttle.
+Assignments apply across profiles and restarts. DIRECT never falls back
+to game pedals. GAME INPUT is the default.
+GAME INPUT restores the original behaviour and keeps the mappings.
+Only clutch and throttle change source. Game pedal curves may differ.
 
 SWITCH APPLICATIONS
 Stop Forces keeps the port reserved. Click the top-left ShiftLab logo

@@ -16,6 +16,7 @@ class Program {
     Console.WriteLine("PASS "+name);
  }
  static void Main(){
+    PedalTests.Run(Test);
     bool preserved=true;
     for(int n=600;n<=12000;n++)preserved &= Profiles.GrindRpm(Profiles.GrindHz(n))==n;
     Test(preserved,"All 11401 grind RPM values survive Hz display and profile reload conversion");
@@ -230,7 +231,15 @@ class Program {
     Test(alt.clutch==24&&alt.rpm==3500&&alt.source=="SimHub frame","valid frame wins over properties");
     game.NewData.Clutch=double.NaN;game.NewData.Throttle=101;
     pm.props["DataCorePlugin.GameData.Throttle"]=65.0;
+    game.NewData.pedalReads=pm.pedalReads=0;
+    var direct=Feed.Get(pm,ref game,205,gamePedals:false);
+    Test(game.NewData.pedalReads==0&&pm.pedalReads==0,"DIRECT skips game pedal getters and fallback properties");
+    Test(double.IsNaN(direct.clutch)&&double.IsNaN(direct.throttle)&&direct.Fresh(206)&&direct.speed==16&&direct.rpm==3500&&direct.gear==0,"DIRECT retains non-pedal telemetry only");
+    var offline=new GameReaderCommon.GameData();
+    Feed.Get(pm,ref offline,206,gamePedals:false);
+    Test(pm.pedalReads==0,"DIRECT skips pedal lookups with no game frame");
     alt=Feed.Get(pm,ref game,210);
+    Test(game.NewData.pedalReads==2&&pm.pedalReads==2,"GAME INPUT resumes both game pedal getters and fallbacks");
     Test(alt.clutch==87&&alt.throttle==65&&alt.rpm==3500&&alt.source.Contains("fallback"),"invalid pedal fields use DataCore individually");
     game.NewData.Clutch=0;Test(Feed.Get(pm,ref game,220).clutch==0,"released pedal zero overrides DataCore");
     game.GamePaused=true;Test(!Feed.Get(pm,ref game,10).Fresh(10),"paused feed suppressed");
@@ -255,10 +264,20 @@ class Program {
 namespace SimHub.Plugins{
  internal class PluginManager {
    internal System.Collections.Generic.Dictionary<string,double> props=new System.Collections.Generic.Dictionary<string,double>();
-   public object GetPropertyValue(string key)=>props.TryGetValue(key,out double v)?(object)v:null;
+   internal int pedalReads,gearLookups;
+   public object GetPropertyValue(string key){
+       if(key.EndsWith("MaxGears"))gearLookups++;
+       if(key.EndsWith(".Clutch")||key.EndsWith(".Throttle"))pedalReads++;
+       return props.TryGetValue(key,out double v)?(object)v:null;
+   }
  }
 }
 namespace GameReaderCommon{
  internal class GameData { public bool GameRunning, GameInMenu, GamePaused, GameReplay; public Input NewData; }
- internal class Input { public string Gear; public int CarSettings_MaxGears; public double SpeedKmh, Clutch, Throttle, Rpms, MaxRpm; public bool Spectating; }
+ internal class Input { string gear;int max;internal int gearReads,maxReads;
+    public string Gear{get{gearReads++;return gear;}set{gear=value;}}
+    public int CarSettings_MaxGears{get{maxReads++;return max;}set{max=value;}} public double SpeedKmh, Rpms, MaxRpm;
+    double clutch,throttle;internal int pedalReads;
+    public double Clutch{get{pedalReads++;return clutch;}set{clutch=value;}}
+    public double Throttle{get{pedalReads++;return throttle;}set{throttle=value;}} public bool Spectating; }
 }

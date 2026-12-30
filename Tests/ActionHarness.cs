@@ -164,6 +164,35 @@ namespace ShiftLab {
             h.selectPattern(layout);
             return h;
         }
+        foreach(bool active in new[]{false,true}){
+            var h=Make(Layout.SixR,active);
+            h.favorites=(1<<Layout.SixR)|(1<<Layout.Seq);
+            var input=new GameReaderCommon.Input{Gear="6",CarSettings_MaxGears=6,SpeedKmh=48,Rpms=2500,MaxRpm=7000};
+            var data=new GameReaderCommon.GameData{GameRunning=true,NewData=input};
+            var pm=new SimHub.Plugins.PluginManager();
+            Frame Read()=>Feed.Get(pm,ref data,100,gamePedals:false);
+            void Commit(){
+                h.clock.ElapsedMilliseconds+=Favorites.Pause;
+                h.CommitSelection(h.pendingPreview);
+                h.clock.ElapsedMilliseconds+=600;
+            }
+            h.actions[action]();h.actions[action]();
+            var preview=Read();
+            test(h.pendingPreview!=null&&preview.speed==48&&preview.rpm==2500&&preview.gear==6&&preview.maxGear==6&&input.gearReads==1&&input.maxReads==1&&pm.gearLookups==0,"H retains gearbox data during sequential preview, active="+active);
+            Commit();
+            test(h.settings.o.layout==Layout.Seq&&Read().Limit(101)==1&&input.gearReads==2&&input.maxReads==2,"first sequential frame has top limit, active="+active);
+            h.actions[action]();h.actions[action]();
+            input.Gear="R";
+            test(h.pendingPreview!=null&&Read().Limit(101)==-1,"H preview preserves reverse limit, active="+active);
+            Commit();
+            input.Gear="6";input.CarSettings_MaxGears=0;
+            pm.props["DataCorePlugin.GameData.CarSettings.MaxGears"]=6;
+            test(h.settings.o.layout==Layout.SixR&&Read().maxGear==6&&input.gearReads==4&&input.maxReads==3&&pm.gearLookups==2,"committed H retains gear fields and both fallbacks, active="+active);
+            Select(h);
+            test(h.settings.o.layout==Layout.Seq&&Read().Limit(101)==1&&pm.gearLookups==4,"sequential re-entry retains fallback and top limit, active="+active);
+            input.Gear="R";
+            test(Read().Limit(101)==-1&&pm.gearLookups==4&&input.pedalReads==0&&pm.pedalReads==0,"DIRECT skips game pedals across switches, reverse restored without max gear query, active="+active);
+        }
         for(int i=0;i<Layout.All.Length;i++){
             if(!Layout.Supported(i)||i==Layout.Seq)continue;
             var a=Make(i,false);a.favorites=(1<<i)|(1<<Layout.Seq);

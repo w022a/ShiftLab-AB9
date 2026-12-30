@@ -53,6 +53,7 @@ namespace ShiftLab {
                 powerOff=false;monitorWanted=true;
                 ConnectDevice();
                 InstallWatcher();
+                StartPedals();
                 DriverEvents.Record("ShiftLab enabled • monitoring only");
             }else{
                 monitorWanted=false;
@@ -61,7 +62,7 @@ namespace ShiftLab {
                 await Task.Run((Action)ReleaseForDisable);
                 if(ended)return;
                 prefs.SaveDisabled(true);
-                powerOff=true;
+                powerOff=true;StartPedals();
                 startupTimer?.Dispose();
                 CloseInputWindow();
                 DriverEvents.Record("ShiftLab disabled • AB9 released");
@@ -75,7 +76,7 @@ namespace ShiftLab {
                 }
                 MessageBox.Show(owner,ex.Message,"ShiftLab power change incomplete",MessageBoxButton.OK,MessageBoxImage.Warning);
             }
-        }finally{powerBusy=false;}
+        }finally{powerBusy=false;if(!ended&&!powerOff&&pedalConfig.axes)pedalTimer?.Start();}
     }
  }
 }

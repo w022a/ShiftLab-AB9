@@ -120,11 +120,14 @@ namespace ShiftLab {
     long updates;
     string TelemetryText(){
         var f=telemetry;
-        if(f==null)return "Waiting for SimHub DataUpdate • no frames received";
+        var sample=axisSample;
+        var selected=AxisSnapshot.Select(sample,f,clock.Elapsed.Ticks);
+        string input=(sample==null?GameInputLabel:DirectLabel)+" • clutch "+PedalValues.Display(selected.clutch)+" • throttle "+PedalValues.Display(selected.throttle);
+        if(f==null)return "Waiting for SimHub DataUpdate • "+input;
         long age=Math.Max(0,(clock.Elapsed.Ticks-f.time)/10000);
         string state=age>500?"STALE":f.reason??"LIVE";
         return $"{state}  •  {f.source}  •  sample age {age} ms  •  {Interlocked.Read(ref updates)} frames\n"+
-           $"{f.speed:0.0} km/h   •   {f.rpm:0} / {BonusTelemetryVibration.Redline(f.max):0} rpm{(f.max>100?"":" (fallback)")}   •   clutch {f.clutch:0.#}%   •   throttle {f.throttle:0.#}%";
+           $"{f.speed:0.0} km/h   •   {f.rpm:0} / {BonusTelemetryVibration.Redline(f.max):0} rpm{(f.max>100?"":" (fallback)")}   •   {input}";
     }
     static string Missing(int mask){
         if(mask==0)return "";
@@ -172,7 +175,7 @@ namespace ShiftLab {
     BaseSetup.Session configurationPort=BaseSetup.NewSession();
     public void Init(PluginManager pluginManager){
         PluginManager=pluginManager;
-        powerOff=prefs.Disabled;
+        powerOff=prefs.Disabled;LoadPedals();
         monitorWanted=!powerOff;
         BeginInstance();
         favorites=Favorites.Read(prefs);
@@ -204,7 +207,7 @@ namespace ShiftLab {
         processDetected=data.RunningGameProcessDetected;
         if(selectedGame.Length==0)selectedGame=GameHandoff.Name(data.GameName);
         Interlocked.Increment(ref updates);
-        telemetry=Feed.Get(pluginManager,ref data,clock.Elapsed.Ticks);
+        telemetry=Feed.Get(pluginManager,ref data,clock.Elapsed.Ticks,gamePedals:axisSample==null);
     }
 
     void Start(IntPtr hwnd,Options o,bool keys,int threshold,string switchCause=null,long pressed=-1,object requested=null){
@@ -324,10 +327,11 @@ namespace ShiftLab {
                 router.SharedSixthReverse=o.layout==Layout.Shared;
                 router.ReverseSpeedThresholdKph=setup.threshold;
                 bool fresh=f!=null && f.Fresh(now);
-                int clutch=BonusTelemetryVibration.Pedal(fresh?f.clutch:0,setup.bite,fresh);
+                var pedals=AxisSnapshot.Select(axisSample,f,now);
+                int clutch=pedals.Bite(setup.bite);
                 bool speedOK=fresh&&f.speed>=0&&f.speed<1000;
                 var v=BonusTelemetryVibration.Calculate(fresh?f.rpm:0,fresh?f.max:0,o.rpm,setup.frequency,setup.influence,fresh);
-                int throttle=fresh&&f.throttle>=0&&f.throttle<=100?(int)Math.Round(f.throttle):0;
+                int throttle=pedals.Load;
                 bool seq=o.layout==Layout.Seq;
                 int epoch=Volatile.Read(ref exitEpoch);
                 if(epoch!=observedExit){observedExit=epoch;reverseRequested=false;}
@@ -424,7 +428,7 @@ namespace ShiftLab {
                          $"DI 0x{s.flags:X}   •   {s.total} effects   •   {s.updates} reads   •   setup {s.setupMs} ms   •   peak tick {s.peakMs} ms\n"+
                          $"DI/s • {s.pollRate} reads • Poll {(s.explicitPoll!=0?"required":"skipped")} • {s.checkRate} status calls ({(readOnly?8:s.phase!=0?1:setup.delay)} ms delay) • {s.writeRate} sets • {s.startRate} starts • {s.skipRate} skipped • peak {callNames[s.callKind]} {s.callUs} µs\n"+
                          $"Engine {engine}   •   grind {s.rumble/100.0:0.#}% ({hits} entries)   •   push {s.wall/100.0:0.#}%"+(o.mode==2&&o.grind>0?$"   •   clutch {(clutch>=100?"clear":"below threshold")}":"")+Missing(s.unavailable);
-                    if(o.mode==2&&s.phase==0&&!seq)last+="\nTorque lock • "+(o.retention==0?"off":!fresh?"no live data":(s.unavailable&64)!=0?"spring declined":(clutch>=100?"clutch clear":s.gear==0?"released":s.exitTenths==0?"settling":$"exit {s.exitTenths/10.0:0.#}% • cap {s.exitCap}% • spring {s.lockPercent}%")+ $"  •  peak {lockPeak}%");
+                    if(o.mode==2&&s.phase==0&&!seq)last+="\nTorque lock • "+(o.retention==0?"off":!pedals.HasClutch?"no clutch data":(s.unavailable&64)!=0?"spring declined":(clutch>=100?"clutch clear":s.gear==0?"released":s.exitTenths==0?"settling":$"exit {s.exitTenths/10.0:0.#}% • cap {s.exitCap}% • spring {s.lockPercent}%")+ $"  •  peak {lockPeak}%");
                     if(!readOnly)last+=$"\nDriver delays {delays} • recovered {resumed} • refreshed {s.refreshes} • longest {maximum} ms"+(recent==""?"":" • "+recent);
 
                     if(DriverEvents.error!="")last+="\n"+DriverEvents.error;

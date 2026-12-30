@@ -4,6 +4,10 @@ This is a new SimHub plugin. Source adapted on 13 December 2026 from Ken Monteit
 
 Shift Lab replaces the BonusFFB Qt application, vJoy output and external telemetry connection with an in-process SimHub plugin, WPF monitor, direct key routing and a native DirectInput worker. The native slot, guard, shifter and sequential logic derives from BonusFFB. The keyboard and telemetry-driven vibration code draws on the supplied [AZOM](https://github.com/giantorth/AZOM) development tree. The source review identified no copied Gugic plugin code. This is a limited provenance review.
 
+## 1.40 community release
+
+The managed plugin uses SimHub’s AxisPickerControl and AxisAssignment for optional pedal input. DIRECT skips the game clutch and throttle fields and their DataCore fallbacks. Speed, RPM and gear follow the same path across layouts. The native driver remains at ABI 203. The managed suite covers source selection, missing readings, persistence and layout changes.
+
 ## 1.36 community release
 
 The x86 plugin and native driver use ABI 203. A full start checks the AB9 configuration through the detected serial interface. A healthy layout switch retains the DirectInput session and reuses layout initialisation. The logo stops the worker, restores managed visibility when needed and releases the serial reservation. Reconnecting creates a fresh session.

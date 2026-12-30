@@ -1,8 +1,8 @@
 # ShiftLab AB9
 
-**[Download ShiftLab AB9 1.36 for Windows x86](https://github.com/w022a/ShiftLab-AB9/releases/tag/v1.36)** · **[Watch the ShiftLab AB9 setup and features walkthrough](https://youtu.be/Uyb9QfIHj5o)**
+**[Download ShiftLab AB9 1.40 for Windows x86](https://github.com/w022a/ShiftLab-AB9/releases/tag/v1.40)** · **[Watch the ShiftLab AB9 setup and features walkthrough](https://youtu.be/Uyb9QfIHj5o)**
 
-[Installation and first drive](COMMUNITY-SETUP.md) · [What’s new](#changes-in-136) · [Tuning](TUNING.md) · [Compatibility](#compatibility) · [Acknowledgements](#acknowledgements)
+[Installation and first drive](COMMUNITY-SETUP.md) · [What’s new](#changes-in-140) · [Tuning](TUNING.md) · [Compatibility](#compatibility) · [Acknowledgements](#acknowledgements)
 
 **[Report a bug](https://github.com/w022a/ShiftLab-AB9/issues/new?template=bug.md)** · **[Request a feature](https://github.com/w022a/ShiftLab-AB9/issues/new?template=feature.md)** · [View existing issues](https://github.com/w022a/ShiftLab-AB9/issues) · **[Research findings](docs/Research.md)**
 
@@ -102,6 +102,12 @@ See the [full credits and licence notices](THIRD_PARTY_NOTICES.md) for source re
 
 ---
 
+## Changes in 1.40
+
+**Try the clutch and throttle with the game closed.** In an H-pattern layout, stop forces and open the **PEDALS** cog. Select **DIRECT** to assign your pedals with SimHub’s axis picker and check live percentages. You can test gear grinding, clutch pushback and torque lock before heading out on track.
+
+**GAME INPUT** remains the default. Your pedal source and assignments are shared across profiles and remembered after restarting SimHub. [Set up pedal input](COMMUNITY-SETUP.md#pedal-input).
+
 ## Changes in 1.36
 
 - **AB9 port reservation.** ShiftLab now tries to reserve the configuration port at startup so Pit House is less likely to take over when a game launches.
@@ -129,7 +135,7 @@ ShiftLab starts enabled by default. Disabling it persists across profiles and Si
 
 **Upgrading from 1.26?** Your existing Toggle Sequential assignment now opens the favourites selector. Use just one mapping. Older profiles keep your current stars until you save them again. Back up your profiles before saving because 1.26 cannot read the new format.
 
-Stop forces, confirm release and fully exit the game and SimHub, including the tray icon. Back up your installed files and `%LOCALAPPDATA%\ShiftLab`. Extract the Windows ZIP. Copy **everything inside `Install-x86`** beside `SimHubWPF.exe`, merging folders and replacing matching files. Restart SimHub and check for **1.36** in Monitoring.
+Stop forces, confirm release and fully exit the game and SimHub, including the tray icon. Back up your installed files and `%LOCALAPPDATA%\ShiftLab`. Extract the Windows ZIP. Copy **everything inside `Install-x86`** beside `SimHubWPF.exe`, merging folders and replacing matching files. Restart SimHub and check for **1.40** in Monitoring.
 
 ## Changes in 1.26
 
@@ -205,7 +211,7 @@ The higher displayed number reflects the new scale. Existing settings convert au
 
 ## First drive
 
-Use the 1.36 Windows x86 ZIP for 32-bit SimHub on 64-bit Windows. Read the [installation and first-drive guide](COMMUNITY-SETUP.md) before enabling output. SimHub is installed separately. Use one AB9 in Flight Simulation mode and disable other controllers that drive its forces.
+Use the 1.40 Windows x86 ZIP for 32-bit SimHub on 64-bit Windows. Read the [installation and first-drive guide](COMMUNITY-SETUP.md) before enabling output. SimHub is installed separately. Use one AB9 in Flight Simulation mode and disable other controllers that drive its forces.
 
 **Keep the lever path clear and the power cutoff accessible.** Guided starts, mode changes and automatic recovery can move the lever. Test at low gain while stationary. If shutdown is unconfirmed, cut power and investigate.
 

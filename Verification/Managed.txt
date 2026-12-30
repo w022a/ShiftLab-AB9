@@ -1,3 +1,17 @@
+PASS pedals default to game
+PASS axis names and directions reload
+PASS game selection retains both assignments
+PASS optional throttle cleared separately
+PASS game defaults preserve live pedals
+PASS axes win in game without altering frame
+PASS game selection suppresses unavailable inputs
+PASS controller pedals work without a frame
+PASS missing clutch cannot substitute live telemetry
+PASS missing throttle leaves clutch active
+PASS stale and future axis readings unavailable
+PASS no silent fallback before first sample
+PASS invalid readings show a dash
+PASS controller endpoints
 PASS All 11401 grind RPM values survive Hz display and profile reload conversion
 PASS Grind frequency default and limits
 PASS startup and monitor share one silent COM reservation
@@ -61,6 +75,18 @@ PASS higher gain cancels handoff
 PASS process loss during countdown cancels
 PASS expired instance and process windows
 PASS keys and layout must match
+PASS H retains gearbox data during sequential preview, active=False
+PASS first sequential frame has top limit, active=False
+PASS H preview preserves reverse limit, active=False
+PASS committed H retains gear fields and both fallbacks, active=False
+PASS sequential re-entry retains fallback and top limit, active=False
+PASS DIRECT skips game pedals across switches, reverse restored without max gear query, active=False
+PASS H retains gearbox data during sequential preview, active=True
+PASS first sequential frame has top limit, active=True
+PASS H preview preserves reverse limit, active=True
+PASS committed H retains gear fields and both fallbacks, active=True
+PASS sequential re-entry retains fallback and top limit, active=True
+PASS DIRECT skips game pedals across switches, reverse restored without max gear query, active=True
 PASS monitor only to sequential 0
 PASS restore previous H while off 0
 PASS active from seated gear to guided sequential 0
@@ -827,6 +853,10 @@ PASS reverse limit
 PASS neutral unrestricted
 PASS live callback values and 500 ms stale cutoff
 PASS valid frame wins over properties
+PASS DIRECT skips game pedal getters and fallback properties
+PASS DIRECT retains non-pedal telemetry only
+PASS DIRECT skips pedal lookups with no game frame
+PASS GAME INPUT resumes both game pedal getters and fallbacks
 PASS invalid pedal fields use DataCore individually
 PASS released pedal zero overrides DataCore
 PASS paused feed suppressed

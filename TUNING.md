@@ -33,7 +33,9 @@ The 80/20 split describes the divider tip position, not a force multiplier. The 
 | Pull into the seated position | Adjust Detent Strength, initially 50%. If the change feels small, check the Shift Resistance limit. |
 | Unwanted rapid movement | Check Damper first. Defaults are 30% in H-pattern and 20% in Sequential. Inertia and Friction both start at 0%. |
 
-## Telemetry effects
+## Pedal and telemetry effects
+
+[Choose the pedal source](COMMUNITY-SETUP.md#pedal-input) before tuning bite. DIRECT uses the same assigned axes in and out of the game. GAME INPUT follows the game’s pedal calibration.
 
 The orange clutch marker sets the bite point, initially 70%. Below bite, the pedal bar is orange. At or above bite it turns teal. A dash indicates missing pedal data. Validate the readings in a running session before judging the effects.
 

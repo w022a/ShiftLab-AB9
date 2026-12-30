@@ -1,4 +1,4 @@
-# ShiftLab AB9 1.36 · Setup and recovery
+# ShiftLab AB9 1.40 · Setup and recovery
 
 Use the complete extracted package. See [Start here](START-HERE.md) for the short upgrade checklist and [Tuning](TUNING.md) for the force settings.
 
@@ -36,7 +36,7 @@ AB9Visibility/
 DashTemplates/ShiftLab AB9 Status/
 ```
 
-4. Start SimHub and enable **ShiftLab AB9** if prompted. Open the page. Check for **1.36** and **Monitoring**. If upgrading, previous settings can include high gain. Check the gain even if the profile list says Default.
+4. Start SimHub and enable **ShiftLab AB9** if prompted. Open the page. Check for **1.40** and **Monitoring**. If upgrading, previous settings can include high gain. Check the gain even if the profile list says Default.
 5. Leave DirectInput visibility as it is for a normal installation. Hiding is optional and can persist across applications. Read [Visibility and recovery](#visibility-and-recovery) before enabling it.
 
 ### Using ShiftLab with MOZA Pit House
@@ -47,6 +47,21 @@ DashTemplates/ShiftLab AB9 Status/
 4. To switch back, close the other app and click the logo again. ShiftLab reconnects in monitoring mode with forces off.
 
 ShiftLab starts enabled by default. Disabling it persists across profiles and SimHub restarts. It detects the assigned COM port automatically. This workaround can help with port conflicts, but ownership can change if SimHub reloads the plugin. If the port is busy, close competing apps or serial plugins and restart SimHub first.
+
+## Pedal input
+
+**GAME INPUT** is the default. Both pedals use live game telemetry. Existing installations need no changes.
+
+**DIRECT** reads the controller axes you assign in SimHub, even with the game closed. This lets you test clutch pushback, gear grinding and throttle-dependent gear retention before driving.
+
+1. Stop forces, select an H-pattern layout and click the cog beside **PEDALS**.
+2. Choose **DIRECT**. Assign the clutch and throttle separately using SimHub’s axis picker. Move only the pedal being assigned.
+3. Check the live readings before saving. Each should show 0% released and 100% fully pressed. Either assignment can be left empty.
+4. Save, then start with low force and check the bite point. Game calibration, curves and dead zones can make the same pedal position read differently in the game.
+
+A dash means the input is unavailable. DIRECT never switches to game pedals automatically. Without a clutch reading, clutch pushback, grinding and extra gear retention are bypassed. Without a throttle reading, there is no added throttle influence.
+
+The choice applies across profiles and restarts. Switch back to **GAME INPUT** to use telemetry again without losing your mappings. RPM, speed and game gear still come from the game.
 
 ## Choosing a pattern
 
@@ -123,7 +138,7 @@ To restore visibility, close games, stop output and choose **Restore AB9 visibil
 | Near-target stall | A single guided retry may follow movement towards home, two stop confirmations and a stable near-centre position on the same device. Keep clear. Stop cancels. |
 | Device disconnected, watchdog stop or other centring failure | Expect forces to remain off. After release is verified, wait for monitoring and check the cause before starting manually. |
 | Stop or release unconfirmed | Cut power. Resolve the fault before resuming. Do not repeatedly press Start. |
-| Missing clutch or throttle readings | A dash means unavailable data. Check game telemetry in SimHub before changing effect strength. |
+| Missing clutch or throttle readings | Check the PEDALS heading. For DIRECT, verify each assignment and connection. For GAME INPUT, check live game telemetry. |
 
 Routine device health checks now run every 1,000 ms in steady driving. Conditions visible only through that check may take up to about 850 ms longer to detect than in 1.14. Startup, guided checks, watchdogs and stop verification keep their own timing.
 

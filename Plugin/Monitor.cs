@@ -286,14 +286,14 @@ namespace ShiftLab {
             }
             if(seq)return;
             void Meter(double x,string name,double raw,bool clutch){
-                bool valid=fresh&&raw>=0&&raw<=100;
+                bool valid=raw>=0&&raw<=100;
                 double v=valid?raw:0;
                 Brush fill=clutch&&v<setup.bite&&!seq?Amber:aqua;
-                Label(name,x,207,rail,13);
-                if(!clutch&&id=="load")d.DrawRoundedRectangle(null,new Pen(Amber,1+pulse*2),new Rect(x-18,223,36,193),6,6);
-                d.DrawRoundedRectangle(ink,new Pen(mesh,1.5),new Rect(x-14,227,28,185),5,5);
+                Label(name,x,232,rail,13);
+                if(!clutch&&id=="load")d.DrawRoundedRectangle(null,new Pen(Amber,1+pulse*2),new Rect(x-18,248,36,168),6,6);
+                d.DrawRoundedRectangle(ink,new Pen(mesh,1.5),new Rect(x-14,252,28,160),5,5);
                 for(int j=0;j<25;j++){
-                    double y=406-(j+1)*7;
+                    double y=406-(j+1)*6;
                     d.DrawRectangle(well,null,new Rect(x-10,y,20,5));
                     double part=Math.Min(1,Math.Max(0,v*.25-j));
                     if(part>0){
@@ -301,12 +301,14 @@ namespace ShiftLab {
                         Line(x-9,y+5-5*part,x+9,y+5-5*part,Brushes.LightCyan,.65);
                     }
                 }
-                for(int j=0;j<=10;j++)Line(x+15,406-17.5*j,x+(j%5==0?22:19),406-17.5*j,soft);
+                for(int j=0;j<=10;j++)Line(x+15,406-15*j,x+(j%5==0?22:19),406-15*j,soft);
                 Label(valid?$"{v:0}%":"—",x,434,valid?fill:soft,18);
             }
             d.DrawRoundedRectangle(Night,new Pen(mesh,1),new Rect(ColumnX,4,ColumnWidth,261),6,6);
             d.PushTransform(new TranslateTransform(0,-181));
-            Meter(687,"CLUTCH",t?.clutch??0,true);Meter(767,"THROTTLE",t?.throttle??0,false);d.Pop();
+            var pair=AxisSnapshot.Select(h.axisSample,t,h.clock.Elapsed.Ticks);
+            Meter(687,"CLUTCH",pair.clutch,true);Meter(767,"THROTTLE",pair.throttle,false);d.Pop();
+            Line(ColumnX+6,33,ColumnX+ColumnWidth-6,33,mesh);
         }
         static readonly Brush mesh=Paint(7,100,115),glow=Paint(4,60,74);
     }
@@ -320,12 +322,12 @@ namespace ShiftLab {
         System.Windows.Automation.AutomationProperties.SetName(drag,"Drag clutch threshold vertically");
         Place(grip,new TextBlock{Text="BITE",Foreground=Brushes.White,FontFamily=Display,FontWeight=FontWeights.Bold,FontSize=12,Width=40,TextAlignment=TextAlignment.Center},38,0);
         Place(grip,drag,0,2);Place(stage,grip,669,0);
-        void Sync(){Canvas.SetTop(grip,209-model.Value*1.75);drag.IsEnabled=model.IsEnabled;grip.Opacity=model.IsEnabled?1:.4;}
+        void Sync(){Canvas.SetTop(grip,209-model.Value*1.5);drag.IsEnabled=model.IsEnabled;grip.Opacity=model.IsEnabled?1:.4;}
         model.ValueChanged+=(s,e)=>Sync();model.IsEnabledChanged+=(s,e)=>Sync();Sync();
         double grab=0;
-        drag.DragStarted+=(s,e)=>grab=System.Windows.Input.Mouse.GetPosition(stage).Y-(225-model.Value*1.75);
+        drag.DragStarted+=(s,e)=>grab=System.Windows.Input.Mouse.GetPosition(stage).Y-(225-model.Value*1.5);
         drag.DragDelta+=(s,e)=>{
-            if(model.IsEnabled)model.Value=Math.Max(1,Math.Min(100,Math.Round((225+grab-System.Windows.Input.Mouse.GetPosition(stage).Y)/1.75)));
+            if(model.IsEnabled)model.Value=Math.Max(1,Math.Min(100,Math.Round((225+grab-System.Windows.Input.Mouse.GetPosition(stage).Y)/1.5)));
         };
         guide.Watch(grip,"bite","Clutch bite",model);return grip;
     }

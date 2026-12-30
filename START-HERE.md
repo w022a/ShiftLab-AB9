@@ -1,4 +1,4 @@
-# ShiftLab AB9 1.36 · Windows x86 community release
+# ShiftLab AB9 1.40 · Windows x86 community release
 
 > [!WARNING]
 > The AB9 can move during startup, layout changes and recovery. Secure the base, keep the lever path clear and keep a physical power cutoff within reach. Start at 5% overall force in each mode with the game closed. Cut power if movement is unexpected or stopping is uncertain.
@@ -10,7 +10,7 @@
 1. Stop forces, confirm release and exit the game and SimHub, including the tray icon. Back up both DLLs, AB9Visibility, the ShiftLab AB9 Status template and your settings outside SimHub.
 2. Extract the ZIP and read START-HERE.txt.
 3. Copy **everything inside Install-x86** into the SimHub folder beside SimHubWPF.exe. Merge folders and replace matching files. Leave unrelated dashboards and plugins in place.
-4. Restart SimHub with Dash Studio enabled. Confirm 1.36 and Monitoring. Use your existing button first. For a new assignment choose ShiftLab.ToggleFavorites in Controls and events, single press with repeat disabled. Never map both names to the same button.
+4. Restart SimHub with Dash Studio enabled. Confirm 1.40 and Monitoring. Use your existing button first. For a new assignment choose ShiftLab.ToggleFavorites in Controls and events, single press with repeat disabled. Never map both names to the same button.
 
 All notices are in Licences in the ZIP. The old ShiftLab-Licences folder can stay in place after an upgrade. The plugin does not read it.
 
@@ -22,6 +22,8 @@ All notices are in Licences in the ZIP. The old ShiftLab-Licences folder can sta
 4. To switch back, close the other app and click the logo again. ShiftLab reconnects in monitoring mode with forces off.
 
 ShiftLab starts enabled by default. Disabling it persists across profiles and SimHub restarts. It detects the assigned COM port automatically. This workaround can help with port conflicts, but ownership can change if SimHub reloads the plugin. If the port is busy, close competing apps or serial plugins and restart SimHub first.
+
+[Choose GAME INPUT or DIRECT and test your pedals](COMMUNITY-SETUP.md#pedal-input).
 
 ## Overlay
 

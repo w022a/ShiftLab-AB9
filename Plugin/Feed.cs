@@ -20,7 +20,7 @@ namespace ShiftLab {
             return value==null?double.NaN:Convert.ToDouble(value,System.Globalization.CultureInfo.InvariantCulture);}
         catch{return double.NaN;}
     }
-    internal static Frame Get(PluginManager pluginManager,ref GameData data,long t){
+    internal static Frame Get(PluginManager pluginManager,ref GameData data,long t,bool gamePedals=true){
         try{
             var d=data.NewData;
             bool fallback=false;
@@ -36,14 +36,14 @@ namespace ShiftLab {
                 speed=Read("SpeedKmh",d==null?double.NaN:d.SpeedKmh,999.999),
                 rpm=Read("Rpms",d==null?double.NaN:d.Rpms),
                 max=Read("MaxRpm",d==null||d.MaxRpm<=100?double.NaN:d.MaxRpm),
-                clutch=Read("Clutch",d==null?double.NaN:d.Clutch,100),
-                throttle=Read("Throttle",d==null?double.NaN:d.Throttle,100)};
+                clutch=gamePedals?Read("Clutch",d==null?double.NaN:d.Clutch,100):double.NaN,
+                throttle=gamePedals?Read("Throttle",d==null?double.NaN:d.Throttle,100):double.NaN};
             f.source=fallback?"SimHub frame + DataCore fallback":"SimHub frame";
             string gear=d?.Gear;
             if(gear=="R"||gear=="-1")f.gear=-1;
             else if(gear=="N")f.gear=0;
             else if(int.TryParse(gear,out int g)&&g>=0&&g<=20)f.gear=g;
-            if(f.gear>0){
+            if(f.gear>0&&f.gear<=20){
                 double max=d?.CarSettings_MaxGears??0;
                 if(!(max>=1&&max<=20))max=Property(pluginManager,"CarSettings_MaxGears");
                 if(!(max>=1&&max<=20))max=Property(pluginManager,"CarSettings.MaxGears");

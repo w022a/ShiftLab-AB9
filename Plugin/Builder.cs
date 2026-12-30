@@ -214,7 +214,7 @@ namespace ShiftLab {
         public void Tick(){
             if(id=="")return;art.InvalidateVisual();
             var message=Description();
-            if(id=="grind"||id=="grindRpm"||id=="retention"||id=="load"||id=="speed"||id=="reverseLock"||id=="reverseSpeed")
+            if((host.axisSample==null&&(id=="grind"||id=="grindRpm"||id=="retention"||id=="load"))||id=="speed"||id=="reverseLock"||id=="reverseSpeed")
                 message+=" Requires game telemetry to test.";
             var token=id=="visibility"?DeviceStatus+message:message;
             if(token==last)return;last=token;
