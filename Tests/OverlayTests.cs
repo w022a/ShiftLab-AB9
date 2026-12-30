@@ -22,6 +22,9 @@ namespace ShiftLab {
         Press("AutoCentreAndEngage");
         test(Read().duration==0&&Read().line=="INITIALISING","overlay queued enable");
         h.queued=null;h.readOnly=false;h.lastSample=new Snap{layout=Layout.SixR};
+        h.portWaiting=h.autoPending=true;
+        test(Read().line=="AB9 PORT BUSY"&&Read().duration==0,"port contention stays visible during retry");
+        h.portWaiting=h.autoPending=false;
         foreach(int phase in new[]{4,1,2,3}){
             h.lastSample.sample.phase=phase;
             test(Read().duration==0&&!Read().line.Contains("ON "),"overlay holds for phase "+phase);

@@ -1,8 +1,8 @@
 # ShiftLab AB9
 
-**[Download ShiftLab AB9 1.33 for Windows x86](https://github.com/w022a/ShiftLab-AB9/releases/tag/v1.33)** · **[Watch the ShiftLab AB9 setup and features walkthrough](https://youtu.be/Uyb9QfIHj5o)**
+**[Download ShiftLab AB9 1.36 for Windows x86](https://github.com/w022a/ShiftLab-AB9/releases/tag/v1.36)** · **[Watch the ShiftLab AB9 setup and features walkthrough](https://youtu.be/Uyb9QfIHj5o)**
 
-[Installation and first drive](COMMUNITY-SETUP.md) · [What’s new](#changes-in-133) · [Tuning](TUNING.md) · [Compatibility](#compatibility) · [Acknowledgements](#acknowledgements)
+[Installation and first drive](COMMUNITY-SETUP.md) · [What’s new](#changes-in-136) · [Tuning](TUNING.md) · [Compatibility](#compatibility) · [Acknowledgements](#acknowledgements)
 
 **[Report a bug](https://github.com/w022a/ShiftLab-AB9/issues/new?template=bug.md)** · **[Request a feature](https://github.com/w022a/ShiftLab-AB9/issues/new?template=feature.md)** · [View existing issues](https://github.com/w022a/ShiftLab-AB9/issues) · **[Research findings](docs/Research.md)**
 
@@ -102,17 +102,34 @@ See the [full credits and licence notices](THIRD_PARTY_NOTICES.md) for source re
 
 ---
 
+## Changes in 1.36
+
+- **AB9 port reservation.** ShiftLab now tries to reserve the configuration port at startup so Pit House is less likely to take over when a game launches.
+- **Click the logo to release the AB9.** Switch to another application without closing SimHub. Click again to reconnect with forces off.
+- **Layout switching.** A healthy session keeps DirectInput open and reuses the existing hardware checks when changing layouts. Favourites now give you two seconds to choose.
+- **Guided startup.** ShiftLab waits for 500 ms of stable lever position before guiding. Expanded diagnostics help identify overspeed and port errors.
+- **Simpler installation.** Copy everything inside `Install-x86` beside `SimHubWPF.exe`. Licences and the short setup guide stay outside SimHub.
+
+### Using ShiftLab with MOZA Pit House
+
+1. Close Pit House and any other app using the AB9. Start SimHub first and wait for ShiftLab to show that it has reserved the AB9 port.
+2. Open Pit House for your other MOZA hardware. Pit House may report that it cannot detect the AB9 while ShiftLab holds the port. Check that your other devices still work.
+3. To use the AB9 elsewhere, exit the game and click the **ShiftLab logo** at the top left. Wait for the grey logo and disabled message. **Stop Forces** alone keeps the port reserved. Restart Pit House if it needs to detect the base again.
+4. To switch back, close the other app and click the logo again. ShiftLab reconnects in monitoring mode with forces off.
+
+ShiftLab starts enabled by default. Disabling it persists across profiles and SimHub restarts. It detects the assigned COM port automatically. This workaround can help with port conflicts, but ownership can change if SimHub reloads the plugin. If the port is busy, close competing apps or serial plugins and restart SimHub first.
+
 ## Changes in 1.33
 
 - **Favourite layouts.** Star two to five patterns in the layout menu. 6+R and Sequential are selected by default. Save a profile to remember its stars.
-- **One button to preview and switch.** Map `ShiftLab.ToggleFavorites` with repeat disabled. The first press shows the current layout. Each further press moves the amber highlight. Pause for 1.5 seconds to apply the choice. The cyan dot marks the active layout. Returning to it leaves forces uninterrupted. If forces are off, they stay off.
+- **One button to preview and switch.** Map `ShiftLab.ToggleFavorites` with repeat disabled. The first press shows the current layout. Each further press moves the amber highlight. Pause for 2 seconds to apply the choice. The cyan dot marks the active layout. Returning to it leaves forces uninterrupted. If forces are off, they stay off.
 - **In-game force status.** The overlay follows startup, auto-centring, engagement, recovery and shutdown. Enable Dash Studio and install the supplied template. No separate overlay setup is required. Saved SimHub placements take precedence.
 - **Startup recovery.** Eligible interruptions during guided startup can now retry after a confirmed release. The lever must settle before automatic re-engagement. Stop Forces cancels a pending retry.
 - **Updated H-pattern default.** The detent point is now 40%. Existing saved tuning is preserved.
 
 **Upgrading from 1.26?** Your existing Toggle Sequential assignment now opens the favourites selector. Use just one mapping. Older profiles keep your current stars until you save them again. Back up your profiles before saving because 1.26 cannot read the new format.
 
-Stop forces, confirm release and fully exit the game and SimHub, including the tray icon. Back up your installed files and `%LOCALAPPDATA%\ShiftLab`. Extract the Windows ZIP and run `CHECK_WINDOWS.cmd`. Copy **everything inside `Install-x86`** beside `SimHubWPF.exe`, merging folders and replacing matching files. Restart SimHub and check for **1.33** in Monitoring.
+Stop forces, confirm release and fully exit the game and SimHub, including the tray icon. Back up your installed files and `%LOCALAPPDATA%\ShiftLab`. Extract the Windows ZIP. Copy **everything inside `Install-x86`** beside `SimHubWPF.exe`, merging folders and replacing matching files. Restart SimHub and check for **1.36** in Monitoring.
 
 ## Changes in 1.26
 
@@ -188,11 +205,11 @@ The higher displayed number reflects the new scale. Existing settings convert au
 
 ## First drive
 
-Use the 1.33 Windows x86 ZIP for 32-bit SimHub on 64-bit Windows. Read the [installation and first-drive guide](COMMUNITY-SETUP.md) before enabling output. SimHub is installed separately. Use one AB9 in Flight Simulation mode and disable other controllers that drive its forces.
+Use the 1.36 Windows x86 ZIP for 32-bit SimHub on 64-bit Windows. Read the [installation and first-drive guide](COMMUNITY-SETUP.md) before enabling output. SimHub is installed separately. Use one AB9 in Flight Simulation mode and disable other controllers that drive its forces.
 
 **Keep the lever path clear and the power cutoff accessible.** Guided starts, mode changes and automatic recovery can move the lever. Test at low gain while stationary. If shutdown is unconfirmed, cut power and investigate.
 
-Map a single press of `ShiftLab.ToggleForces` to engage or stop. Star at least two layouts in the dropdown. Press `ShiftLab.ToggleFavorites` once to see your current layout and again to cycle. Pause for 1.5 seconds to apply the last choice. With forces on, let the lever settle and centre before shifting. With forces off, the layout changes without engaging.
+Map a single press of `ShiftLab.ToggleForces` to engage or stop. Star at least two layouts in the dropdown. Press `ShiftLab.ToggleFavorites` once to see your current layout and again to cycle. Pause for 2 seconds to apply the last choice. With forces on, let the lever settle and centre before shifting. With forces off, the layout changes without engaging.
 
 ### Choosing a gearbox
 

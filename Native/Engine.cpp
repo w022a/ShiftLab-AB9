@@ -339,7 +339,8 @@ static void effectHealth(ULONGLONG now,bool full){
  }
 }
 static void health(){deviceHealth();effectHealth(GetTickCount64(),true);}
-static void closeDevice(){
+static bool layoutPaused=false;
+static void stopLayout(){
  releaseAssist();
  if(core){
    for(auto& item:core->output.effects){
@@ -365,6 +366,12 @@ static void closeDevice(){
          else cleanup+=" | STOPALL accepted";
       }
    }
+ }
+}
+static void closeDevice(){
+ layoutPaused=false;
+ stopLayout();
+ if(dev){
    auto release=dev->Unacquire();
    if(FAILED(release)||(invalidStop&&release!=DI_OK))hardFailure=true;
    if(invalidStop&&release==DI_OK)cleanup+=" | unacquired";
@@ -429,7 +436,7 @@ API SlRecover(HWND window){
  // 3 is retryable only before STOPALL, on the original, uniquely identified AB9.
  return hardFailure?0:accessBusy?3:2;
 }
-API SlAbi(){return 201;}
+API SlAbi(){return 203;}
 API SlCrossPercent(){return SlotPattern::crossPercent;}
 API SlStepPeak(int* duration){
  if(duration)*duration=peakDuration;
@@ -464,49 +471,15 @@ API SlError(wchar_t* out,int length){
  return 1;
 }
 using Prepare=int (__cdecl*)();
-static int openBase(HWND window,Options* config,bool retry,Prepare prepare,bool automatic=false){
- retryNear=automatic && nearStall;
- nearStall=false;
- missingBase=reopenBusy=false;
- if(!retry)havePin=false;
- if(uncertain||di||!config)return 0;
- try {
+static void resetSessionState(Options* config){
    guideAbort=ownership=hardFailure=invalidStop=false;cleanup.clear();proof.clear();opt=*config;sample={};gate={};steady=false;delayed.clear();stage="opening";code=S_OK;
-   if(!IsWindow(window)||!acceptable(opt))check(E_INVALIDARG,"settings");
+   if(!acceptable(opt))check(E_INVALIDARG,"settings");
    startup={};waitingForRest=false;ramp=drivingRamp={};started=GetTickCount64();slowMs=0;slowCall.clear();active=false;
    if(opt.mode!=2)opt.rpm=opt.grind=0;
-   check(DirectInput8Create(GetModuleHandleW(nullptr),DIRECTINPUT_VERSION,IID_IDirectInput8W,(void**)&di,nullptr),"DirectInput");
-   matches=0;
-   check(di->EnumDevices(DI8DEVCLASS_GAMECTRL,findBase,nullptr,DIEDFL_ATTACHEDONLY|DIEDFL_FORCEFEEDBACK|DIEDFL_INCLUDEHIDDEN),"enumerate");
-   missingBase=matches==0;
-   if(missingBase){
-      bool present=false;
-      if(SUCCEEDED(di->EnumDevices(DI8DEVCLASS_GAMECTRL,findInputOnlyBase,&present,DIEDFL_ATTACHEDONLY|DIEDFL_INCLUDEHIDDEN))&&present)
-         check(E_FAIL,"no AB9 FFB device (AB9 input only) - switch to Flight Base mode in Pit House");
-   }
-   if(matches!=1)check(E_FAIL,matches?"multiple AB9 devices":"no AB9 FFB device");
-   if(retry&&(!havePin||!IsEqualGUID(pinned,selected)||opt.mode!=2||!opt.assist))
-      check(E_FAIL,"guided recovery requires original AB9");
-   check(di->CreateDevice(selected,&dev,nullptr),"open AB9");
-   check(dev->SetDataFormat(&c_dfDIJoystick2),"format");
-   visibility=inspectBase(dev);
-   DIDEVCAPS formatCaps{};formatCaps.dwSize=sizeof formatCaps;
-   check(dev->GetCapabilities(&formatCaps),"format capabilities");
-   sample.explicitPoll=(formatCaps.dwFlags&DIDC_POLLEDDATAFORMAT)?1:0;
    vibrationLimiter={};epoch=nextRpm=0;priorClutch=priorState=-1;
-   check(dev->SetCooperativeLevel(window,DISCL_BACKGROUND|(opt.mode?DISCL_EXCLUSIVE:DISCL_NONEXCLUSIVE)),"cooperative level");
-   if(opt.mode){
-     DIPROPDWORD p{};p.diph={sizeof p,sizeof p.diph,0,DIPH_DEVICE};p.dwData=DIPROPAUTOCENTER_OFF;
-     auto hr=dev->SetProperty(DIPROP_AUTOCENTER,&p.diph);
-     if(hr!=DIERR_UNSUPPORTED)check(hr,"autocentre");
-   }
-   auto access=dev->Acquire();
-   reopenBusy=retry&&(access==DIERR_OTHERAPPHASPRIO||lostAccess(access));
-   check(access,"acquire");
-   if(opt.mode){
-     check(dev->SendForceFeedbackCommand(DISFFC_RESET),"reset effects");
-     if(!prepare||prepare()!=1)check(E_ABORT,"base preparation failed");
-   }
+}
+// Shared by acquisition, verified recovery and a continuous layout change.
+static void initialiseLayout(bool retry){
    core=new Core(opt);
    if(opt.mode)health();
    if(opt.mode==2){
@@ -531,7 +504,10 @@ static int openBase(HWND window,Options* config,bool retry,Prepare prepare,bool 
       int goal=core->homeX();
       // Device setup may have blocked while the lever moved.
       poll();
-      waitingForRest=retry;
+      // Ordinary starts use the same silent dwell as layout switches and recovery.
+      // Never reset the deadline of an existing recovery cycle.
+      if(!retry)recoveryEnd=GetTickCount64()+RecoveryWindowMs;
+      waitingForRest=true;
       restResets=peakRestDelta=0;
       restingSince=GetTickCount64();
       auto posUs=positionTimeUs();
@@ -542,8 +518,83 @@ static int openBase(HWND window,Options* config,bool retry,Prepare prepare,bool 
    timing("device setup",started,3000);
 
    if(!retry&&opt.mode==2){pinned=selected;havePin=true;}
-   precision=timeBeginPeriod(1)==TIMERR_NOERROR;
+   if(!precision)precision=timeBeginPeriod(1)==TIMERR_NOERROR;
    stepDiUs=priorDiUs=0;previous=GetTickCount64();guidePending=false;guideExpires=0;guideRenewal=report=0;traffic={};traffic.since=previous;
+}
+// Only the owning worker may enter this short, silent interval. No reacquisition
+// here: a lost device must go through close and the full preparation callback.
+API SlPauseLayout(){
+ if(!dev||!di||!core||!active||!havePin||!IsEqualGUID(selected,pinned)||
+    opt.mode!=2||assist||sample.phase||gate.pending||guidePending||uncertain||hardFailure)return 0;
+ try{
+   stopLayout();
+   if(uncertain||hardFailure)return 0;
+   active=false;
+   deviceHealth();
+   layoutPaused=true;
+   return 1;
+ }catch(...){return 0;}
+}
+API SlChangeLayout(Options* config){
+ if(!layoutPaused||!dev||core||!config||config->mode!=2||!config->assist)return 0;
+ layoutPaused=false;
+ try{
+   const auto explicitPoll=sample.explicitPoll;
+   resetSessionState(config);
+   sample.explicitPoll=explicitPoll;
+   recoveryEnd=GetTickCount64()+RecoveryWindowMs;
+   retryNear=nearStall=missingBase=reopenBusy=false;
+   deviceHealth();
+   initialiseLayout(true);
+   return 1;
+ }catch(...){return 0;}
+}
+static int openBase(HWND window,Options* config,bool retry,Prepare prepare,bool automatic=false){
+ retryNear=automatic && nearStall;
+ nearStall=false;
+ missingBase=reopenBusy=false;
+ if(!retry)havePin=false;
+ if(uncertain||di||!config)return 0;
+ try {
+   if(!IsWindow(window))check(E_INVALIDARG,"window");
+   resetSessionState(config);
+   check(DirectInput8Create(GetModuleHandleW(nullptr),DIRECTINPUT_VERSION,IID_IDirectInput8W,(void**)&di,nullptr),"DirectInput");
+   matches=0;
+   check(di->EnumDevices(DI8DEVCLASS_GAMECTRL,findBase,nullptr,DIEDFL_ATTACHEDONLY|DIEDFL_FORCEFEEDBACK|DIEDFL_INCLUDEHIDDEN),"enumerate");
+   missingBase=matches==0;
+   if(missingBase){
+      bool present=false;
+      if(SUCCEEDED(di->EnumDevices(DI8DEVCLASS_GAMECTRL,findInputOnlyBase,&present,DIEDFL_ATTACHEDONLY|DIEDFL_INCLUDEHIDDEN))&&present)
+         check(E_FAIL,"no AB9 FFB device (AB9 input only) - switch to Flight Base mode in Pit House");
+   }
+   if(matches!=1)check(E_FAIL,matches?"multiple AB9 devices":"no AB9 FFB device");
+   if(retry&&(!havePin||!IsEqualGUID(pinned,selected)||opt.mode!=2||!opt.assist))
+      check(E_FAIL,"guided recovery requires original AB9");
+   check(di->CreateDevice(selected,&dev,nullptr),"open AB9");
+   check(dev->SetDataFormat(&c_dfDIJoystick2),"format");
+   visibility=inspectBase(dev);
+   DIDEVCAPS formatCaps{};formatCaps.dwSize=sizeof formatCaps;
+   check(dev->GetCapabilities(&formatCaps),"format capabilities");
+   sample.explicitPoll=(formatCaps.dwFlags&DIDC_POLLEDDATAFORMAT)?1:0;
+
+   check(dev->SetCooperativeLevel(window,DISCL_BACKGROUND|(opt.mode?DISCL_EXCLUSIVE:DISCL_NONEXCLUSIVE)),"cooperative level");
+   if(opt.mode){
+     DIPROPDWORD p{};p.diph={sizeof p,sizeof p.diph,0,DIPH_DEVICE};p.dwData=DIPROPAUTOCENTER_OFF;
+     auto hr=dev->SetProperty(DIPROP_AUTOCENTER,&p.diph);
+     if(hr!=DIERR_UNSUPPORTED)check(hr,"autocentre");
+   }
+   auto access=dev->Acquire();
+   reopenBusy=retry&&(access==DIERR_OTHERAPPHASPRIO||lostAccess(access));
+   check(access,"acquire");
+   if(opt.mode){
+     check(dev->SendForceFeedbackCommand(DISFFC_RESET),"reset effects");
+     const int prepared=prepare?prepare():0;
+     // -1 means the configuration port could not be opened. Pin identity only,
+     // never authorise effects. A retry must acquire and prepare from scratch.
+     if(prepared==-1 && !retry && opt.mode==2 && opt.assist){pinned=selected;havePin=true;}
+     if(prepared!=1)check(E_ABORT,"base preparation failed");
+   }
+   initialiseLayout(retry);
    return 1;
  }catch(...){closeDevice();return 0;}
 }
@@ -554,10 +605,12 @@ static int fakePrepare(){return 1;}
 #define DEFAULT_PREP
 #endif
 API SlOpen(HWND window,Options* config,Prepare prepare DEFAULT_PREP){return openBase(window,config,false,prepare);}
-API SlReopen(HWND window,Options* config,Prepare prepare DEFAULT_PREP){
+#ifdef SIMULATE_DRIVER
+static int SlReopen(HWND window,Options* config,Prepare prepare DEFAULT_PREP){
  recoveryEnd=GetTickCount64()+RecoveryWindowMs;return openBase(window,config,true,prepare);
 }
-// Both reopen paths wait passively until stable. Automatic retries inherit
+#endif
+// Automatic retries wait passively until stable and inherit
 // the remaining session budget, including time spent in device setup.
 API SlResume(HWND window,Options* config,int remainingMs,Prepare prepare DEFAULT_PREP){
  if(remainingMs<=0||remainingMs>RecoveryWindowMs){code=E_INVALIDARG;stage="recovery deadline";return 0;}
@@ -682,7 +735,13 @@ API SlStep(Options* live,int clutch,int throttle,int limit,int magnitude,int per
      if(phase==-3){
         guideAbort=true;
         check(E_ABORT,"guide overspeed dx "+std::to_string(sample.x-startup.watchX)+
-          " dy "+std::to_string(sample.y-startup.watchY)+" in "+std::to_string(posUs-startup.watchUs)+" us");
+          " dy "+std::to_string(sample.y-startup.watchY)+" in "+std::to_string(posUs-startup.watchUs)+" us"+
+          " limit "+std::to_string(Startup::allowedTravel(posUs-startup.watchUs))+
+          " phase "+std::to_string(startup.phase)+" guide "+std::to_string(now-startup.began)+" ms"+
+          " xy "+std::to_string(sample.x)+","+std::to_string(sample.y)+
+          " target "+std::to_string(startup.tx)+","+std::to_string(startup.ty)+
+          " guide gain "+std::to_string(passive[3].desc.dwGain/100)+"%"+
+          " support "+std::to_string(sample.gain)+"/"+std::to_string(opt.gain)+"%");
      }
      if(phase==-5 && assist && active && !retryNear && startup.nearStall(sample.x,sample.y,windowY(opt))){
         nearStall=true;previousGoal=startup.goal;

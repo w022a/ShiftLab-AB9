@@ -38,8 +38,8 @@ namespace ShiftLab {
     void CloseInputWindow(){
         // EndInstance normally joins the worker first. If it was still in
         // the driver at timeout the existing watcher retries after it exits.
-        if(!ended||Busy)return;
-        watchDevices?.Stop();
+        if((!ended&&!powerOff)||Busy)return;
+        watchDevices?.Stop();watchDevices=null;
         if(inputWindow==null)return;
         inputWindow.Dispose();inputWindow=null;
         DriverEvents.Record("private DirectInput window released");
@@ -53,7 +53,7 @@ namespace ShiftLab {
     void ScheduleStartup(){
         // One shot, independent of WPF idle time. Only visibility, never a motor request.
         startupTimer=new System.Threading.Timer(_=>{
-            if(ended)return;
+            if(ended||Suspended)return;
             try{
                 DriverEvents.Record("startup • visibility begin");
                 VisibilityRequest(false);
@@ -81,7 +81,7 @@ namespace ShiftLab {
     long nextProbe;
     bool Busy => worker?.IsAlive==true;
     void InstallWatcher(){
-        if(ended||watchDevices!=null)return;
+        if(ended||powerOff||watchDevices!=null)return;
         DriverEvents.Record("startup • settings dispatcher ready");
         if(savedPanel==null)GetWPFSettingsControl(PluginManager);
         watchDevices=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(350)};
@@ -90,6 +90,7 @@ namespace ShiftLab {
         Probe();
     }
     void Probe(){
+        if(Suspended)return;
         RefreshTargets();CheckReverseExit();
         if(handoff!=null&&(visibilityUnsafe||blocked||recovering||resetNeeded||ended||!monitorWanted||
            settings==null))DropSwitch("interlock");
@@ -118,7 +119,7 @@ namespace ShiftLab {
     }
     void MonitorAgain(){
         DropSwitch("monitor requested");
-        if(visibilityBusy||visibilityUnsafe)return;
+        if(Suspended||visibilityBusy||visibilityUnsafe)return;
         if(blocked||ended)return;
         if(recovering){RetryVerification();return;}
         if(Busy){Stop();if(!worker.Join(600))return;}
@@ -127,7 +128,7 @@ namespace ShiftLab {
         resetNeeded=false;monitorWanted=true;nextProbe=0;Probe();
     }
     bool ReadyForOutput(){
-        if(handoff!=null)return false;
+        if(Suspended||handoff!=null)return false;
         if(visibilityBusy||visibilityUnsafe||!visibilityStarted)return false;
         if(ended||blocked||recovering||resetNeeded)return false;
         if(Busy){

@@ -29,7 +29,19 @@ namespace ShiftLab {
          monitorWanted=true;
     long nextProbe=0;
     string status="",lastFault="";
+    bool Suspended;
     bool modeReleaseConfirmed;
+    partial void LayoutQueued(LayoutChange change){
+        connected=false;
+        Application.Current.Dispatcher.BeginInvoke(new Action(()=>{
+            if(modeReleaseConfirmed)change.apply();
+            else changingMode=false;
+            if(change.accepted==settings&&settings!=null&&!cancel){
+                starts++;assist=1;reopened=connected=true;
+            }
+            pendingLayout=null;
+        }));
+    }
     int claimed=0,starts,assist,verifications;
     class Clock {public long ElapsedMilliseconds=500;}
     Clock clock=new Clock();
@@ -53,7 +65,7 @@ namespace ShiftLab {
     Action waitHook;
     int interruptions;bool reopened;
     void WaitForRetry(){clock.ElapsedMilliseconds+=40;waitHook?.Invoke();}
-    void RunOnce(IntPtr h,Options o,bool keys,int threshold,long sent,object snapshot,RecoveryCycle cycle,bool reopen){
+    void RunOnce(IntPtr h,ref Options o,ref bool keys,int threshold,long sent,object snapshot,RecoveryCycle cycle,bool reopen){
         reopened=reopen;
         if(accessUntil>=0 && (starts==0||clock.ElapsedMilliseconds<accessUntil)){
             if(starts==0)cycle.Running();
@@ -87,9 +99,9 @@ namespace ShiftLab {
     readonly StubManager PluginManager=new StubManager(),sender=new StubManager(),prefs=new StubManager();
     bool gameRunning=false;
     void CloseMonitor(){}
-    void Start(IntPtr window,Options o,bool keys,int threshold,string switchCause=null,long pressed=-1,object requested=null,bool modeSwitch=false){
+    void Start(IntPtr window,Options o,bool keys,int threshold,string switchCause=null,long pressed=-1,object requested=null){
         Busy=true;readOnly=false;
-        Run(window,o,keys,threshold,pressed,requested,switchCause,modeSwitch);
+        Run(window,o,keys,threshold,pressed,requested,switchCause);
     }
     static void SwitchTests(Action<bool,string> test){
         GameHandoff.Offer(null);
@@ -144,7 +156,7 @@ namespace ShiftLab {
             var h=new Host();
             h.RegisterActions();h.Listen();h.readOnly=!active;
             h.lastSample=new Snap{sample=new Sample{gear=4,phase=0}};
-            h.modeReleaseConfirmed=true;
+            h.modeReleaseConfirmed=true;h.claimed=active?1:0;
             h.selectPattern=id=>{
 
                 h.settings=new Setup{o=new Options{layout=id,mode=2,gain=id==Layout.Seq?14:28}};
@@ -161,9 +173,9 @@ namespace ShiftLab {
             test(a.settings.o.layout==i&&a.starts==0&&a.settings.o.gain==28,"restore previous H while off "+i);
             var b=Make(i,true);b.favorites=a.favorites;
             Select(b);
-            test(b.generation==1&&b.starts==1&&b.reopened&&b.assist==1&&b.settings.o.layout==Layout.Seq&&b.settings.o.gain==14,"active from seated gear to guided sequential "+i);
+            test(b.generation==0&&b.starts==1&&b.reopened&&b.assist==1&&b.settings.o.layout==Layout.Seq&&b.settings.o.gain==14,"active from seated gear to guided sequential "+i);
             b.reopened=false;b.clock.ElapsedMilliseconds+=600;Select(b);
-            test(b.generation==2&&b.starts==2&&b.reopened&&b.assist==1&&b.settings.o.layout==i,"active return guided H "+i);
+            test(b.generation==0&&b.starts==2&&b.reopened&&b.assist==1&&b.settings.o.layout==i,"active return guided H "+i);
         }
         foreach(var start in Layout.Menu)foreach(var end in Layout.Menu)foreach(bool active in new[]{false,true}){
             int src=Array.IndexOf(Layout.All,start),dst=Array.IndexOf(Layout.All,end);
@@ -201,7 +213,7 @@ namespace ShiftLab {
             h.actions["ShiftLab.ToggleSequential"]();
             var first=h.pendingPreview;
             test(first.target==Layout.SixR&&h.generation==0&&h.starts==0&&h.settings.o.layout==Layout.SixR&&h.readOnly!=active,"hidden alias only previews "+active);
-            h.clock.ElapsedMilliseconds+=750;
+            h.clock.ElapsedMilliseconds+=Favorites.Pause/2;
             test(h.RemainingWidth()==26&&h.Describe(h.captured).layout==Layout.SixR,"half countdown on current layout");
             h.CommitSelection(first);
             test(h.pendingPreview==first&&h.generation==0,"no apply before deadline");
@@ -211,9 +223,9 @@ namespace ShiftLab {
             h.actions[action]();
             var second=h.pendingPreview;
             test(second.target==Layout.SixR&&h.RemainingWidth()==52,"cycle back resets countdown");
-            h.clock.ElapsedMilliseconds+=750;h.CommitSelection(first);
+            h.clock.ElapsedMilliseconds+=Favorites.Pause/2;h.CommitSelection(first);
             test(h.pendingPreview==second&&h.generation==0,"obsolete preview ignored");
-            h.clock.ElapsedMilliseconds+=750;h.CommitSelection(second);
+            h.clock.ElapsedMilliseconds+=Favorites.Pause/2;h.CommitSelection(second);
             test(h.pendingPreview==null&&h.starts==0&&h.generation==0&&h.readOnly!=active&&h.settings.o.layout==Layout.SixR,"unchanged favourite does not stop or restart "+active);
             foreach(int mask in new[]{0,1<<Layout.Seq}){
                 h.favorites=mask;h.actions[action]();
@@ -243,6 +255,16 @@ namespace ShiftLab {
             single.clock.ElapsedMilliseconds+=Favorites.Pause;single.CommitSelection(preview);
             test(single.starts==0&&single.generation==0&&single.settings.o.layout==Layout.Seq,"first press expires without applying");
         }
+        var timed=Make(Layout.SixR,false);
+        timed.actions[action]();timed.clock.ElapsedMilliseconds+=1500;
+        timed.actions[action]();
+        var finalPreview=timed.pendingPreview;
+        timed.clock.ElapsedMilliseconds+=1999;
+        timed.CommitSelection(finalPreview);
+        test(timed.pendingPreview==finalPreview&&timed.settings.o.layout==Layout.SixR,"favourite timer restarts and holds at 1999 ms");
+        timed.clock.ElapsedMilliseconds++;
+        timed.CommitSelection(finalPreview);
+        test(timed.pendingPreview==null&&timed.settings.o.layout==Layout.Seq&&timed.starts==0,"favourite commits after two seconds with forces still off");
         var multi=Make(Layout.FourR,false);
         multi.favorites=Favorites.Defaults|(1<<Layout.LeftFive);
         foreach(int id in new[]{Layout.FourR,Layout.SixR,Layout.LeftFive,Layout.Seq,Layout.SixR}){
@@ -259,7 +281,7 @@ namespace ShiftLab {
             h.resetNeeded=reason=="fault";h.autoPending=reason=="recovery";
             h.visibilityBusy=reason=="visibility";h.ended=reason=="shutdown";
             if(reason=="guide")h.lastSample.sample.phase=1;
-            if(reason=="claim")h.claimed=1;
+            if(reason=="claim")h.claimed=0;
             if(reason=="pending")h.queued=new Request();
             Select(h);
             test(h.starts==0&&h.settings.o.layout==0&&!h.changingMode,"blocked toggle "+reason);
@@ -268,7 +290,7 @@ namespace ShiftLab {
         ui.defer=true;
         foreach(var reason in new[]{"DisableForces","ToggleForces","expired","settings","overlap","end"}){
             var h=Make(0,true);Select(h);
-            test(h.cancel&&h.changingMode&&h.starts==0,"stop precedes mode selection "+reason);
+            test(!h.connected&&!h.cancel&&h.changingMode&&h.starts==0,"stop precedes mode selection "+reason);
             if(reason=="expired")h.clock.ElapsedMilliseconds+=501;
             else if(reason=="settings")h.settings=new Setup();
             else if(reason=="overlap")Select(h);
@@ -309,12 +331,20 @@ namespace ShiftLab {
         late.waitHook=()=>late.clock.ElapsedMilliseconds+=31000;
         late.Run(new IntPtr(1),late.settings.o,false,16);
         test(late.starts==1&&late.claimed==0,"no delayed restart on waking past deadline");
+        var disabledHost=new Host{Suspended=true};disabledHost.RegisterActions();disabledHost.Listen();
+        foreach(var cmd in new[]{"AutoCentreAndEngage","ToggleForces","DisableForces","ToggleFavorites","ToggleSequential"})
+            disabledHost.actions["ShiftLab."+cmd]();
+        test(disabledHost.starts==0&&disabledHost.queued==null&&disabledHost.pendingPreview==null&&disabledHost.captured==null&&!disabledHost.cancel,
+             "all mapped controls including the legacy binding ignored while disabled");
         SwitchTests(test);
         ModeTests(test);
         OverlayTests(test);
         var busy=new Host();busy.RegisterActions();busy.interruptions=10;busy.readOnly=false;
         busy.Run(new IntPtr(1),busy.settings.o,false,16);
         test(busy.starts==4&&!busy.resetNeeded&&!busy.autoPending&&busy.claimed==0,"repeated interruptions disarm after three retries");
+        var port=new Host{interruptions=8,readOnly=false,portWaiting=true};
+        port.Run(new IntPtr(1),port.settings.o,false,16);
+        test(port.starts==4&&port.status.Contains("AB9 port busy")&&!port.portWaiting&&!port.autoPending&&port.claimed==0,"busy port shares bounded retries and leaves forces off");
         var sim=new Host();sim.RegisterActions();
         sim.settings.o.mode=2;sim.interruptions=2;sim.readOnly=false;
         sim.Run(new IntPtr(1),sim.settings.o,false,16);

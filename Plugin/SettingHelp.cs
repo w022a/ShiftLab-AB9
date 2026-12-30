@@ -13,7 +13,7 @@ namespace ShiftLab {
         "After a gear seats, the opposite entrances favour diagonal shifts. Rest near the centre of neutral to restore symmetrical entrances. Reverse stays unchanged."
     };
     internal static readonly Dictionary<string,string> Copy=new Dictionary<string,string>{
-        {"layout","Star layouts to cycle with Toggle Favorites. Choose two to five. Save the profile to remember your stars. Press once to see the current layout, then again to cycle. Pause for 1.5 seconds to apply the preview. On 7+R, push right through the wall in neutral for seventh or reverse. Both remain available at any speed. 4+R, 5+R, 6+R, R+4, R+5 and R+6 support reverse speed lockout. An active pattern change restarts centring. Sequential mode uses push and pull strokes."},
+        {"layout","Star layouts to cycle with Toggle Favorites. Choose two to five. Save the profile to remember your stars. Press once to see the current layout, then again to cycle. Pause for 2 seconds to apply the preview. On 7+R, push right through the wall in neutral for seventh or reverse. Both remain available at any speed. 4+R, 5+R, 6+R, R+4, R+5 and R+6 support reverse speed lockout. An active pattern change restarts centring. Sequential mode uses push and pull strokes."},
         {"gain","Scales the H-pattern forces together. Start at 5% and increase gradually. Changes apply while driving."},
         {"seqGain","Scales the sequential forces together. Start low and check both directions before increasing."},
         {"pollMs","Delay between active input and force updates. Shorter delays can improve response. Longer delays reduce calls and may improve frame pacing, but very brief movements may be missed. There is usually no reason to change the default."},

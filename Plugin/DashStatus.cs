@@ -64,7 +64,7 @@ namespace ShiftLab {
             var ui=Application.Current?.Dispatcher;
             if(ended||ui==null||ui.HasShutdownStarted)return;
             ui.BeginInvoke(DispatcherPriority.Background,new Action(()=>{
-                if(ended||observation.preview!=null&&observation.preview!=System.Threading.Volatile.Read(ref pendingPreview))return;
+                if(ended||Suspended||observation.preview!=null&&observation.preview!=System.Threading.Volatile.Read(ref pendingPreview))return;
                 try{
                     watching=observation;
                     hideAt=0;

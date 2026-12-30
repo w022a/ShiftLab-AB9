@@ -11,6 +11,20 @@ namespace ShiftLab {
  // AB9 USB CDC. All configuration runs synchronously during exclusive acquisition,
  // before any DirectInput effect is created. Never called from a live force tick.
  internal static class BaseSetup {
+    internal sealed class PortBusy : IOException {
+        internal PortBusy(string port,Exception cause):base("AB9 configuration port "+port+
+            " busy or access denied. Check Pit House, Cockpit and SimHub serial plugins.",cause){}
+    }
+    // This classifier is only used by Open. Never repeat a transaction after a write.
+    internal static bool Contention(Exception ex){
+        return ex is UnauthorizedAccessException ||
+            (ex is IOException && (ex.HResult==unchecked((int)0x80070020)||
+             ex.HResult==unchecked((int)0x80070005)));
+    }
+    internal static void Open(string name,Action open){
+        try{open();}
+        catch(Exception ex) when(Contention(ex)){throw new PortBusy(name,ex);}
+    }
     const byte Torque=0xa9, Flight=0x5d, Feedback=0x85, Intensity=0xae, Game=0x99;
     static readonly byte[] resistance={0xaf,0xb0,0xb1,0xb2};
     internal interface Link {
@@ -97,17 +111,90 @@ namespace ShiftLab {
         }
         return $"AB9 {version} • base effects verified zero ({changes.Count} cleared) • torque {torque}% intensity {intensity}% game {game}%";
     }
+    internal interface Port : Link,IDisposable {
+        string Name {get;}
+        bool Connected {get;}
+    }
+    // One lease per plugin instance. No timer, polling or protocol traffic at idle.
+    internal sealed class Session : IDisposable {
+        readonly object gate=new object();
+        readonly Func<string> discover;
+        readonly Func<string,Port> open;
+        readonly Action<string> log;
+        internal volatile string Status="COM pending";
+        Port current;
+        bool ended;
+        internal bool Disposed{get{lock(gate)return ended;}}
+        internal volatile bool CloseFailed;
+        internal Session(Func<string> detect,Func<string,Port> connect,Action<string> write){
+            discover=detect;open=connect;log=write;
+        }
+        void Release(){
+            var port=current;current=null;Status="COM unreserved";
+            if(port==null)return;
+            string name=port.Name;
+            try{port.Dispose();log("AB9 "+name+" • reservation released");}
+            catch(Exception ex){CloseFailed=true;log("AB9 "+name+" • close failed • "+ex.Message);}
+        }
+        public void Dispose(){lock(gate){ended=true;Release();}}
+        internal void Reserve(){
+            try{Use(null);}
+            catch(OperationCanceledException){}
+            catch(Exception ex){log("AB9 reservation unavailable • "+ex.Message);}
+        }
+        internal string Prepare(Func<bool> cancelled)=>Use(cancelled);
+        string Use(Func<bool> cancelled){
+            lock(gate){
+                if(ended||cancelled?.Invoke()==true)throw new OperationCanceledException();
+                var elapsed=Stopwatch.StartNew();
+                string stage="discover",name="configuration port";
+                try{
+                    name=discover();
+                    if(current!=null&&(!current.Connected||current.Name!=name))Release();
+                    if(current==null){
+                        stage="open";
+                        current=open(name);
+                        Status=name+" reserved";
+                        log($"AB9 {name} • reserved for plugin session");
+                    }
+                    if(cancelled==null)return name;
+                    stage="configure";
+                    var result=Apply(current,cancelled);
+                    log($"AB9 {name} • configuration verified on reserved port in {elapsed.ElapsedMilliseconds} ms");
+                    return result;
+                }catch(Exception ex){
+                    var cause=ex.GetBaseException();
+                    log($"AB9 {name} • {stage} failed after {elapsed.ElapsedMilliseconds} ms • {cause.GetType().Name} 0x{cause.HResult:X8} • {cause.Message}");
+                    // Never replay a failed transaction. A later explicit start must verify afresh.
+                    Release();
+                    if(ex is PortBusy)Status=name+" busy";
+                    throw;
+                }
+            }
+        }
+    }
 #if !OFFLINE_TEST
-    sealed class Serial : Link {
-        internal SerialPort port;
+    sealed class Serial : Port {
+        readonly SerialPort port;
+        internal Serial(string name){
+            port=new SerialPort(name,115200){ReadTimeout=180,WriteTimeout=250};
+            try{Open(name,port.Open);}catch{port.Dispose();throw;}
+        }
+        public string Name=>port.PortName;
+        public bool Connected=>port.IsOpen;
+        public void Dispose()=>port.Dispose();
         public void Send(byte[] bytes){port.DiscardInBuffer();port.Write(bytes,0,bytes.Length);}
         public int Next(){return port.ReadByte();}
     }
-    internal static string Prepare(Func<bool> cancelled){
+    [System.Runtime.InteropServices.DllImport("cfgmgr32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode,ExactSpelling=true)]
+    static extern uint CM_Locate_DevNodeW(out uint node,string instance,uint flags);
+    static string Discover(){
         var ports=new HashSet<string>(SerialPort.GetPortNames(),StringComparer.OrdinalIgnoreCase);
         string match=null;
         using(var usb=Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\USB\VID_346E&PID_1000&MI_00")){
             if(usb!=null)foreach(var name in usb.GetSubKeyNames()){
+                // A remembered but unplugged AB9 can have a reassigned COM number.
+                if(CM_Locate_DevNodeW(out _,@"USB\VID_346E&PID_1000&MI_00\"+name,0)!=0)continue;
                 using(var key=usb.OpenSubKey(name))
                 using(var p=key?.OpenSubKey("Device Parameters")){
                     var candidate=p?.GetValue("PortName") as string;
@@ -119,11 +206,9 @@ namespace ShiftLab {
             }
         }
         if(match==null)throw new InvalidOperationException("AB9 configuration port unavailable");
-        using(var port=new SerialPort(match,115200){ReadTimeout=180,WriteTimeout=250}){
-            port.Open();
-            return Apply(new Serial{port=port},cancelled);
-        }
+        return match;
     }
+    internal static Session NewSession()=>new Session(Discover,name=>new Serial(name),DriverEvents.Record);
 #endif
  }
 }

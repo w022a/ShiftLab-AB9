@@ -53,6 +53,7 @@ struct Startup {
  int gain(long long now,int master) const{
    return std::min(master,phase&&now-progress>650?3:2);
  }
+ static long long allowedTravel(long long us){return 900+55*us/1000;}
  int sample(int x,int y,long long now,int tolerance,long long positionUs=-1,bool supportReady=true){
    if(!phase)return 0;
    if(now-began>12000)return -1;
@@ -65,7 +66,7 @@ struct Startup {
    const auto dtUs=positionUs-watchUs;
    if(dtUs<0)return -2;
    int movement=std::max(std::abs(x-watchX),std::abs(y-watchY));
-   if(1000LL*(movement-900)>55*dtUs)return -3;
+   if(movement>allowedTravel(dtUs))return -3;
    if(dtUs>=50000){watchX=x;watchY=y;watchUs=positionUs;}
    int dy=std::abs(y-32767),dx=std::abs(x-goal);
    if(phase==1 && std::abs(x-origin)>3800)return deviate("lateral drift during withdrawal");

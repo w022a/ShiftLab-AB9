@@ -2,7 +2,8 @@ using System;
 using System.Threading;
 namespace ShiftLab {
  public sealed partial class Host {
-    void Run(IntPtr hwnd,Options o,bool keys,int threshold,long pressed=-1,object requested=null,string switchCause=null,bool modeSwitch=false){
+    volatile bool portWaiting;
+    void Run(IntPtr hwnd,Options o,bool keys,int threshold,long pressed=-1,object requested=null,string switchCause=null){
         var cycle=new RecoveryCycle();
         if(switchCause!=null){
             cycle.Running();cycle.Next(clock.ElapsedMilliseconds);cycle.cause=switchCause;
@@ -13,16 +14,16 @@ namespace ShiftLab {
         try{
             for(;;){
                 cycle.retry=cycle.busyAcquire=false;
-                // An active layout swap reuses the same AB9 and its rest check
-                // without consuming a recovery attempt or bypassing button expiry.
-                RunOnce(hwnd,o,keys,threshold,pressed,requested,cycle,modeSwitch||cycle.count>0);
+                // RunOnce retains the worker across layout changes. The next full
+                // recovery uses the last committed layout and its gain ceiling.
+                RunOnce(hwnd,ref o,ref keys,threshold,pressed,requested,cycle,cycle.count>0);
                 if(!cycle.retry)return;
                 // A refused Acquire on the pinned AB9 started no effects. It consumes
                 // time, but does not spend another guided restart reservation.
                 if(!cycle.busyAcquire&&!cycle.Reserve(clock.ElapsedMilliseconds)){
                     // RunOnce already confirmed release. Stop force retries and
                     // leave the input-only watcher free to reconnect.
-                    status="Repeated interruptions • returning to monitoring with forces off.";
+                    status=portWaiting?"AB9 port busy • forces off. Check Pit House, Cockpit and SimHub serial plugins.":"Repeated interruptions • returning to monitoring with forces off.";
                     interruption+=" • retry limit reached, forces off";
                     lastFault=interruption+" • "+status;
                     DriverEvents.Record(lastFault);
@@ -31,9 +32,9 @@ namespace ShiftLab {
                 autoPending=true;
                 int delay=cycle.Next(clock.ElapsedMilliseconds);
                 long until=Math.Min(cycle.Deadline,clock.ElapsedMilliseconds+delay);
-                DriverEvents.Record("recovery probe "+cycle.count+" • "+(cycle.busyAcquire?"access busy":"guided retry")+" • "+Math.Max(0,until-clock.ElapsedMilliseconds)+" ms");
+                DriverEvents.Record("recovery probe "+cycle.count+" • "+(portWaiting?"AB9 port busy":cycle.busyAcquire?"access busy":"guided retry")+" • "+Math.Max(0,until-clock.ElapsedMilliseconds)+" ms");
                 while(clock.ElapsedMilliseconds<until&&!Cancelled()){
-                    status=$"AUTO RECOVERY • attempt {cycle.count} in {Math.Max(0,until-clock.ElapsedMilliseconds)/1000.0:0.0}s • lever may move • Toggle or STOP cancels";
+                    status=(portWaiting?"AB9 configuration port busy":"AUTO RECOVERY")+$" • attempt {cycle.count} in {Math.Max(0,until-clock.ElapsedMilliseconds)/1000.0:0.0}s • lever may move • Toggle or STOP cancels";
                     WaitForRetry();
                 }
                 if(Cancelled()){
@@ -58,7 +59,7 @@ namespace ShiftLab {
                 releasedKeys=false;
                 status="AUTO RECOVERY • reopening original AB9 for guided centring";
             }
-        }finally{autoPending=false;}
+        }finally{portWaiting=autoPending=false;}
     }
  }
 }

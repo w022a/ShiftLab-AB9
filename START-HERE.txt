@@ -1,0 +1,25 @@
+ShiftLab AB9 1.36 | Community release | SimHub x86
+
+INSTALL
+1. Stop forces, close the game and quit SimHub, including its tray icon.
+2. Back up your current ShiftLab installation and settings. Keep your previous version for rollback.
+3. Extract the ZIP. Copy everything INSIDE Install-x86 into the folder
+   containing SimHubWPF.exe. Merge folders and replace matching files.
+4. Start SimHub before MOZA Pit House. Enable ShiftLab AB9 in SimHub
+   if prompted. Leave Licences and this guide outside the SimHub folder.
+
+FIRST USE
+The lever can move suddenly. Secure the base, keep the travel clear and
+keep the power switch accessible. Begin with 5% overall force.
+ShiftLab starts enabled and tries to reserve the detected AB9 port.
+Starting forces is a separate action.
+
+SWITCH APPLICATIONS
+Stop Forces keeps the port reserved. Click the top-left ShiftLab logo
+to release the AB9. If prompted, close the game and try again.
+Wait for the grey logo and disabled message before opening another app.
+Disabled persists across restarts and applies to all profiles.
+Close the other app, then click the logo to reconnect with forces off.
+
+Setup video  https://youtu.be/Uyb9QfIHj5o
+Project and community downloads  https://github.com/w022a/ShiftLab-AB9

@@ -118,7 +118,7 @@ namespace ShiftLab {
         var t=telemetry;
         string game=t==null?"Waiting for telemetry":!t.Fresh(clock.Elapsed.Ticks)?t.reason??"Telemetry stale":
             $"{t.speed:0} km/h   •   {t.rpm:0} rpm   •   clutch {t.clutch:0}%";
-        return line+"\n"+deviceVisibility+game+(prefs.Error.Length==0?"":"\n"+prefs.Error);
+        return line+"\n"+deviceVisibility+configurationPort.Status+" • "+game+(prefs.Error.Length==0?"":"\n"+prefs.Error);
     }
  }
 }

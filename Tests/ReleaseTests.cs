@@ -24,9 +24,14 @@ static class ReleaseTests {
             var tag=Check(data);
             test(tag=="v0.75"&&ReleaseCheck.Link(tag)=="https://github.com/w022a/ShiftLab-AB9/releases/tag/v0.75","new stable release and exact GitHub destination");
             test(Check(null,null,false)==tag&&calls==1,"cache reused across page openings");
-            test(Check(null,new Version(0,75),false)==null&&calls==1,"updated installation ignores cached notice");
-            File.SetLastWriteTimeUtc(file,DateTime.UtcNow.AddHours(-25));
-            test(Check(null,null,false)==null&&Check(data,null,false)==null&&calls==2,"expired cache, silent timeout and retry limit");
+            test(Check(data,new Version(0,75),false)==null&&calls==2&&File.ReadAllText(file)==tag,"upgrade refreshes and stores current stable tag");
+            test(Check(data,null,false)==tag&&calls==3,"downgrade within cache window refreshes");
+            File.SetLastWriteTimeUtc(file+".version",DateTime.UtcNow.AddHours(-7));
+            test(Check(null,null,false)==tag&&Check(data,null,false)==tag&&calls==4,"timeout keeps stable notice and backs off");
+            File.SetLastWriteTimeUtc(file+".version",DateTime.UtcNow.AddMinutes(-16));
+            test(Check(data,null,false)==tag&&calls==5,"failed lookup retries after 15 minutes");
+            File.WriteAllText(file,"");File.Delete(file+".version");
+            test(Check(data,null,false)==tag&&calls==6,"empty legacy cache refreshed");
             test(Check(data.Replace("75","74"))==null&&Check(data.Replace("75","69"))==null,"current and older releases hidden");
             test(Check(data.Replace("75","100"))=="v0.100","numeric release comparison");
             test(Check(data.Replace("false","true"))==null&&Check(data.Replace("75","75-rc"))==null,"unpublished and preview releases ignored");

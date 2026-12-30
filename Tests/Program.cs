@@ -74,9 +74,9 @@ class Program {
     Test(approved.Deadline==30100&&approved.count==1&&approved.Remaining(101)==2,"guide acceptance keeps retry deadline and reservations");
     Test(!RecoveryCycle.Eligible(true,approved.active,0,true,false,false)&&!RecoveryCycle.Eligible(true,approved.active,3,false,false,false)&&!RecoveryCycle.Eligible(true,approved.active,3,true,true,false),"mechanical fault, uncertain stop and user cancel suppress restart");
     cycle.Running();Test(cycle.Next(20000)==1000&&cycle.interrupted==20000,"reset backoff after successful guide");
-    for(int i=0;i<32;i++)for(int kind=0;kind<=5;kind++){
+    for(int i=0;i<32;i++)for(int kind=0;kind<=6;kind++){
         bool actual=RecoveryCycle.Eligible((i&1)!=0,(i&2)!=0,kind,(i&4)!=0,(i&8)!=0,(i&16)!=0);
-        if(actual!=((i==7&&(kind==1||kind==3||kind==4))||((i==5||i==7)&&kind==RecoveryCycle.NearTarget)))throw new Exception("recovery eligibility mismatch");
+        if(actual!=((i==7&&(kind==1||kind==3||kind==4||kind==RecoveryCycle.PortBusy))||((i==5||i==7)&&kind==RecoveryCycle.NearTarget)))throw new Exception("recovery eligibility mismatch");
     }
     Test(RecoveryCycle.MonitorOnly(true,false,true,false)&&!RecoveryCycle.MonitorOnly(true,false,false,false)&&
         !RecoveryCycle.MonitorOnly(true,false,true,true)&&!RecoveryCycle.MonitorOnly(false,false,true,false),

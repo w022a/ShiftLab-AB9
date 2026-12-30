@@ -7,7 +7,7 @@ namespace ShiftLab {
  internal static class Favorites {
     internal const string Key="favoriteLayouts";
     internal const int Defaults=(1<<Layout.SixR)|(1<<Layout.Seq);
-    internal const int Pause=1500;
+    internal const int Pause=2000;
     internal const int Limit=5;
     internal static int Read(Preferences p)=>LimitMask(p.Get(Key,Defaults,0,(1<<(Layout.Classic+1))-1));
     internal static int Bit(int index)=>1<<Array.IndexOf(Layout.All,Layout.Menu[index]);

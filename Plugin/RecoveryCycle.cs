@@ -2,7 +2,7 @@ namespace ShiftLab {
  // A new object per manually started session. Never persisted across restarts.
  internal sealed class RecoveryCycle {
     internal bool active, retry,nearRetry;
-    internal const int NearTarget=5;
+    internal const int NearTarget=5,PortBusy=6;
     internal bool AllowGuide(int kind,int release){
         return kind==NearTarget && release==4 && !nearRetry;
     }
@@ -32,7 +32,7 @@ namespace ShiftLab {
         active=true;nearRetry=false;count=0;interrupted=-1;busyAcquire=false;
     }
     internal static bool Eligible(bool enabled,bool active,int kind,bool released,bool stop,bool fault){
-        return enabled&&(kind==NearTarget||(active&&(kind==1||kind==3||kind==4)))&&released&&!stop&&!fault;
+        return enabled&&(kind==NearTarget||(active&&(kind==1||kind==3||kind==4||kind==PortBusy)))&&released&&!stop&&!fault;
     }
     // Only guided restart depends on retry kind. A released native fault can
     // return to the ordinary input-only probe even when no restart is eligible.

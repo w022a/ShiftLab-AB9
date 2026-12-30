@@ -53,7 +53,8 @@ namespace ShiftLab {
     volatile string deviceVisibility="", baseStatus="";
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int PrepareBase();
     [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern int SlResume(IntPtr window,ref Options config,int remainingMs,PrepareBase prepare);
-    [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern int SlReopen(IntPtr window,ref Options config,PrepareBase prepare);
+    [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern int SlPauseLayout();
+    [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern int SlChangeLayout(ref Options config);
     [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern int SlRetryKind();
     volatile string interruption="";
     volatile bool autoPending;
@@ -158,8 +159,9 @@ namespace ShiftLab {
     static int claimed;
     volatile string guideNotice="";
     string Diagnostic(){
+        if(powerOff)return "ShiftLab disabled";
         string notice=clock.ElapsedMilliseconds<Interlocked.Read(ref noticeUntil)?buttonNotice+"\n":"";
-        return notice+guideNotice+SessionStatus()+"\nKeyboard targets • "+keyTargets.Summary+"\nDirectInput • "+(connected?deviceVisibility:"")+visibilityText+(baseStatus==""?"":"\nLast preparation • "+baseStatus)+(interruption==""?"":"\nLast interruption • "+interruption);
+        return notice+guideNotice+SessionStatus()+"\nKeyboard targets • "+keyTargets.Summary+"\nDirectInput • "+(connected?deviceVisibility:"")+visibilityText+" • "+configurationPort.Status+(baseStatus==""?"":"\nLast preparation • "+baseStatus)+(interruption==""?"":"\nLast interruption • "+interruption);
     }
     string SessionStatus(){
         if(recovering)return "Ownership lost • stop unconfirmed. Cut power if forces persist.\n"+status;
@@ -167,18 +169,22 @@ namespace ShiftLab {
         return status;
     }
     volatile bool readOnly;
+    BaseSetup.Session configurationPort=BaseSetup.NewSession();
     public void Init(PluginManager pluginManager){
         PluginManager=pluginManager;
+        powerOff=prefs.Disabled;
+        monitorWanted=!powerOff;
         BeginInstance();
         favorites=Favorites.Read(prefs);
         RegisterActions();
         try{RegisterDisplay();}catch(Exception e){LogDisplayError(e);}
-        ScheduleStartup();
+        if(!powerOff)ConnectDevice();
+        else DriverEvents.Record("ShiftLab disabled • startup skipped");
         Application.Current?.Dispatcher.BeginInvoke(new Action(InstallWatcher));
     }
     public void End(PluginManager pluginManager){
         try{EndInstance();}
-        finally{EndDisplay();startupTimer?.Dispose();FinishWindows();}
+        finally{configurationPort.Dispose();EndDisplay();startupTimer?.Dispose();FinishWindows();}
     }
     void MarkStoppedLocked(){
         CancelPreview();Interlocked.Increment(ref generation);cancel=true;
@@ -200,72 +206,85 @@ namespace ShiftLab {
         Interlocked.Increment(ref updates);
         telemetry=Feed.Get(pluginManager,ref data,clock.Elapsed.Ticks);
     }
-    volatile bool modeReleaseConfirmed;
-    void Start(IntPtr hwnd,Options o,bool keys,int threshold,string switchCause=null,long pressed=-1,object requested=null,bool modeSwitch=false){
-        if(worker!=null&&worker.IsAlive)return;
+
+    void Start(IntPtr hwnd,Options o,bool keys,int threshold,string switchCause=null,long pressed=-1,object requested=null){
+        if(Suspended||worker!=null&&worker.IsAlive)return;
         if(visibilityUnsafe||visibilityBusy||ended||blocked||recovering)return;
         readOnly=o.mode==0&&!keys;
         if(Interlocked.CompareExchange(ref claimed,1,0)!=0){status="Another session is open or release is uncertain.";return;}
         if(!readOnly)guideNotice="";stalled=false;releasedKeys=false;cancel=false;
         status="Opening the only attached AB9…";
         worker=new Thread(()=>{
-            Run(hwnd,o,keys,threshold,pressed,requested,switchCause,modeSwitch);
+            Run(hwnd,o,keys,threshold,pressed,requested,switchCause);
             if(o.mode==0)FinishMonitor(hwnd);
         }){IsBackground=true,Name="ShiftLab • DirectInput"};
         try{worker.Start();}catch{Interlocked.Exchange(ref claimed,0);throw;}
     }
     void WaitForRetry(){Thread.Sleep(40);}
-    void RunOnce(IntPtr hwnd,Options o,bool keys,int threshold,long pressed,object requested,RecoveryCycle cycle,bool reopen){
-        modeReleaseConfirmed=false;
+    void RunOnce(IntPtr hwnd,ref Options recoveryOptions,ref bool recoveryKeys,int threshold,long pressed,object requested,RecoveryCycle cycle,bool reopen){
+
+        var o=recoveryOptions;bool keys=recoveryKeys;
         cleanRelease=false;
         bool automatic=cycle.count>0;
-        bool nativeFailure=false;
-        var router=new BonusGearKeyboardRouter(new BonusAzomKeySink(sender,o.layout)){ReverseSpeedThresholdKph=threshold};
-        router.Map=settings?.bindings??new KeyMap();
-        var route=new KeySession(router);
-        lastSample=null;
+        bool nativeFailure=false,portBusy=false;
+        BonusGearKeyboardRouter router=null;
+        Timer timeout=null;
+        void StopWatch(){
+            Interlocked.Exchange(ref heartbeat,0);
+            if(timeout!=null){using(var wait=new ManualResetEvent(false)){if(timeout.Dispose(wait))wait.WaitOne();}}
+            timeout=null;
+        }
         string finish="Stopped",last="";
         bool close=false,ok=true;
-
-        Timer timeout=null;
         try{
-            if(IntPtr.Size!=4||SlAbi()!=201)throw new InvalidOperationException("Requires 32-bit SimHub and the matching ShiftLabNative DLL.");
+          for(;;){
+            router=new BonusGearKeyboardRouter(new BonusAzomKeySink(sender,o.layout)){ReverseSpeedThresholdKph=threshold};
+            router.Map=settings?.bindings??new KeyMap();
+            var route=new KeySession(router);
+            lastSample=null;
+            if(IntPtr.Size!=4||SlAbi()!=203)throw new InvalidOperationException("Requires 32-bit SimHub and the matching ShiftLabNative DLL.");
             if(cancel||blocked||ended)return;
             close=true;
-            DriverEvents.Record(readOnly?"opening monitor":"opening exclusive");
+            DriverEvents.Record(reopen&&!automatic?"layout • retaining exclusive access":readOnly?"opening monitor":"opening exclusive");
             string prepError=null;
             PrepareBase prepare=()=>{
                 try{
                     baseStatus="Checking AB9";
-                    baseStatus=BaseSetup.Prepare(()=>cancel||blocked||ended);
+                    baseStatus=configurationPort.Prepare(()=>cancel||blocked||ended);
                     DriverEvents.Record(baseStatus);
                     return cancel||blocked||ended?0:1;
                 }catch(Exception ex){
                     prepError=baseStatus="AB9 setup • "+ex.Message;
-                    return 0;
+                    portBusy=ex is BaseSetup.PortBusy&&o.mode==2&&o.assist!=0&&
+                        !cancel&&!blocked&&!ended&&!stalled&&settings!=null&&
+                        (pressed<0||(clock.ElapsedMilliseconds-pressed<=500&&settings==requested));
+                    return portBusy?-1:0;
                 }
             };
             int budget=automatic?(int)Math.Max(0,cycle.Deadline-clock.ElapsedMilliseconds):0;
             if(automatic&&budget==0){close=false;finish="Recovery window elapsed";return;}
             int opened=automatic?SlResume(hwnd,ref o,budget,prepare):
-                reopen?SlReopen(hwnd,ref o,prepare):SlOpen(hwnd,ref o,prepare);
+                reopen?SlChangeLayout(ref o):SlOpen(hwnd,ref o,prepare);
             if(opened!=1){
-                nativeFailure=prepError==null;
+                nativeFailure=prepError==null||portBusy;
                 throw new InvalidOperationException(prepError??Error());
             }
             if(cancel||ended||(automatic&&(settings==null)))return;
             bool hidden=SlHidden()==1;
             visibilityState=hidden?11:10;
             deviceVisibility=hidden?"Hidden AB9 open • ":"Visible AB9 open • ";
-            DriverEvents.Record(readOnly?"monitor acquired":"exclusive acquired");
+            DriverEvents.Record(reopen&&!automatic?"layout • effects prepared":readOnly?"monitor acquired":"exclusive acquired");
+            if(readOnly)configurationPort.Reserve(); // also covers a base plugged in after Init
             if(pressed>=0){
                 long age=clock.ElapsedMilliseconds-pressed;
                 DriverEvents.Record("button acquired after "+age+" ms");
                 if(age>500||settings!=requested||cancel||ended||blocked){Reject("Expired, cancelled or settings changed before guide");return;}
             }
             if(o.mode==2&&o.assist!=0)cycle.GuideAccepted();
-            if(reopen&&!automatic)DriverEvents.Record("mode switch • waiting for 500 ms of stable lever position");
-            bool settlingMode=reopen&&!automatic;
+            string guideSource=automatic?"recovery":reopen?"mode switch":"startup";
+            bool settlingMode=o.mode==2&&o.assist!=0;
+            if(settlingMode)DriverEvents.Record(guideSource+" • waiting for 500 ms of stable lever position");
+            portWaiting=false;
             if(pressed>=0)transferring=false;
             if(keys)router.Enable();
             connected=true;
@@ -286,7 +305,7 @@ namespace ShiftLab {
             int observedExit=Volatile.Read(ref exitEpoch);
             bool reverseRequested=reverseDemand;int peak=0,latched=0;bool wasGrinding=false;int hits=0;
             bool awaitingRest=automatic;
-            while(!cancel&&!blocked&&!ended){
+            while(!cancel&&!blocked&&!ended&&pendingLayout==null){
                 if(awaitingRest&&clock.ElapsedMilliseconds>=cycle.Deadline){
                     interruption=cycle.cause+" • recovery timed out before centring, monitoring only";
                     DriverEvents.Record(interruption);break;
@@ -356,7 +375,7 @@ namespace ShiftLab {
                 if(s.phase!=4)awaitingRest=false;
                 if(settlingMode&&s.phase!=4){
                     settlingMode=false;
-                    DriverEvents.Record("mode switch • lever settled, starting guide");
+                    DriverEvents.Record(guideSource+" • lever settled, starting guide");
                 }
                 if(!readOnly&&s.phase==0){
                     if(automatic){
@@ -394,7 +413,7 @@ namespace ShiftLab {
                     nextMap=ms+50;
                 }
                 if(ms>=next){
-                    string mode=s.phase==4?(automatic?"RECOVERY • waiting for still lever":"MODE SWITCH • waiting for still lever"):s.phase==1?"GUIDE • withdrawing":s.phase==2?"GUIDE • lateral":s.phase==3?"SETTLING":
+                    string mode=s.phase==4?(guideSource.ToUpperInvariant()+" • waiting for still lever"):s.phase==1?"GUIDE • withdrawing":s.phase==2?"GUIDE • lateral":s.phase==3?"SETTLING":
                          o.mode==0?"MONITORING":seq?"SEQUENTIAL":"FULL PATTERN";
                     if(mode!="SEQUENTIAL")mode+=" • "+Layout.All[o.layout].Name;
                     string key=keys&&s.phase==0?$"Game keys • {route.Status} • sent {router.Presses}":"Keys off";
@@ -413,23 +432,55 @@ namespace ShiftLab {
                 }
                 Thread.Sleep(readOnly?8:s.phase!=0?1:setup.delay);
             }
+            var change=pendingLayout;
+            if(change==null||cancel||blocked||ended||stalled||nativeFailure||automatic||
+               readOnly||lastSample?.sample.phase!=0||clock.ElapsedMilliseconds-change.sent>500)return;
+            connected=false;
+            if(SlPauseLayout()!=1){nativeFailure=true;throw new InvalidOperationException("layout stop • "+Error());}
+            StopWatch();
+            router.Disable();
+            sender.Flush();
+            if(cancel||blocked||ended||stalled)return;
+            // The UI publishes a new immutable settings snapshot while the device is silent.
+            var remaining=500-(clock.ElapsedMilliseconds-change.sent);
+            if(remaining<=0)return;
+            var dispatch=Application.Current.Dispatcher.BeginInvoke(change.apply);
+            if(dispatch.Wait(TimeSpan.FromMilliseconds(remaining))!=System.Windows.Threading.DispatcherOperationStatus.Completed){
+                dispatch.Abort();Reject("Layout selection timed out");return;
+            }
+            var selected=change.accepted as Settings;
+            if(changingMode||cancel||ended||blocked||selected==null||settings!=selected||
+               clock.ElapsedMilliseconds-change.sent>500)return;
+            pendingLayout=null;
+            pressed=change.sent;requested=selected;reopen=true;
+            o=selected.o;o.assist=1;keys=selected.keys;threshold=selected.threshold;
+            recoveryOptions=o;recoveryKeys=keys;
+            releasedKeys=false;guideNotice="";last="";
+          }
         }catch(Exception e){finish="Fault • "+e.Message;}
         finally{
-            lock(buttonGate){connected=false;CancelPreview();}
-            Interlocked.Exchange(ref heartbeat,0);
-            if(timeout!=null){using(var wait=new ManualResetEvent(false)){if(timeout.Dispose(wait))wait.WaitOne();}}
+            lock(buttonGate){
+                connected=false;CancelPreview();
+                if(pendingLayout!=null){pendingLayout=null;changingMode=false;}
+            }
+            StopWatch();
             if(stalled)finish="Watchdog ≥1000 ms • "+finish;
-            try{router.Disable();}catch{ok=false;}
+            try{router?.Disable();}catch{ok=false;}
             int result=1;
             try{if(close)result=SlClose();}catch{result=0;}
             bool verifiedRelease=false;
             int kind=0;
             if(nativeFailure&&ok&&result!=0)try{kind=SlRetryKind();}catch{kind=0;}
+            if(portBusy&&ok&&result==1&&!cancel&&!blocked&&!ended&&!stalled){
+                kind=RecoveryCycle.PortBusy;
+                cycle.GuideAccepted(); // Valid start request, identity pinned, no effect created.
+                transferring=false;
+            }
             if(nativeFailure&&o.mode==2){
                 cycle.BeginLoss(clock.ElapsedMilliseconds);
                 cycle.busyAcquire=kind==4&&automatic;
                 var label=DateTime.Now.ToString("HH:mm:ss")+" • "+finish.Split('|')[0].Trim();
-                if(cycle.count==0||kind==0)cycle.cause=label;
+                if(cycle.count==0||kind==0||portBusy)cycle.cause=label;
                 interruption=label+" • release "+result;
             }
             DriverEvents.Record(finish+" • release result "+result);
@@ -468,7 +519,7 @@ namespace ShiftLab {
             bool guideRetry=cycle.AllowGuide(kind,result);
             bool released=ok&&!recovering&&!blocked&&Volatile.Read(ref claimed)==0&&
                 (result==1||result==3||guideRetry||(result==2&&verifiedRelease));
-            modeReleaseConfirmed=ok&&result==1&&!nativeFailure&&!stalled&&!blocked&&finish=="Stopped";
+
             cleanRelease=released&&!guideRetry&&!stalled&&(!nativeFailure||kind!=0);
             if(nativeFailure&&o.mode==2){
                 string outcome=released?"released":result==4?"guide aborted":"stop unconfirmed";
@@ -483,6 +534,7 @@ namespace ShiftLab {
                         DriverEvents.Record("Near target • stop verified twice • one guided retry permitted");
                     }
                     cycle.retry=true;
+                    portWaiting=kind==RecoveryCycle.PortBusy;
                 }
             }
             if(nativeFailure&&o.mode==2){

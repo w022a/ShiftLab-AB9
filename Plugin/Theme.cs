@@ -43,18 +43,46 @@ namespace ShiftLab {
         var b=new DrawingBrush(g){TileMode=TileMode.Tile,ViewportUnits=BrushMappingMode.Absolute,Viewport=new Rect(0,0,80,80)};
         b.Freeze();return b;
     }
-    static void Brand(Panel bar){
+    Button Brand(Panel bar){
         var logo=new Canvas{Width=40,Height=32,Margin=new Thickness(9,3,8,2)};
         var gate=new System.Windows.Shapes.Path{Stroke=Cyan,StrokeThickness=2,Data=Geometry.Parse("M4,4 V28 M18,4 V28 M32,4 V16 H4")};
         logo.Children.Add(gate);
         foreach(int x in new[]{4,18,32})foreach(int y in new[]{4,28})
             if(x!=32||y!=28)Place(logo,new System.Windows.Shapes.Ellipse{Width=7,Height=7,Fill=Cyan},x-3.5,y-3.5);
-        bar.Children.Add(logo);
+        var icon=new Grid();
+        icon.Children.Add(logo);
+        var power=new System.Windows.Shapes.Path{
+            Data=Geometry.Parse("M16,3 V15 M9,7 A11,11 0 1 0 23,7"),StrokeThickness=2.6,
+            StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,
+            Width=32,Height=32,Stroke=Cyan,Visibility=Visibility.Collapsed};
+        icon.Children.Add(power);
+        var button=new Button{Content=icon,Cursor=System.Windows.Input.Cursors.Hand,Padding=new Thickness(0),
+            Background=Brushes.Transparent,BorderThickness=new Thickness(0),
+            Template=Template("Button","<Border Background='Transparent'><ContentPresenter/></Border>")};
+        void Paint(){
+            bool hover=button.IsMouseOver;
+            var color=powerOff?Brushes.SlateGray:Cyan;
+            gate.Stroke=color;
+            foreach(var child in logo.Children)if(child is System.Windows.Shapes.Ellipse dot)dot.Fill=color;
+            logo.Visibility=hover?Visibility.Hidden:Visibility.Visible;
+            power.Visibility=hover?Visibility.Visible:Visibility.Collapsed;
+            power.Stroke=powerOff?Cyan:Danger;
+            string label=powerOff?"Enable ShiftLab and reconnect the AB9 with forces off":"Disable ShiftLab and release the AB9 to other applications";
+            button.ToolTip=label;
+            System.Windows.Automation.AutomationProperties.SetName(button,label);
+        }
+        button.MouseEnter+=(s,e)=>Paint();button.MouseLeave+=(s,e)=>Paint();
+        button.IsKeyboardFocusedChanged+=(s,e)=>Paint();
+        button.IsEnabledChanged+=(s,e)=>Paint();
+        button.LostKeyboardFocus+=(s,e)=>Paint();
+        Paint();
+        bar.Children.Add(button);
         var logoText=new TextBlock{FontFamily=Display,FontSize=25,FontWeight=FontWeights.Bold,Foreground=Brushes.White,VerticalAlignment=VerticalAlignment.Center};
         logoText.Inlines.Add("SHIFTLAB ");
         logoText.Inlines.Add(new System.Windows.Documents.Run("AB9"){Foreground=Cyan});
         bar.Children.Add(logoText);
         bar.Children.Add(new TextBlock{Text=ReleaseCheck.DisplayVersion,Foreground=Brushes.LightSlateGray,FontFamily=Display,FontSize=13,Margin=new Thickness(8,5,12,0),VerticalAlignment=VerticalAlignment.Center});
+        return button;
     }
     static void StyleButton(Button b,Brush color=null){
         b.FontFamily=Display;b.FontWeight=FontWeights.Bold;b.FontSize=16;

@@ -1,2 +1,2 @@
-1.33.0.0 45 50 60 40
-Saved profile preserved
+ShiftLab.g.resources,ShiftLab.Mechanisms.png,ShiftLab.Parts.png,ShiftLab.Detent.png
+1.36.0.0 45 50 60 40

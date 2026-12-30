@@ -28,32 +28,47 @@ namespace ShiftLab {
             return await client.GetStringAsync("https://api.github.com/repos/"+Repository+"/releases/latest").ConfigureAwait(false);
         }
     }
-    static string Newer(string tag,Version local){
+    static Version Parse(string tag){
         if(tag==null||tag.Length>22||!Regex.IsMatch(tag,@"\Av[0-9]+\.[0-9]+\z"))return null;
         if(!Version.TryParse(tag.Substring(1),out var v))return null;
-        return v>new Version(local.Major,local.Minor)?tag:null;
+        return v;
+    }
+    static string Newer(string tag,Version local){
+        var v=Parse(tag);
+        return v!=null&&v>new Version(local.Major,local.Minor)?tag:null;
     }
     internal static Task<string> Check(){
         var dir=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         return Check(Path.Combine(dir,"ShiftLab","release-check.txt"),Installed,Fetch);
     }
     internal static async Task<string> Check(string path,Version local,Func<Task<string>> fetch){
+        // Keep the tag readable by older builds on downgrade. A missing version
+        // stamp (including a legacy cache) always prompts a fresh lookup.
+        string stamp=path+".version",version=local.ToString(),cached=null;
         try{
-            var age=DateTime.UtcNow-File.GetLastWriteTimeUtc(path);
-            if(age>=TimeSpan.Zero&&age<TimeSpan.FromDays(1))
-                return Newer(File.ReadAllText(path),local);
+            if(File.Exists(path)){
+                cached=File.ReadAllText(path);
+                if(Parse(cached)==null)cached=null;
+                var age=DateTime.UtcNow-File.GetLastWriteTimeUtc(stamp);
+                if(age>=TimeSpan.Zero&&age<TimeSpan.FromHours(6)&&File.Exists(stamp)){
+                    var state=File.ReadAllText(stamp);
+                    if((state==version&&cached!=null)||(state==version+" failed"&&age<TimeSpan.FromMinutes(15)))
+                        return Newer(cached,local);
+                }
+            }
             Directory.CreateDirectory(Path.GetDirectoryName(path));
-            // Timestamp failed attempts too, so opening the tab never causes a retry loop.
-            File.WriteAllText(path,"");
+            if(!File.Exists(path))File.WriteAllText(path,"");
+            File.WriteAllText(stamp,version+" failed");
             var json=await fetch().ConfigureAwait(false);
             using(var stream=new MemoryStream(Encoding.UTF8.GetBytes(json))){
                 var release=(Release)new DataContractJsonSerializer(typeof(Release)).ReadObject(stream);
-                if(release.draft||release.prerelease)return null;
-                var tag=Newer(release.tag_name,local);
-                if(tag!=null)File.WriteAllText(path,tag);
-                return tag;
+                if(release.draft||release.prerelease||Parse(release.tag_name)==null)return Newer(cached,local);
+                cached=release.tag_name;
+                File.WriteAllText(path,cached);
+                File.WriteAllText(stamp,version);
             }
-        }catch(Exception){return null;}
+        }catch(Exception){ /* Keep a previously validated stable tag when offline. */ }
+        return Newer(cached,local);
     }
  }
 }

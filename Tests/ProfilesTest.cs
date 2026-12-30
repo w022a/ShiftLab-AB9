@@ -15,6 +15,12 @@ internal static class ProfilesTest {
                 initial["push"]==1&&initial["layout"]==Layout.SixR&&initial["seqThrow"]==86&&initial["seqDetent"]==0,
                 "clean installation and preset defaults");
             Profiles.Validate(initial);
+            test(!prefs.Disabled&&!initial.ContainsKey("pluginDisabled"),"power enabled by default and excluded from profiles");
+            prefs.SaveDisabled(true);prefs.Apply(initial);prefs.Finish();
+            prefs=new Preferences(path);
+            test(prefs.Disabled,"disabled across profile application and restart");
+            prefs.SaveDisabled(false);prefs.Finish();prefs=new Preferences(path);
+            test(!prefs.Disabled,"explicit re-enable persists");
             string favpath=Path.Combine(temp.FullName,"favorites.txt");
             var fp=new Preferences(favpath);
             test(Favorites.Read(fp)==((1<<Layout.SixR)|(1<<Layout.Seq))&&initial[Favorites.Key]==Favorites.Defaults,"default profile stars");

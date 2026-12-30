@@ -40,8 +40,24 @@ namespace ShiftLab {
     }
     bool Allowed()=>VisibilityPolicy.MayChange(gameRunning,!Busy&&!connected&&Volatile.Read(ref claimed)==0,
         ended,blocked||recovering||visibilityUnsafe);
+    int RunVisibilityTool(bool restore,bool write,ref bool attemptedWrite){
+        string exe=Path.Combine(Path.GetDirectoryName(typeof(Host).Assembly.Location),"AB9Visibility","AB9-Visibility.exe");
+        string token=Guid.NewGuid().ToString("N");
+        using(var permit=new EventWaitHandle(false,EventResetMode.ManualReset,@"Local\ShiftLabAB9"+token)){
+            string args=write?(restore?"--restore ":"--hide ")+token:"--check";
+            var start=new ProcessStartInfo(exe,args){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=Path.GetDirectoryName(exe)};
+            if(write&&Allowed()&&!GameOpen()){permit.Set();attemptedWrite=true;}
+            using(var proc=Process.Start(start)){
+                while(!proc.WaitForExit(100)){
+                    if(write&&(!Allowed()||GameOpen()))permit.Reset();
+                    if(ended)permit.Reset();
+                }
+                return proc.ExitCode;
+            }
+        }
+    }
     void VisibilityRequest(bool restore){
-        if(visibilityBusy||ended||recovering||blocked||visibilityUnsafe)return;
+        if(Suspended||visibilityBusy||ended||recovering||blocked||visibilityUnsafe)return;
         if(restore){
             if(GameOpen()){MessageBox.Show("Close games and wait for SimHub to report no game before restoring.");return;}
             if(MessageBox.Show("Stop output, release the base and restore ordinary DirectInput visibility for this AB9 model? Auto-hide will remain off after restart.",
@@ -59,7 +75,7 @@ namespace ShiftLab {
                     if(old!=null&&old.IsAlive&&!old.Join(3000))throw new InvalidOperationException("Release still pending. Retry after verified stop.");
                 }
                 if(ended)return;
-                if(IntPtr.Size!=4||SlAbi()!=201)throw new InvalidOperationException("Install the matching ABI 201 native DLL");
+                if(IntPtr.Size!=4||SlAbi()!=203)throw new InvalidOperationException("Install the matching ABI 203 native DLL");
                 long requested=VisibilityPolicy.RequestTime(keepPath);
                 optedIn=requested>0;
                 bool due=optedIn&&VisibilityPolicy.Due(requested,StartStamp());
@@ -67,27 +83,14 @@ namespace ShiftLab {
                 if(restore&&!may)throw new InvalidOperationException("Restore blocked. Close games and verify release.");
                 if(restore){VisibilityPolicy.Choose(keepPath,true,0);optedIn=false;}
                 bool write=restore||(due&&may);
-                string exe=Path.Combine(Path.GetDirectoryName(typeof(Host).Assembly.Location),"AB9Visibility","AB9-Visibility.exe");
-                string token=Guid.NewGuid().ToString("N");
-                using(var permit=new EventWaitHandle(false,EventResetMode.ManualReset,@"Local\ShiftLabAB9"+token)){
-                    string args=write?(restore?"--restore ":"--hide ")+token:"--check";
-                    var start=new ProcessStartInfo(exe,args){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=Path.GetDirectoryName(exe)};
-                    if(write&&Allowed()&&!GameOpen()){permit.Set();attemptedWrite=true;}
-                    using(var proc=Process.Start(start)){
-                        while(!proc.WaitForExit(100)){
-                            if(write&&(!Allowed()||GameOpen()))permit.Reset();
-                            if(ended)permit.Reset();
-                        }
-                        int rc=proc.ExitCode;
-                        visibilityState=rc;
-                        if(write && rc!=10 && rc!=11 && rc!=12 && rc!=14)visibilityUnsafe=true;
-                        visibilityText=rc==11?"Hidden • both probes verified":rc==10?(restore?"Visible • restored":"Visible") :
-                            rc==14?"Visible • hide rolled back":rc==12?"No change • inspect AB9-report.txt":
-                            visibilityUnsafe?"Restore unconfirmed • close SimHub and use recovery utility":"Visibility unverified • check AB9 connection";
-                        if(!optedIn)visibilityText+=" • auto-hide off";
-                        else if(!write)visibilityText+=" • auto-hide deferred until restart";
-                    }
-                }
+                int rc=RunVisibilityTool(restore,write,ref attemptedWrite);
+                visibilityState=rc;
+                if(write && rc!=10 && rc!=11 && rc!=12 && rc!=14)visibilityUnsafe=true;
+                visibilityText=rc==11?"Hidden • both probes verified":rc==10?(restore?"Visible • restored":"Visible") :
+                    rc==14?"Visible • hide rolled back":rc==12?"No change • inspect AB9-report.txt":
+                    visibilityUnsafe?"Restore unconfirmed • close SimHub and use recovery utility":"Visibility unverified • check AB9 connection";
+                if(!optedIn)visibilityText+=" • auto-hide off";
+                else if(!write)visibilityText+=" • auto-hide deferred until restart";
             }catch(Exception ex){if(attemptedWrite){visibilityUnsafe=true;visibilityState=0;}visibilityText="Visibility check • "+ex.Message;}
             finally{
                 DriverEvents.Record(visibilityText);

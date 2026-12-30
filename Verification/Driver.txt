@@ -8,6 +8,7 @@ PASS live sequential gain 1/100/1/50/100/5 reaches all allocated channels via so
 PASS visible and hidden AB9 identity checks and rejection of mismatched hardware IDs
 PASS grind range guard and 30 Hz default
 PASS physical disconnection classified separately from transient loss
+PASS busy port starts nothing, rejects identity change and rechecks original before guide
 PASS monitoring skips reset and onboard configuration
 PASS AB9 input only vs absent or different controller, no acquisition or motor start
 PASS alternating vibration curve, hold, neutral, reverse, entry and isolated rebound both directions
@@ -37,9 +38,11 @@ PASS all three H springs started once and explicitly stopped
 PASS interval 141/249/250/297/499/500/550/600/700/800/900/1000 ms, movement, playback loss, device loss and expiry
 PASS 140 ms at guide ages 0/40/76 ms and 300 ms expired guide followed by verified same-base restart
 PASS 140 ms startup gap in both layouts and all guide phases, dwell, no catch-up, expiry, actuator and deviation interlocks, passive stability reset
+PASS passive motion restarts dwell, powered overspeed releases: guide overspeed dx -2303 dy 706 in 23483 us limit 2191 phase 1 guide 23 ms xy 28161,31412 target 30464,30706 guide gain 2% support 0/3%
 PASS step diagnostics expose both counters without resetting them
 PASS 207/917 replay same coarse tick, 0/309 us trip, 310/1000/5000 us accepted
 PASS motion resets quiet window, no early Start, fresh guide reference and overspeed trip
+PASS lost device or uncertain stop prevents retained restart
 PASS continuous support through the 400 ms settle and normal live gain in layout 16
 PASS settled assisted switch into layout 16 through full pattern
 PASS continuous support through the 400 ms settle and normal live gain in layout 13
@@ -62,7 +65,7 @@ PASS handover rejects drift, status error and silent spring, accepts explicit St
 PASS layout switch passive 12s then 500ms quiet, deadline and cancellation
 PASS automatic recovery passive 12s then 500ms quiet, deadline and cancellation
 PASS original guide spring and initial DirectInput gain
-PASS ordinary engage has no extra wait and reports guide deviation reason
+PASS ordinary engage waits for stillness and reports guide deviation reason
 PASS stationary guide at gain 1 caps and aborts with position diagnostics
 PASS stationary guide at gain 100 caps and aborts with position diagnostics
 PASS 531 ms recovery without unacquiring, abort on movement, lost playback, device loss, repeated delay, expiry, 1000 ms, STOP and lost access

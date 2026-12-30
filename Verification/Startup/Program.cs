@@ -58,6 +58,7 @@ namespace ShiftLab {
     class Setup {public Options o=new Options{mode=1,gain=100,assist=1,grind=1,rpm=1,retention=50};public int threshold=16;}
     Setup settings=new Setup();
     Thread worker=null;
+    bool powerOff=false;bool Suspended=>powerOff;
     bool changingMode=false,ended=false,visibilityBusy=false,visibilityStarted=false,visibilityUnsafe=false,recovering=false,blocked=false,readOnly=true;
     object savedPanel=null,PluginManager=null,handoff=null;
     string status="";
@@ -95,6 +96,8 @@ namespace ShiftLab {
         Console.WriteLine("PASS "+label);
     }
     static void Main(){
+        var disabled=new Host{powerOff=true}; disabled.InstallWatcher();disabled.Probe();
+        Check(disabled.watchDevices==null&&disabled.starts==0&&disabled.checks==0,"disabled startup skips watcher and monitor");
         var app=Application.Current;
         var cold=new Host();
         var closed=new Host();

@@ -1,3 +1,5 @@
+  Determining projects to restore...
+PASS disabled startup skips watcher and monitor
 startup • visibility begin
 PASS visibility runs once with UI callback withheld
 PASS no early start or check after disposal

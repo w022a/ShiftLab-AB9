@@ -16,6 +16,7 @@ namespace ShiftLab {
     void BeginInstance(){
         selectedGame=ManagerName();
         handoff=GameHandoff.Take(GameHandoff.Now);
+        if(Suspended)handoff=null;
         if(handoff!=null){
             autoPending=true;
             status="Checking game switch • STOP cancels";
@@ -25,7 +26,7 @@ namespace ShiftLab {
     void EndInstance(){
         int before=Volatile.Read(ref generation);
         var a=settings;
-        bool requested=Busy&&!readOnly&&!cancel&&
+        bool requested=!Suspended&&Busy&&!readOnly&&!cancel&&
            ((connected&&lastSample?.sample.phase==0)||(autoPending&&handoff==null));
         ended=true;cancel=true;sender.Flush();
         bool joined=worker?.Join(1500)??true;

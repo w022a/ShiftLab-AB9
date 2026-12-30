@@ -4,6 +4,10 @@ This is a new SimHub plugin. Source adapted on 13 December 2026 from Ken Monteit
 
 Shift Lab replaces the BonusFFB Qt application, vJoy output and external telemetry connection with an in-process SimHub plugin, WPF monitor, direct key routing and a native DirectInput worker. The native slot, guard, shifter and sequential logic derives from BonusFFB. The keyboard and telemetry-driven vibration code draws on the supplied [AZOM](https://github.com/giantorth/AZOM) development tree. The source review identified no copied Gugic plugin code. This is a limited provenance review.
 
+## 1.36 community release
+
+The x86 plugin and native driver use ABI 203. A full start checks the AB9 configuration through the detected serial interface. A healthy layout switch retains the DirectInput session and reuses layout initialisation. The logo stops the worker, restores managed visibility when needed and releases the serial reservation. Reconnecting creates a fresh session.
+
 ## 1.33 community release
 
 The overlay title is a transparent 320 × 48 PNG embedded in the Dash Studio template. It uses the bundled Barlow Condensed Bold font and a 16-pixel gap at four times display size. The extra font notice copies were removed from Install-x86. Keep Notices with the archive.
@@ -22,7 +26,7 @@ Save and Save As include the current stars. Loading a saved profile restores its
 
 ## 1.30 private test
 
-Press once to see the current layout. A cyan dot marks the current layout and an amber outline shows the selection. Each further press advances one favourite in menu order and resets the 1.5-second countdown. If the current layout is unstarred, it appears separately and the second press highlights the first favourite. The selector supports up to five stars. From an older set of more than five, the first five in menu order are used.
+Press once to see the current layout. A cyan dot marks the current layout and an amber outline shows the selection. Each further press advances one favourite in menu order and resets the 2-second countdown. If the current layout is unstarred, it appears separately and the second press highlights the first favourite. The selector supports up to five stars. From an older set of more than five, the first five in menu order are used.
 
 ## 1.29 private test
 

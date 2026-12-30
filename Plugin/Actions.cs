@@ -22,11 +22,11 @@ namespace ShiftLab {
     void RegisterActions(){
         foreach(var name in new[]{"ToggleForces","DisableForces","AutoCentreAndEngage"}){
             string cmd=name;
-            this.AddAction("ShiftLab."+cmd,(a,b)=>ObserveAction(cmd),null);
+            this.AddAction("ShiftLab."+cmd,(a,b)=>{if(!Suspended)ObserveAction(cmd);},null);
         }
-        this.AddAction("ShiftLab.ToggleFavorites",(a,b)=>CycleFavorites(),null);
+        this.AddAction("ShiftLab.ToggleFavorites",(a,b)=>{if(!Suspended)CycleFavorites();},null);
         // Keep 1.28 assignments working without offering a second mapping.
-        PluginManager.AddAction("ShiftLab.ToggleSequential",typeof(Host),(a,b)=>CycleFavorites(),null,true);
+        PluginManager.AddAction("ShiftLab.ToggleSequential",typeof(Host),(a,b)=>{if(!Suspended)CycleFavorites();},null,true);
         this.AttachDelegate("ShiftLab.Connected",()=>connected);
         this.AttachDelegate("ShiftLab.ForcesActive",()=>connected&&!readOnly&&!cancel);
         this.AttachDelegate("ShiftLab.Pattern",()=>Layout.All[settings?.o.layout??0].Name);
@@ -44,7 +44,7 @@ namespace ShiftLab {
     void FinishMonitor(IntPtr hwnd){
         Request request;
         lock(buttonGate){request=queued;queued=null;transferring=request!=null;}
-        if(request==null)return;
+        if(request==null||Suspended){transferring=false;return;}
         try{
             var a=settings;
             long age=clock.ElapsedMilliseconds-request.sent;
@@ -70,6 +70,12 @@ namespace ShiftLab {
     volatile bool changingMode;
     bool ModeBlocked()=>ended||blocked||resetNeeded||recovering||visibilityBusy||visibilityUnsafe||
         stalled||autoPending||handoff!=null||transferring||!monitorWanted;
+    sealed class LayoutChange {
+        internal long sent;
+        internal Action apply;
+        internal volatile object accepted;
+    }
+    volatile LayoutChange pendingLayout;
     void ToggleMode(long sent,int ticket,int requestedLayout,Action loadProfile=null){
         var ui=Application.Current?.Dispatcher;
         var before=settings;
@@ -86,60 +92,42 @@ namespace ShiftLab {
             changingMode=true;
             Interlocked.Exchange(ref lastPress,sent);
         }
-        void Abort(string why){Reject(why);changingMode=false;}
+        var change=new LayoutChange{sent=sent};
         void Apply(){
             try{
                 lock(switchGate){
-                    if(generation!=ticket||ModeBlocked()||clock.ElapsedMilliseconds-sent>500||
-                       settings!=before||worker!=old||InputHandle==IntPtr.Zero||
-                       (restart?(Busy||!modeReleaseConfirmed||Volatile.Read(ref claimed)!=0):
-                                (!connected||!readOnly||cancel||!Busy))){
-                        Reject("Mode change expired, cancelled or release unconfirmed");return;
+                    if(generation!=ticket||cancel||ModeBlocked()||clock.ElapsedMilliseconds-sent>500||
+                       settings!=before||worker!=old||InputHandle==IntPtr.Zero||!Busy||
+                       (restart?(pendingLayout!=change||connected||readOnly||Volatile.Read(ref claimed)!=1):
+                                (!connected||!readOnly))){
+                        Reject("Mode change expired or cancelled");return;
                     }
-                    int target=requestedLayout;
-                    if(loadProfile==null)selectPattern(target);else loadProfile();
+                    if(loadProfile==null)selectPattern(requestedLayout);else loadProfile();
                     var next=settings;
-                    if(next==null||next.o.layout!=target||generation!=ticket||ModeBlocked()){
+                    if(next==null||next.o.layout!=requestedLayout||generation!=ticket||cancel||ModeBlocked()){
                         Reject("Mode selection cancelled");return;
                     }
-                    DriverEvents.Record("mode selected • "+Layout.All[target].Name+" • restart "+restart);
-                    if(!restart)return;
-                    if(clock.ElapsedMilliseconds-sent>500){Reject("Mode restart expired");return;}
-                    var o=next.o;o.assist=1;
-                    nextProbe=0;
-                    Start(InputHandle,o,next.keys,next.threshold,pressed:sent,requested:next,modeSwitch:true);
+                    DriverEvents.Record("mode selected • "+Layout.All[requestedLayout].Name+" • restart "+restart);
+                    change.accepted=next;
                 }
             }catch(Exception e){Reject("Mode change failed • "+e.Message);}
-            finally{changingMode=false;}
+            finally{if(!restart||pendingLayout==change)changingMode=false;}
         }
-        void AfterStop(){
-            try{
-                if(restart&&old!=null&&old.IsAlive&&!old.Join(500)){
-                    Abort("Release pending • mode restart cancelled");return;
-                }
-                if(ended||ui.HasShutdownStarted){Abort("Mode change cancelled");return;}
-                ui.BeginInvoke(new Action(Apply));
-            }catch(Exception e){Abort("Mode dispatch failed • "+e.Message);}
-        }
+        change.apply=Apply;
         try{
-            if(restart){
-                lock(switchGate){
-                    if(ticket!=generation||worker!=old||readOnly||!connected||ModeBlocked()||cancel||
-                       settings!=before||lastSample?.sample.phase!=0||clock.ElapsedMilliseconds-sent>500){
-                        Abort("Active session changed");return;
-                    }
-                    MarkStoppedLocked();
-                    ticket++;
+            if(!restart){ui.BeginInvoke(new Action(Apply));return;}
+            // Only the input worker can silence the old layout and start the new one.
+            lock(buttonGate){
+                if(cancel||worker!=old||!connected||readOnly||ticket!=generation||ModeBlocked()||
+                   lastSample?.sample.phase!=0||settings!=before||Volatile.Read(ref claimed)!=1){
+                    changingMode=false;Reject("Active session changed");return;
                 }
-                // The watchdog may take switchGate while holding sender.
-                sender.Flush();
+                pendingLayout=change;
             }
-            // Never block the SimHub dispatcher or join the caller's worker here.
-            if(restart&&old!=null&&old.IsAlive){
-                if(!ThreadPool.QueueUserWorkItem(_=>AfterStop()))Abort("Mode handover unavailable");
-            }else AfterStop();
-        }catch(Exception e){Abort("Mode stop failed • "+e.Message);}
+            LayoutQueued(change);
+        }catch(Exception e){changingMode=false;Reject("Mode dispatch failed • "+e.Message);}
     }
+    partial void LayoutQueued(LayoutChange change);
     void Dispatch(string command,ref Intent intent){
         long sent=clock.ElapsedMilliseconds;
         int ticket=Volatile.Read(ref generation);

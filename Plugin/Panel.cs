@@ -25,20 +25,28 @@ namespace ShiftLab {
         var actions=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right};
         DockPanel.SetDock(actions,Dock.Right);header.Children.Add(actions);
         var titleRow=new WrapPanel();header.Children.Add(titleRow);
-        head.Children.Add(new Border{Child=header,BorderBrush=BrushFor(18,137,154),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(6),Padding=new Thickness(6),Background=Night});
-        Brand(titleRow);
-        var notice=Text(titleRow,"");
-        notice.Margin=new Thickness(20,6,2,4);
-        notice.Visibility=Visibility.Collapsed;
+        var headerRows=new StackPanel();
+        headerRows.Children.Add(header);
+        head.Children.Add(new Border{Child=headerRows,BorderBrush=BrushFor(18,137,154),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(6),Padding=new Thickness(6),Background=Night});
+        var powerButton=Brand(titleRow);
+        int brandItems=titleRow.Children.Count;
+        var paused=Text(headerRows,"",14);
+        paused.Margin=new Thickness(11,6,8,7);
+        paused.Foreground=Brushes.LightSteelBlue;
+        paused.Visibility=Visibility.Collapsed;
+        var notice=new TextBlock{FontSize=14,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(7,5,2,0)};
+        var updateRow=new Border{Child=notice,Margin=new Thickness(2,5,2,0),
+            BorderThickness=new Thickness(0,1,0,0),BorderBrush=BrushFor(30,76,89),Visibility=Visibility.Collapsed};
+        headerRows.Children.Add(updateRow);
         bool checking=false;
         async void ShowRelease(){
-            if(checking||!root.IsLoaded||!root.IsVisible)return;
+            if(Suspended||checking||!root.IsLoaded||!root.IsVisible)return;
             checking=true;
             try{
                 var tag=await System.Threading.Tasks.Task.Run(ReleaseCheck.Check);
                 notice.Inlines.Clear();
-                notice.Visibility=Visibility.Collapsed;
-                if(tag==null)return;
+                updateRow.Visibility=Visibility.Collapsed;
+                if(tag==null||Suspended)return;
                 var link=new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run(
                     tag.Substring(1)+" available · View release ↗")){Foreground=Brushes.Turquoise};
                 link.Click+=(sender,args)=>{
@@ -46,7 +54,7 @@ namespace ShiftLab {
                         ReleaseCheck.Link(tag)){UseShellExecute=true});}catch(Exception){}
                 };
                 notice.Inlines.Add(link);
-                notice.Visibility=Visibility.Visible;
+                updateRow.Visibility=Visibility.Visible;
             }catch(Exception){} // A failed check must never interrupt SimHub.
             finally{checking=false;}
         }
@@ -677,10 +685,31 @@ namespace ShiftLab {
         }
 
         lockSettings(Busy&&!readOnly);
+        void RefreshPower(){
+            var show=Suspended?Visibility.Collapsed:Visibility.Visible;
+            body.Visibility=actions.Visibility=show;
+            for(int i=brandItems;i<titleRow.Children.Count;i++)titleRow.Children[i].Visibility=show;
+            paused.Visibility=Suspended?Visibility.Visible:Visibility.Collapsed;
+            if(Suspended)updateRow.Visibility=Visibility.Collapsed;
+            paused.Text=powerBusy?(powerOff?"Reconnecting the AB9…":"Stopping forces and releasing the AB9…"):
+                "ShiftLab is disabled. Click the logo to reconnect the AB9.";
+            powerButton.IsEnabled=!ended&&!powerBusy&&(powerOff||(visibilityStarted&&!visibilityBusy));
+        }
+        powerButton.Click+=async(s,e)=>{
+            var toggle=TogglePower(Window.GetWindow(root));
+            RefreshPower();
+            await toggle;
+            if(ended)return;
+            RefreshPower();
+            if(!powerOff)ShowRelease();
+        };
+        RefreshPower();
         long nextText=0;
         var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(50)};
         timer.Tick+=(s,e)=>{
             if(ended){timer.Stop();return;}
+            if(Suspended)return;
+            powerButton.IsEnabled=visibilityStarted&&!visibilityBusy;
             UpdateVisibilityButton();
             var textTime=clock.ElapsedMilliseconds;
             if(textTime>=nextText||blocked||resetNeeded){
@@ -695,7 +724,7 @@ namespace ShiftLab {
         };
 
         root.Loaded+=(s,e)=>{
-            panelLoaded=true;InstallWatcher();timer.Start();ShowRelease();
+            panelLoaded=true;RefreshPower();InstallWatcher();timer.Start();ShowRelease();
 
         };
         root.Unloaded+=(s,e)=>{timer.Stop();panelLoaded=false;prefs.Flush();};

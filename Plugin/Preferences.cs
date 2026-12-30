@@ -8,6 +8,9 @@ using System.Threading;
 namespace ShiftLab {
  internal sealed class Preferences {
     readonly string path;
+    // Global to this Windows user. Never include this key in a car profile.
+    internal bool Disabled=>Flag("pluginDisabled");
+    internal void SaveDisabled(bool value)=>Commit(new Dictionary<string,int>{{"pluginDisabled",value?1:0}});
     internal Profiles Cars=>new Profiles(Path.GetDirectoryName(path));
     internal void Apply(Dictionary<string,int> values){
         Profiles.Validate(values);

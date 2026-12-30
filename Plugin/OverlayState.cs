@@ -57,6 +57,7 @@ namespace ShiftLab {
             return Waiting("SWITCHING MODE",request.expectedOn?"Restarting forces • keep clear":"Forces off");
         if(Volatile.Read(ref queued)!=null||transferring)return request.action==Intent.Stop?Waiting("CANCELLING"):Waiting("INITIALISING");
         if(!readOnly&&Busy&&cancel)return Waiting("STOPPING FORCES","Waiting for release");
+        if(portWaiting&&autoPending)return Waiting("AB9 PORT BUSY","Retrying • STOP cancels");
         if(autoPending&&(!connected||readOnly))return Waiting("RECOVERING");
         if(!readOnly&&Busy){
             if(releasedKeys)return Waiting("CHECKING DRIVER");
@@ -79,7 +80,8 @@ namespace ShiftLab {
         if(request.action==Intent.Verify)return new Card(layout,"FORCES OFF","Check monitoring before starting","#FFFFB44C",4200);
         if(request.expectedOn){
             string why=lastFault==request.previousFault?"":lastFault??"";
-            if(why.Contains("lever still moving"))why="Lever did not settle";
+            if(why.Contains("AB9 configuration port"))why="Port busy • check MOZA apps";
+            else if(why.Contains("lever still moving"))why="Lever did not settle";
             else if(why.Contains("guide stalled"))why="Centring stalled • check travel";
             else why="Check ShiftLab for details";
             return Problem("START FAILED • OFF",why);

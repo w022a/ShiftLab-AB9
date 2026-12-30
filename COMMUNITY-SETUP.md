@@ -1,4 +1,4 @@
-# ShiftLab AB9 1.33 · Setup and recovery
+# ShiftLab AB9 1.36 · Setup and recovery
 
 Use the complete extracted package. See [Start here](START-HERE.md) for the short upgrade checklist and [Tuning](TUNING.md) for the force settings.
 
@@ -13,7 +13,7 @@ Use the complete extracted package. See [Start here](START-HERE.md) for the shor
 
 ### Base preparation
 
-Before engaging, record your torque limit and the base’s own spring, damper, inertia and friction settings. ShiftLab checks the configuration port. If any of these effects are active, it temporarily sets torque to zero, clears the four effects and verifies them before restoring the torque limit. The cleared effects stay at zero after Stop or uninstall. Close Cockpit, Pit House and any other application using the port before engaging.
+Before engaging, record your torque limit and the base’s own spring, damper, inertia and friction settings. ShiftLab checks the configuration port. If any of these effects are active, it temporarily sets torque to zero, clears the four effects and verifies them before restoring the torque limit. The cleared effects stay at zero after Stop or uninstall. Close Cockpit, Pit House and other applications using the port before starting SimHub.
 
 If preparation fails, stop testing. With ShiftLab closed, inspect the torque limit and effects in Cockpit. An interrupted write can leave settings partially changed. Verify the original limits before trying again.
 
@@ -22,7 +22,7 @@ If preparation fails, stop testing. With ShiftLab closed, inspect the torque lim
 **Replace both DLLs and install the supplied DashTemplates and AB9Visibility folders.** Back up your profiles before saving in the new format. [Read about profile migration](START-HERE.md#saved-favourites).
 
 1. If upgrading, stop output and confirm release. Exit games and fully exit SimHub, including its tray icon. Back up the two old DLLs and the AB9Visibility folder outside SimHub. Back up `%LOCALAPPDATA%\ShiftLab`. Preserve `%LOCALAPPDATA%\ShiftLab-AB9-Visibility` in place.
-2. Extract the complete Windows ZIP locally. Run `CHECK_WINDOWS.cmd` from the extracted folder. Look for the matching x86 plugin and **ABI 201**. If any check fails, stop. The check loads the native DLL to read its version without opening the device. It does not authenticate the publisher.
+2. Extract the Windows ZIP. Read START-HERE.txt and keep the Licences folder outside SimHub.
 3. Copy the **contents** of `Install-x86` beside `SimHubWPF.exe`. Replace both DLLs together. Merge the supplied subfolders without removing your existing dashboards. The install directory should contain these items.
 
 ```text
@@ -36,8 +36,17 @@ AB9Visibility/
 DashTemplates/ShiftLab AB9 Status/
 ```
 
-4. Start SimHub and enable **ShiftLab AB9** if prompted. Open the page. Check for **1.33** and **Monitoring**. If upgrading, previous settings can include high gain. Check the gain even if the profile list says Default.
+4. Start SimHub and enable **ShiftLab AB9** if prompted. Open the page. Check for **1.36** and **Monitoring**. If upgrading, previous settings can include high gain. Check the gain even if the profile list says Default.
 5. Leave DirectInput visibility as it is for a normal installation. Hiding is optional and can persist across applications. Read [Visibility and recovery](#visibility-and-recovery) before enabling it.
+
+### Using ShiftLab with MOZA Pit House
+
+1. Close Pit House and any other app using the AB9. Start SimHub first and wait for ShiftLab to show that it has reserved the AB9 port.
+2. Open Pit House for your other MOZA hardware. Pit House may report that it cannot detect the AB9 while ShiftLab holds the port. Check that your other devices still work.
+3. To use the AB9 elsewhere, exit the game and click the **ShiftLab logo** at the top left. Wait for the grey logo and disabled message. **Stop Forces** alone keeps the port reserved. Restart Pit House if it needs to detect the base again.
+4. To switch back, close the other app and click the logo again. ShiftLab reconnects in monitoring mode with forces off.
+
+ShiftLab starts enabled by default. Disabling it persists across profiles and SimHub restarts. It detects the assigned COM port automatically. This workaround can help with port conflicts, but ownership can change if SimHub reloads the plugin. If the port is busy, close competing apps or serial plugins and restart SimHub first.
 
 ## Choosing a pattern
 
@@ -89,7 +98,7 @@ Click a star in the layout dropdown to add or remove a favourite without changin
 
 Map `ShiftLab.ToggleFavorites` in SimHub Controls and events to a single press with repeat disabled. The previous `ShiftLab.ToggleSequential` assignment is registered as a hidden alias. Use only one mapping. Fewer than two stars disable cycling.
 
-Press once to see the current layout. A cyan dot marks the current layout and an amber outline shows the selection. Each further press advances one favourite in menu order and resets the 1.5-second countdown. If the current layout is unstarred, it appears separately and the second press highlights the first favourite. The selector supports up to five stars. From an older set of more than five, the first five in menu order are used. Returning to the current pattern leaves forces and layout untouched. In monitoring, changing layout leaves forces off.
+Press once to see the current layout. A cyan dot marks the current layout and an amber outline shows the selection. Each further press advances one favourite in menu order and resets the 2-second countdown. If the current layout is unstarred, it appears separately and the second press highlights the first favourite. The selector supports up to five stars. From an older set of more than five, the first five in menu order are used. Returning to the current pattern leaves forces and layout untouched. In monitoring, changing layout leaves forces off.
 
 Test while stationary at low gain with the lever path clear. With forces active, committing a different layout releases the held key and stops output, then changes layout and waits for 500 ms of stillness on the same AB9 before automatically centring and engaging without a prompt. Keep the lever clear during the pause. Centring can start at any point within 30 seconds. Stop Forces cancels the wait. If the lever never settles, output stays off. The lever can move even if you started in gear. Wait for centring to finish. In monitoring, the same button changes layout with forces off.
 

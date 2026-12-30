@@ -1,5 +1,15 @@
 PASS All 11401 grind RPM values survive Hz display and profile reload conversion
 PASS Grind frequency default and limits
+PASS startup and monitor share one silent COM reservation
+PASS repeated starts verify on the held port
+PASS configuration port number changes are re-resolved
+PASS disconnected port replaced at next reservation
+PASS plugin end releases once and late callback cannot reopen
+PASS busy port is visible before force activation
+PASS failed reservation does not prevent later verified start
+PASS failed configuration closes lease without a second transaction
+PASS port access denied classified before any configuration
+PASS sharing violation alone is transient, no read or write retries
 PASS AB9 discovery wire bytes
 PASS spring zero wire bytes
 PASS 100% spring and damper, verified mute then four clears, original torque and gain limits
@@ -16,8 +26,11 @@ PASS inhibit engagement • stop during setup
 PASS two-digit release rollover
 PASS new stable release and exact GitHub destination
 PASS cache reused across page openings
-PASS updated installation ignores cached notice
-PASS expired cache, silent timeout and retry limit
+PASS upgrade refreshes and stores current stable tag
+PASS downgrade within cache window refreshes
+PASS timeout keeps stable notice and backs off
+PASS failed lookup retries after 15 minutes
+PASS empty legacy cache refreshed
 PASS current and older releases hidden
 PASS numeric release comparison
 PASS unpublished and preview releases ignored
@@ -30,6 +43,7 @@ PASS stop cancels busy retries
 PASS manual verification stays single-shot
 PASS 1202 access and verification conflicts up to 60 seconds, no attempts past deadline
 PASS no delayed restart on waking past deadline
+PASS all mapped controls including the legacy binding ignored while disabled
 PASS cold start never engages
 PASS no handoff after uncertain release
 PASS no switch without original configuration
@@ -301,6 +315,8 @@ PASS unstarred layout and five favourites
 PASS first press expires without applying
 PASS unstarred layout and five favourites
 PASS first press expires without applying
+PASS favourite timer restarts and holds at 1999 ms
+PASS favourite commits after two seconds with forces still off
 PASS dropdown order, wrap and non-favourite 12
 PASS dropdown order, wrap and non-favourite 13
 PASS dropdown order, wrap and non-favourite 2
@@ -335,6 +351,7 @@ PASS portrait inset stays inside available width
 PASS overlay sequential stays off
 PASS overlay names restored H
 PASS overlay queued enable
+PASS port contention stays visible during retry
 PASS overlay holds for phase 4
 PASS overlay holds for phase 1
 PASS overlay holds for phase 2
@@ -355,6 +372,7 @@ PASS overlay active mode change
 PASS overlay ignores stale H sample
 PASS overlay active profile
 PASS repeated interruptions disarm after three retries
+PASS busy port shares bounded retries and leaves forces off
 PASS retry worker survives transient reopen failure and forces guided start
 PASS ToggleForces during countdown prevents actual worker reopen
 PASS DisableForces during countdown prevents actual worker reopen
@@ -492,6 +510,9 @@ PASS no sequential replay on resume
 PASS fresh sequential input accepted
 PASS sequential centre and cleared upshift send nothing
 PASS clean installation and preset defaults
+PASS power enabled by default and excluded from profiles
+PASS disabled across profile application and restart
+PASS explicit re-enable persists
 PASS default profile stars
 PASS restore default pair
 PASS no stars survives car profile and preferences reload

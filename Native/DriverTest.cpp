@@ -174,7 +174,7 @@ int main(){
    mockId=0x1000346e;
  }
  std::cout<<"PASS visible and hidden AB9 identity checks and rejection of mismatched hardware IDs\n";
- assert(SlAbi()==201 && SlCrossPercent()==SlotPattern::crossPercent);
+ assert(SlAbi()==203 && SlCrossPercent()==SlotPattern::crossPercent);
  {Options f{2,5,100,100,50,30,15,75,39,100,5};assert(f.grindRpm==1800);for(int n:{599,600,1800,12000,12001}){f.grindRpm=n;assert(acceptable(f)==(n>=600 && n<=12000));}std::cout<<"PASS grind range guard and 30 Hz default\n";}
  for(auto error:{DIERR_UNPLUGGED,DIERR_NOTFOUND}){code=error;assert(SlRetryKind()==2);}
  code=S_OK;std::cout<<"PASS physical disconnection classified separately from transient loss\n";
@@ -189,6 +189,19 @@ int main(){
  resetResult=E_FAIL;
  assert(SlOpen(1,&monitor,[](){assert(false);return 0;})==1);
  assert(SlClose()==1);resetResult=0;
+ {
+   auto guide=o;guide.assist=1;
+   auto before=starts;
+   assert(!SlOpen(1,&guide,[](){return -1;})&&havePin&&!dev&&starts==before);
+   assert(SlClose()==1);
+   auto saved=identity;identity++;
+   assert(!SlResume(1,&guide,25000,[](){assert(false);return 1;}));SlClose();
+   identity=saved;
+   static int prepares=0;
+   assert(SlResume(1,&guide,25000,[](){++prepares;return 1;})&&prepares==1&&waitingForRest&&starts==before);
+   assert(SlClose()==1);
+   std::cout<<"PASS busy port starts nothing, rejects identity change and rechecks original before guide\n";
+ }
  std::cout<<"PASS monitoring skips reset and onboard configuration\n";
  std::cout<<"PASS AB9 input only vs absent or different controller, no acquisition or motor start\n";
  {
@@ -480,12 +493,22 @@ int main(){
    assert(step()==0);SlClose();
  }
  std::cout<<"PASS interval 141/249/250/297/499/500/550/600/700/800/900/1000 ms, movement, playback loss, device loss and expiry\n";
+ // Drive the actual passive wait before exercising powered guide edge cases.
+ auto waitForGuide=[&](Options& cfg){
+   int initial=starts;
+   for(int n=1;n<=125;n++){
+     ms+=4;
+     assert(SlStep(&cfg,100,0,0,0,20000,&s)==1);
+     if(n<125)assert(s.phase==4&&!active&&starts==initial);
+   }
+   assert(active&&s.phase!=4&&starts>initial);
+ };
  open();SlClose();o.assist=1;
  {
    const auto savedOptions=o;const int sx=axisX,sy=axisY;
    for(int target:{SeqLayout,13})for(int phase:{1,2,3}){
       o.layout=target;o.gain=30;axisX=12000;axisY=9000;
-      assert(SlOpen(1,&o)==1);
+      assert(SlOpen(1,&o)==1);waitForGuide(o);
       for(int i=0;i<2000;i++){
          axisX=startup.tx;axisY=startup.ty;
          assert(step()==1);if(s.phase==phase)break;
@@ -503,14 +526,14 @@ int main(){
    // Adjacent samples around the renewal boundary in the two failed starts.
    for(int age:{0,40,76}){
       axisX=32767;axisY=9000;
-      assert(SlOpen(1,&o)==1&&step()==1);
+      assert(SlOpen(1,&o)==1);waitForGuide(o);
       for(int i=0;i<age/4;i++)assert(step()==1);
       int baseClose=closed;
       ms+=136;assert(step()==2&&step()==1&&closed==baseClose);
       assert(SlClose()==1);
    }
    axisX=axisY=32767;
-   assert(SlOpen(1,&o)==1&&step()==1);
+   assert(SlOpen(1,&o)==1);waitForGuide(o);
    ms+=296;assert(step()==2&&step()==0);
    assert(SlClose()==1&&SlRetryKind()==3);
    int baseCount=starts;
@@ -520,7 +543,7 @@ int main(){
    assert(!s.phase&&starts>baseCount&&SlClose()==1);
    std::cout<<"PASS 140 ms at guide ages 0/40/76 ms and 300 ms expired guide followed by verified same-base restart\n";
    for(int reason:{0,1,2,3,4,5,6}){
-     axisX=32767;axisY=9000;assert(SlOpen(1,&o)==1&&step()==1);
+     axisX=32767;axisY=9000;assert(SlOpen(1,&o)==1);waitForGuide(o);
      ms+=reason==0?497:reason==1?496:136;
      if(reason!=0)assert(step()==2);
      if(reason==2)stoppedEffect=true;
@@ -542,9 +565,22 @@ int main(){
  }
  {
    const int x0=axisX,y0=axisY;
+   // Community report before and after force onset, same displacement and interval.
+   fineUs=0;axisX=32767;axisY=30000;
+   assert(SlOpen(1,&o)==1);
+   int baseline=starts;
+   axisX-=2303;axisY+=706;ms+=23;fineUs=483;
+   assert(SlStep(&o,100,0,0,0,20000,&s)==1&&s.phase==4&&starts==baseline);
+   waitForGuide(o);
+   assert(startup.origin==axisX&&startup.ty==axisY);
+   axisX-=2303;axisY+=706;ms+=23;fineUs+=483;
+   assert(!SlStep(&o,100,0,0,0,20000,&s));
+   assert(stage.find("guide overspeed dx -2303 dy 706 in 23483 us limit 2191 phase 1")!=std::string::npos);
+   assert(SlClose()==4&&SlRetryKind()==0);
+   std::cout<<"PASS passive motion restarts dwell, powered overspeed releases: "<<stage<<"\n";
    for(int elapsed:{0,309,310,1000,5000}){
      fineUs=0;axisX=x0;axisY=y0;
-     assert(SlOpen(1,&o)==1);
+     assert(SlOpen(1,&o)==1);waitForGuide(o);
      axisX+=207;axisY+=917;fineUs=elapsed;
      int rc=SlStep(&o,100,0,0,0,20000,&s);
      if(elapsed<310)assert(rc==0&&stage.find("guide overspeed")!=std::string::npos);
@@ -571,11 +607,36 @@ int main(){
  axisY-=4500;assert(step()==0&&stage.find("guide overspeed")!=std::string::npos);
  SlClose();o.assist=0;
  std::cout<<"PASS motion resets quiet window, no early Start, fresh guide reference and overspeed trip\n";
+ {
+   assert(SlOpen(1,&o)==1&&step()==1);
+   assert(SlPauseLayout()==1);
+   auto swap=o;swap.assist=1;
+   healthFlags=DIGFFS_DEVICELOST;
+   assert(!SlChangeLayout(&swap)&&!core&&!active);
+   healthFlags=0;assert(SlClose()==1&&!dev);
+   assert(SlOpen(1,&o)==1&&step()==1);
+   core->output.effects.at("detentSpring").effect->stopFailure=DIERR_NOTEXCLUSIVEACQUIRED;
+   assert(!SlPauseLayout()&&!SlChangeLayout(&swap));
+   assert(SlClose()==2&&!dev);
+   healthFlags=DIGFFS_STOPPED;
+   assert(SlRecover(1)==1);
+   healthFlags=0;
+   std::cout<<"PASS lost device or uncertain stop prevents retained restart\n";
+ }
  for(int target:{SeqLayout,13}){
    o.layout=target==SeqLayout?13:SeqLayout;
-   assert(SlOpen(1,&o)==1&&step()==1&&s.phase==0);assert(SlClose()==1);
+   static int checks=0;
+   int before=checks;
+   assert(SlOpen(1,&o,[](){++checks;return 1;})==1&&step()==1&&s.phase==0);
+   int releases=closed;
+   auto original=dev;
+   assert(!SlChangeLayout(&o));
+   assert(SlPauseLayout()==1&&!core&&!active&&dev==original&&closed==releases);
    o.layout=target;o.assist=1;o.gain=100;
-   assert(SlReopen(1,&o)==1);
+   acquireResult=DIERR_OTHERAPPHASPRIO;
+   assert(SlChangeLayout(&o)==1&&checks==before+1&&closed==releases&&dev==original);
+   acquireResult=0;
+   assert(!SlPauseLayout()&&!SlChangeLayout(&o));
    int baseline=starts;
    for(int i=0;i<15;i++){
      axisY+=160; // continued movement just after releasing the old layout
@@ -615,7 +676,7 @@ int main(){
  }
  {
    o.layout=SeqLayout;o.assist=1;o.gain=5;axisX=axisY=32767;
-   assert(SlOpen(1,&o)==1);
+   assert(SlOpen(1,&o)==1);waitForGuide(o);
    for(int n=0;n<100&&startup.phase!=2;n++)assert(step()==1);
    assert(assist&&assist->playing&&s.phase==2);
    startResult=E_FAIL;assert(step()==0&&!dev&&!assist&&stage.find("start ")==0);
@@ -628,7 +689,7 @@ int main(){
    int home=layout==SeqLayout?32767:Core(test).homeX();
    axisX=home+(lateral?sign*2000:0);
    axisY=32767+(lateral?0:sign*windowY(test));
-   assert(SlOpen(1,&test)==1);
+   assert(SlOpen(1,&test)==1);waitForGuide(test);
    auto guideStep=[&](){ms+=4;return SlStep(&test,100,0,0,0,20000,&s);};
    for(int n=0;n<250&&startup.phase!=3;n++)assert(guideStep()==1);
    assert(assist&&s.phase==3);
@@ -650,7 +711,7 @@ int main(){
  for(bool recover:{false,true}){
    Options test=o;test.layout=Core::SixR;test.assist=1;test.gain=100;test.channel=38;test.longitudinal=15;
    axisX=22441;axisY=29225;
-   assert(SlOpen(1,&test)==1);
+   assert(SlOpen(1,&test)==1);waitForGuide(test);
    auto tick=[&](){ms+=4;return SlStep(&test,100,0,0,0,20000,&s);};
    for(int i=0;i<400&&startup.phase!=3;i++)assert(tick()==1);
    assert(s.phase==3&&startup.goal==21845);
@@ -676,7 +737,7 @@ int main(){
  for(auto point:{std::pair<int,int>{21297,28024},{21277,28066}}){
    Options test=o;test.layout=Core::SixR;test.assist=1;test.gain=100;test.channel=38;
    axisX=point.first;axisY=32767;
-   assert(SlOpen(1,&test)==1);
+   assert(SlOpen(1,&test)==1);waitForGuide(test);
    auto tick=[&](){ms+=4;return SlStep(&test,100,0,0,0,20000,&s);};
    for(int i=0;i<250&&startup.phase!=3;i++)assert(tick()==1);
    assert(s.phase==3&&startup.goal==21845);
@@ -688,7 +749,7 @@ int main(){
  }
  for(int drift:{301,1}){
    axisX=34767;axisY=32767;o.layout=SeqLayout;o.assist=1;
-   assert(SlOpen(1,&o)==1);
+   assert(SlOpen(1,&o)==1);waitForGuide(o);
    for(int n=0;n<200&&startup.phase!=3;n++)assert(step()==1);
    assert(assist&&s.phase==3);axisX+=drift;
    int rc=1;for(int n=0;n<700&&rc;n++)rc=step();
@@ -699,7 +760,7 @@ int main(){
  std::cout<<"PASS excess handover drift and sustained out-of-window position abort\n";
  for(int scenario:{0,1,2,3}){
    o.layout=SeqLayout;o.assist=1;o.gain=5;axisX=axisY=32767;
-   assert(SlOpen(1,&o)==1);
+   assert(SlOpen(1,&o)==1);waitForGuide(o);
    for(int n=0;n<100&&startup.phase!=3;n++)assert(step()==1);
    assert(s.phase==3&&assist);
    if(scenario==0){for(int k=0;k<18;k++){axisX+=100;assert(step()==1);} axisX+=100;}
@@ -745,17 +806,17 @@ int main(){
  }
  axisY=32767;o.assist=0;
  open();assert(SlClose()==1);o.assist=1;
- assert(SlOpen(1,&o)==1);assert(step()==1&&s.phase==1);
+ assert(SlOpen(1,&o)==1);waitForGuide(o);assert(s.phase==1);
  assert(assist&&assist->actualGain==200&&assist->coeff==10000&&assist->sat==10000);
  std::cout<<"PASS original guide spring and initial DirectInput gain\n";
  int rcGuide=1;
  for(int i=0;i<30&&rcGuide==1;i++){axisY+=100;rcGuide=step();}
  assert(rcGuide==0&&stage.find("moving away from goal")!=std::string::npos);
  SlClose();o.assist=0;
- std::cout<<"PASS ordinary engage has no extra wait and reports guide deviation reason\n";
+ std::cout<<"PASS ordinary engage waits for stillness and reports guide deviation reason\n";
  for(int master:{1,100}){
    o.assist=1;o.gain=master;axisX=32767;axisY=9000;
-   assert(SlOpen(1,&o)==1);
+   assert(SlOpen(1,&o)==1);waitForGuide(o);
    for(int k=0;k<200;k++)assert(step()==1);
    assert(assist&&assist->coeff==10000&&assist->sat==10000&&assist->actualGain==DWORD(std::min(master,3)*100)&&startup.ty==13000);
    int rc=1;for(int k=0;k<500&&rc==1;k++)rc=step();

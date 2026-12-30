@@ -2,7 +2,11 @@ using ShiftLab;
 using System;
 using System.Linq;
 using System.Collections.Generic;
-sealed class BaseTests : BaseSetup.Link {
+sealed class BaseTests : BaseSetup.Port {
+    public string Name {get;set;}="COM5";
+    public bool Connected {get;set;}=true;
+    int closes,packets;
+    public void Dispose(){closes++;Connected=false;}
     readonly Dictionary<int,byte> regs=new Dictionary<int,byte>{{93,0},{133,1},{169,46},{174,69},{153,83},{175,100},{176,100},{177,10},{178,20}};
     readonly List<string> writes=new List<string>();
     Queue<byte> q;
@@ -10,7 +14,7 @@ sealed class BaseTests : BaseSetup.Link {
     bool bad,old;
     public int Next(){if(q.Count==0)throw new TimeoutException();return q.Dequeue();}
     public void Send(byte[] a){
-        byte id=a[2],key=a[4];
+        packets++;byte id=a[2],key=a[4];
         void Reply(params byte[] data){
             byte[] b=BaseSetup.Packet((byte)(128+id),33,data);
             if(bad)b[b.Length-1]^=1;
@@ -26,6 +30,39 @@ sealed class BaseTests : BaseSetup.Link {
         else Reply(key,0,regs[key]);
     }
     internal static void Run(Action<bool,string> test){
+        int opens=0;string name="COM5";
+        BaseTests current=null;
+        var session=new BaseSetup.Session(()=>name,n=>{opens++;return current=new BaseTests{Name=n};},_=>{});
+        session.Reserve();session.Reserve();
+        test(opens==1&&current.packets==0&&current.closes==0&&session.Status=="COM5 reserved","startup and monitor share one silent COM reservation");
+        session.Prepare(()=>false);
+        int first=current.packets;
+        session.Prepare(()=>false);
+        test(opens==1&&first>0&&current.packets>first&&current.closes==0,"repeated starts verify on the held port");
+        var oldPort=current;name="COM27";session.Reserve();
+        test(oldPort.closes==1&&current.Name==name&&current.packets==0,"configuration port number changes are re-resolved");
+        current.Connected=false;session.Reserve();
+        test(opens==3&&current.Connected,"disconnected port replaced at next reservation");
+        session.Dispose();session.Dispose();session.Reserve();
+        test(opens==3&&current.closes==1,"plugin end releases once and late callback cannot reopen");
+        int tries=0;
+        using(var busy=new BaseSetup.Session(()=>name,n=>{
+            if(++tries==1)throw new BaseSetup.PortBusy(n,new UnauthorizedAccessException());
+            return current=new BaseTests{Name=n};
+        },_=>{})){
+            busy.Reserve();test(busy.Status=="COM27 busy","busy port is visible before force activation");busy.Prepare(()=>false);
+            test(tries==2&&current.packets>0,"failed reservation does not prevent later verified start");
+            current.bad=true;
+            try{busy.Prepare(()=>false);throw new Exception("expected checksum failure");}
+            catch(System.IO.InvalidDataException){}
+            test(current.closes==1&&tries==2,"failed configuration closes lease without a second transaction");
+        }
+        int attempts=0;
+        try{BaseSetup.Open("COM5",()=>{attempts++;throw new UnauthorizedAccessException();});}
+        catch(BaseSetup.PortBusy e){test(attempts==1&&e.Message.Contains("COM5"),"port access denied classified before any configuration");}
+        test(BaseSetup.Contention(new System.IO.IOException("busy",unchecked((int)0x80070020)))&&
+             !BaseSetup.Contention(new TimeoutException())&&!BaseSetup.Contention(new System.IO.IOException()),
+             "sharing violation alone is transient, no read or write retries");
         test(BaseSetup.Packet(9,18).SequenceEqual(new byte[]{126,0,9,18,166}),"AB9 discovery wire bytes");
         test(BaseSetup.Packet(31,18,175,0,0).SequenceEqual(new byte[]{126,3,31,18,175,0,0,110}),"spring zero wire bytes");
         var a=new BaseTests();
