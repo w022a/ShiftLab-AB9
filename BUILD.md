@@ -1,17 +1,48 @@
-# Build on Windows
+# Building ShiftLab AB9
 
-Install Visual Studio 2022 with the C++ desktop workload, x86 and x64 build tools, a Windows SDK, the .NET 8 SDK and .NET Framework 4.8 targeting pack. Install SimHub separately. Set SimHubDir to the folder containing SimHub.Plugins.dll and GameReaderCommon.dll if the default location is unsuitable. NuGet restore may need network access.
+Run `BUILD_WINDOWS.cmd` from an extracted source checkout on 64-bit Windows. It prepares an x86 toolchain, runs the tests and produces a ZIP under `Release`. It does not copy anything into SimHub or open the base.
 
-## Build 1.40
+## Requirements
 
-Run `BUILD_WINDOWS.cmd` from the extracted root. It uses the x64 and x86 Visual Studio toolchains to build the visibility tools, compiles the native checks and driver, runs the managed suite and builds the WPF plugin. The supplied DashTemplates folder is copied into the build. The output goes to `Rebuilt-x86`. The script checks the assembly version and native ABI with 32-bit Windows PowerShell. It does not install the plugin.
+- Visual Studio 2022 with Desktop development with C++, x86 tools and a Windows SDK
+- .NET 8 SDK, .NET Framework 4.8 targeting pack and Windows PowerShell
+- 32-bit SimHub 9.13.15 or newer. The plugin needs four reference assemblies from the same installation. Keep them out of source control.
 
-Expect managed version **1.40.0.0** and native **ABI 203**. Install the plugin pair, AB9Visibility and DashTemplates together. Keep the Notices folder with the distribution ZIP. Never install the test executables. The packaged native DLL was cross-compiled using MinGW-w64. See [source and verification notes](PORT.md) for the managed assembly changes. A local rebuild can differ in bytes from the release. The local MSVC build and SimHub rendering still require Windows verification.
+The build checks both Program Files locations and then `Plugin/refs` for `SimHub.Plugins.dll`, `GameReaderCommon.dll`, `BA63Driver.dll` and `HidSharp.dll`. To override discovery, set the environment variable in the same PowerShell session.
 
-## Offline verification
+```powershell
+$env:SimHubDir = 'D:\SimHub'
+.\BUILD_WINDOWS.cmd
+```
 
-- Run `dotnet run --project Tests -c Release` for the managed checks.
-- Run `dotnet run --project Verification/Startup -c Release` for the simulated startup and overlay checks.
-- Build `Native/Test.cpp` and `Native/DriverTest.cpp` separately as C++17 executables with assertions enabled. These use simulated input and driver calls.
-- Compile `Verification/Diagonal.cpp` and `Verification/OuterRail.cpp` separately as C++17 executables with assertions enabled to replay the outer-rail tests.
-- The community ZIP contains the runtime, licences and setup guide. Use BUILD_WINDOWS.cmd from source to verify rebuilt files.
+The first restore may need NuGet access. A missing assembly error usually indicates an incomplete or older SimHub installation. Use all four assemblies from the same version.
+
+## Run tests separately
+
+These two projects target .NET 8 and use local substitutes for hardware and SimHub. No controller, Windows registry writes or installation privileges are needed.
+
+```sh
+dotnet run --project Tests/Managed/Core -c Release
+dotnet run --project Tests/Managed/Lifecycle -c Release
+```
+
+Each C++ file under `Tests/Native` is a standalone C++17 program. Keep assertions enabled. For example, run this from the checkout root with GCC.
+
+```sh
+g++ -std=c++17 -O2 -INative/Physics -INative/DirectInput -INative/Visibility -ITests/Native Tests/Native/DriverTest.cpp -o driver-test
+./driver-test
+```
+
+The Windows build runs all of them and writes their output to `Rebuilt-x86/checks`. CrossColumn, ReferenceRail and FastDownshift generate trajectories for comparison across builds. Compare logs using the same compiler and settings. They model imposed paths and cannot predict a driver's miss rate.
+
+The Windows build also runs `Tests/Recovery.ps1`. It simulates slot checks, cancellation, removal and restart results without launching a setup utility.
+
+## Versioning and packaging
+
+1. Set the release version in [ShiftLab.csproj](Plugin/ShiftLab.csproj) and record the user-facing changes in [CHANGELOG.md](CHANGELOG.md). The project version supplies the DLL metadata, ZIP name, quick-start header and verification check.
+2. Build from a clean checkout. `Build.ps1` compiles the managed DLL and links Engine.cpp and Visibility.cpp into one x86 native DLL. Only the two shipping DLLs are staged from the build output.
+3. `Verify.ps1` uses 32-bit Windows PowerShell to check the managed identity, version and native ABI. ABI 204 is a compatibility contract independent of release numbering. When changing the interop layout, update both sides and their checks together.
+4. `Package.ps1` adds the dashboard, quick-start guide, recovery script, licences and a fresh SHA-256 manifest. The manifest covers every other file in the ZIP. Run `sha256sum -c SHA256SUMS.txt` in an extracted release with GNU coreutils to verify.
+5. Complete the [Windows checks](Diagnostics/TEST-PLAN.md) before publishing. Include corresponding source for redistribution under the project licence.
+
+The packaged Windows binaries can also be cross-compiled using the .NET SDK with the same SimHub references and MinGW-w64 i686. MSVC and MinGW builds can differ byte-for-byte.

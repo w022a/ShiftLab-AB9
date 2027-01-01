@@ -1,12 +1,65 @@
-ShiftLab AB9 1.40 | Community release | SimHub x86
+ShiftLab AB9 | Controller output | SimHub x86 9.13.15 or later
 
 INSTALL
 1. Stop forces, close the game and quit SimHub, including its tray icon.
-2. Back up your current ShiftLab installation and settings. Keep your previous version for rollback.
+2. Back up your current ShiftLab installation and settings. Keep your previous release for rollback.
 3. Extract the ZIP. Copy everything INSIDE Install-x86 into the folder
    containing SimHubWPF.exe. Merge folders and replace matching files.
 4. Start SimHub before MOZA Pit House. Enable ShiftLab AB9 in SimHub
-   if prompted. Leave Licences and this guide outside the SimHub folder.
+   if prompted. Keep the guide, recovery script, checksums and licences outside SimHub.
+
+UPGRADING
+ShiftLab stays disabled if the running SimHub version is below 9.13.15
+or cannot be verified. Update SimHub and restart it. Existing tuning and
+older car profiles load normally. Profiles saved in this build use format
+12. Upgrading clears obsolete keyboard settings on save. Keep copies
+before overwriting profiles if you may revert to earlier versions.
+
+Replace both DLLs together. No AB9Visibility folder is required. Earlier
+copies of that helper folder are unused. Keep the extracted ZIP contents
+together outside SimHub for recovery.
+
+DIRECTINPUT
+While enabled, ShiftLab automatically hides the physical MOZA AB9 from
+ordinary DirectInput lists. The ShiftLab AB9 virtual controller stays
+available. This applies to the AB9 device type across applications, even
+with forces off. Previous visibility preferences are ignored.
+Use one powered AB9 in Flight mode. If ShiftLab cannot confirm the device
+and hidden state, it will not start forces. See the report below.
+Disabling via the logo, disabling the plugin in SimHub or exiting SimHub
+normally triggers a restore of ShiftLab's saved visibility change.
+Reloading the plugin can briefly bring the physical AB9 back. Changes to
+controller lists can disrupt a running game. Close games before toggling
+ShiftLab or quitting SimHub.
+
+RECOVERY AND CLEANUP
+Run restore-ab9-visibility.cmd from the extracted folder with SimHub,
+games and controller tools closed. Use your usual Windows account.
+
+1  Restore physical AB9 visibility only. Use after a crash.
+2  Remove the virtual controller if it remains after disabling ShiftLab.
+3  Do both. Physical recovery and virtual removal are independent.
+Q  Quit.
+
+For physical recovery, power on the base in Flight mode. Keep Install-x86
+beside the script. If only the saved settings are confirmed, reconnect
+the base and rerun option 1. A hidden setting requires a valid ShiftLab
+backup. Leave the backup intact if verification fails.
+Report  %LOCALAPPDATA%\ShiftLab-AB9-Visibility\AB9-report.txt
+
+CONTROLLER REMOVAL
+Stop forces and close games. Disable ShiftLab in SimHub's plugin list.
+Leave SimHub open while Windows processes the removal. Approve Windows
+setup if prompted. Reopen joy.cpl to check the list. Removal only targets
+slot 4 when its registered and connected names both match ShiftLab AB9.
+The shared driver, other controllers, plugin files and profiles stay in place.
+
+The ShiftLab logo temporarily disconnects the base. The virtual controller
+stays installed through logo disablement, game changes and normal shutdown.
+Enabling ShiftLab again after removal can require rebinding gear buttons.
+If the controller remains after disabling the plugin, exit SimHub fully
+and run restore-ab9-visibility.cmd option 2 before uninstalling SimHub.
+Check %LOCALAPPDATA%\ShiftLab\driver.log for the setup result.
 
 FIRST USE
 The lever can move suddenly. Secure the base, keep the travel clear and
@@ -14,21 +67,54 @@ keep the power switch accessible. Begin with 5% overall force.
 ShiftLab starts enabled and tries to reserve the detected AB9 port.
 Starting forces is a separate action.
 
-OPTIONAL DIRECT PEDAL INPUT
-With the game closed and forces stopped, select an H-pattern layout.
-Click the PEDALS cog and choose DIRECT. Assign each axis with
-SimHub's picker. Check 0% released and 100% pressed before saving.
-Either assignment can be left empty. A dash means no reading.
-Start at low force and check clutch pushback below the bite point,
-clean engagement above it and increased retention under throttle.
-Assignments apply across profiles and restarts. DIRECT never falls back
-to game pedals. GAME INPUT is the default.
-GAME INPUT restores the original behaviour and keeps the mappings.
-Only clutch and throttle change source. Game pedal curves may differ.
+AUTOMATIC RECOVERY
+Keep clear after a communication fault or reconnect. The original AB9 may
+centre and engage again automatically within 30 seconds. STOP or Toggle cancels.
+If torque or shutdown is unconfirmed, check the base before starting again.
+Install both DLLs together. Existing saved profiles retain their tuning.
+
+VIRTUAL CONTROLLER SETUP
+The only output is ShiftLab AB9. The ZIP includes no SimHub driver files.
+
+1. Close games, open the ShiftLab AB9 plugin page and leave forces off.
+   ShiftLab connects automatically and requests installation if missing.
+2. Approve Windows setup if prompted. Slot 4 must be available. If you
+   cancel, use the ShiftLab logo to disable and re-enable for another try.
+   Restart Windows if requested. Wait for the controller before binding.
+3. With forces off, choose 6+R. In joy.cpl, open
+   ShiftLab AB9 > Properties > Test. Check fourth, neutral and fifth.
+   The matching button should light up and neutral should clear all buttons.
+4. Bind the buttons in each game. Virtual buttons are live during monitoring,
+   including outside games.
+   The shared 6/R position requires valid speed telemetry. Use 6+R to test
+   sixth and reverse separately. No Control Mapper or dashboard setup needed.
+
+1–7   Gears 1–7, held until release
+8     Reverse
+9     Sequential up (pull)
+10    Sequential down (push)
+A seated H-pattern gear is reported on the first valid reading. No initial
+neutral movement is required. The shared 6/R gate needs valid speed to
+select a gear. Sequential mode sends one 30 ms pulse per stroke.
+Neutral releases all buttons. Pausing, resuming, switching focus or opening
+a menu does not trigger a release or a new press. Games handle held inputs
+on resume.
+
+Held gears and neutral refresh every 1000 ms. Sequential pulses do not repeat.
+Confirmed neutral releases immediately. A missing detent without confirmed neutral
+has a 20 ms grace period. After a verified driver delay, the same held
+gear can resume. For an unverified timeout, return to neutral first.
+
+ShiftLab retries automatically after an open or write failure. Once
+connected, it reports the current H-pattern gear from a fresh reading.
+Missed sequential shifts are discarded. If a held button drops without
+a reported device failure, note the time and check the driver log.
+
+Driver log  %LOCALAPPDATA%\ShiftLab\driver.log
 
 SWITCH APPLICATIONS
 Stop Forces keeps the port reserved. Click the top-left ShiftLab logo
-to release the AB9. If prompted, close the game and try again.
+to release the AB9. Close games before switching.
 Wait for the grey logo and disabled message before opening another app.
 Disabled persists across restarts and applies to all profiles.
 Close the other app, then click the logo to reconnect with forces off.

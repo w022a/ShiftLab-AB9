@@ -1,2 +1,0 @@
-ShiftLab.g.resources,ShiftLab.Mechanisms.png,ShiftLab.Parts.png,ShiftLab.Detent.png
-1.40.0.0 45 50 60 40

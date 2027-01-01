@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <DefineConstants>OFFLINE_TEST</DefineConstants>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../Plugin/Controller/ControllerOutput.cs" />
+    <Compile Include="../../../Plugin/Controller/ControllerRoute.cs" />
+    <Compile Include="../../../Plugin/UI/MonitorText.cs" />
+    <Compile Include="../../../Plugin/Telemetry/PedalData.cs" />
+    <Compile Include="../../../Plugin/Settings/Favorites.cs" />
+    <Compile Include="../../../Plugin/UI/OverlayState.cs" />
+    <Compile Include="../../../Plugin/UI/DesignerGeometry.cs" />
+    <Compile Include="../../../Plugin/Settings/ReleaseCheck.cs" />
+    <Compile Include="../../../Plugin/Hardware/BaseSetup.cs" />
+    <Compile Include="../../../Plugin/Telemetry/GameDetection.cs" />
+    <Compile Include="../../../Plugin/Telemetry/GameProcesses.cs" />
+    <Compile Include="../../../Plugin/Lifecycle/SimHubVersion.cs" />
+    <Compile Include="../../../Plugin/Settings/Profiles.cs" />
+    <Compile Include="../../../Plugin/Lifecycle/GameSwitch.cs" />
+    <Compile Include="../../../Plugin/Lifecycle/GameHandoff.cs" />
+    <Compile Include="../../../Plugin/Lifecycle/RecoveryLoop.cs" />
+    <Compile Include="../../../Plugin/Lifecycle/RecoveryCycle.cs" />
+    <Compile Include="../../../Plugin/Hardware/DriverEvents.cs" />
+    <Compile Include="../../../Plugin/Lifecycle/Actions.cs" />
+    <Compile Include="../../../Plugin/Telemetry/BonusTelemetryVibration.cs" />
+    <Compile Include="../../../Plugin/Lifecycle/Conflict.cs" />
+    <Compile Include="../../../Plugin/Telemetry/Feed.cs" />
+    <Compile Include="../../../Plugin/Settings/Preferences.cs" />
+    <Compile Include="../../../Plugin/Settings/Layouts.cs" />
+  </ItemGroup>
+</Project>

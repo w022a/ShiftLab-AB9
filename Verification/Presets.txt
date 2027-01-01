@@ -1,9 +1,0 @@
-Native and monitor layouts verified
-4+R 1234XR
-5+R 12345R
-5+R/6 12345R
-6+R 123456XR
-7+R 1234567R
-R+4 RX1234
-R+5 RX12345X
-R+6 RX123456

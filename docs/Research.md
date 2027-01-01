@@ -1,6 +1,6 @@
 # ShiftLab AB9 · Technical findings
 
-**Scope** · MOZA AB9 and SimHub · ShiftLab AB9 through version 0.49 (sections 1–7) and standalone Workbench 0.5.0–0.6.0 (section 8), December 2026
+**Scope** · MOZA AB9 and SimHub · ShiftLab AB9 through version 0.49 (sections 1–6) and standalone Workbench 0.5.0–0.6.0 (section 7), December 2026
 
 I tested one base, primarily in 5+R and 6+R, with Assetto Corsa EVO and Assetto Corsa Rally. I did not measure shaft torque, record frame times or run a controlled study across multiple units. My observations of resistance, vibration and shift quality are subjective. The tables identify software outputs separately from physical observations.
 
@@ -36,7 +36,7 @@ With Angled Wide, 38% neutral width, X spring 45%, Y spring 30%, full width and 
 | 120 ms | 23 | 24 |
 | 140 ms | 26 | 26 |
 
-The largest difference in this subset was three additional cases at 100 ms. These are sensitivity counts. They cannot estimate a human miss rate. I found the revised geometry more forgiving on track. See `Verification/Downshift.md`, the two CSVs alongside it and `Tests/FastDownshift.cpp`.
+The largest difference in this subset was three additional cases at 100 ms. These are sensitivity counts. They cannot estimate a human miss rate. I found the revised geometry more forgiving on track. See the replay programs under `Tests/Native`.
 
 **4→3 alignment.** I could still catch the entrance to third slightly left of the centre rail. Increasing X strength beyond 45% made shifts within the outer columns less comfortable for me. A replay used 38% neutral width, about 29% forward travel and a lateral offset of approximately 15% of the column spacing.
 
@@ -48,7 +48,7 @@ The largest difference in this subset was three additional cases at 100 ms. Thes
 
 Coefficients use a 10,000-unit scale. The separate neutral X spring remained active. The controller used the previous seated gear and an observed neutral crossing to guide a same-column shift. Assistance expired after 450 ms or a lateral displacement of 45% of column spacing. Selection still required the ordinary gear criteria. I completed one race without a missed shift at 5 ms. I did not collect enough paired runs to estimate an effect size.
 
-**Regression coverage.** During generalisation I found that guidance for 5→6 could oppose movement towards fourth. The final 0.40 comparison against 0.39 produced identical output hashes for 139,104 reference-rail rows, 6,480 cross-column rows and 2,430 fast-downshift rows. Both versions missed some imposed trajectories. See `Verification/Regression40.md` for conditions and hashes.
+**Regression coverage.** During generalisation I found that guidance for 5→6 could oppose movement towards fourth. The final 0.40 comparison against 0.39 produced identical output hashes for 139,104 reference-rail rows, 6,480 cross-column rows and 2,430 fast-downshift rows. Both versions missed some imposed trajectories. See the replay programs under `Tests/Native`.
 
 ## 3. Reverse wall and gear retention
 
@@ -60,7 +60,7 @@ Coefficients use a 10,000-unit scale. The separate neutral X spring remained act
 | Add a spring over a short displacement | I could barely distinguish clutch up from clutch down. | Use more of the available travel. |
 | Increase detent size under load | I felt substantially greater resistance while retaining full throw. | Extend the active detent within bounds after a gear is seated. |
 
-I did not verify motor saturation. I tested constant-force gate walls later in the standalone Workbench (see [section 8](#8-moza-flight-sdk-vs-directinput-for-force-feedback)). In 7+R, seventh and reverse share the outer column. A complete speed lock on that column would prevent seventh selection.
+I did not verify motor saturation. I tested constant-force gate walls later in the standalone Workbench (see [section 7](#7-moza-flight-sdk-vs-directinput-for-force-feedback)). In 7+R, seventh and reverse share the outer column. A complete speed lock on that column would prevent seventh selection.
 
 **Torque lock.** The controller waits 250 ms after seating and tracks withdrawal relative to the deepest seated position. With 50% retention and 40% throttle influence, full throttle can raise the load term to 90%. At 100% retention there is no additional headroom. Pressing the clutch removes the extra retention.
 
@@ -70,9 +70,9 @@ I did not verify motor saturation. I tested constant-force gate walls later in t
 
 I perceived less visual stutter at 4 ms than at 1 ms in Rally. I retained 5 ms for subsequent tests. No frame-time trace was collected, so the cause remains unresolved.
 
-For an imposed 100 ms 4→3 shift, the replay varied the sample phase at integer millisecond offsets. At 3 ms it averaged two samples in the approach band. At 5 ms it averaged 1.2. Both settings registered third for every tested phase. An imposed trajectory cannot measure how the lever would react to a physical obstruction. See `Verification/CentreShift.txt`.
+For an imposed 100 ms 4→3 shift, the replay varied the sample phase at integer millisecond offsets. At 3 ms it averaged two samples in the approach band. At 5 ms it averaged 1.2. Both settings registered third for every tested phase. An imposed trajectory cannot measure how the lever would react to a physical obstruction. See the replay programs under `Tests/Native`.
 
-ShiftLab reads position each active iteration and calls DirectInput Poll only when the data format requires it. A simulated nine-channel session recorded 54 renewal starts over four seconds. This counts API calls, not USB transactions. Longer effect lifetimes reduce renewal frequency but permit residual force during a host freeze. See `Verification/Driver.txt`.
+ShiftLab reads position each active iteration and calls DirectInput Poll only when the data format requires it. A simulated nine-channel session recorded 54 renewal starts over four seconds. This counts API calls, not USB transactions. Longer effect lifetimes reduce renewal frequency but permit residual force during a host freeze. See the replay programs under `Tests/Native`.
 
 ## 5. AC Rally and DirectInput visibility
 
@@ -88,13 +88,7 @@ ShiftLab reads position each active iteration and calls DirectInput Poll only wh
 
 The restore readback matched the original records and flags. The test demonstrates selective enumeration. It does not identify a defect in Unreal Engine, Rally, the device software or DirectInput. I retained optional hiding because it improved compatibility on my rig. The setting affects other applications and does not prevent clients from explicitly including hidden devices.
 
-## 6. Keyboard output and startup
-
-I reproduced retained gears in Rally by pressing and releasing physical number keys with shifter output off. A separate neutral binding cleared the gear. I reduced game debounce from 250 ms to 50 ms. ShiftLab neutral dwell was separately reduced from 150 to 75 and then 50 ms. Its 70 ms neutral pulse ends early if a gear engages. I did not isolate the contribution of each timing change. Games that release to neutral on key-up can leave the neutral binding clear.
-
-I also observed that a mapped engagement could fail after startup until SimHub received focus. The revised startup path initialises monitoring independently of the settings panel and supplies its own DirectInput window. I confirmed operation without first opening the panel. This change did not eliminate the visible-device Rally crash.
-
-## 7. Guided startup and H-pattern switching
+## 6. Guided startup and H-pattern switching
 
 **Timing precision.** The guide speed check allows 900 position counts plus 55 per millisecond. For a 917-count displacement, the minimum elapsed time is approximately 309.1 microseconds. The timing replay rejected 309 microseconds and accepted 310. Version 0.46 changed timing precision while retaining the movement limit.
 
@@ -110,9 +104,9 @@ I could engage the newly selected layout manually. The logs exclude a failure to
 
 **Intervention and result.** Version 0.48 requires the same device and 500 ms of stable position before establishing a fresh guide reference. Continued motion cancels the attempt after five seconds. The simulated device completed both directions and produced no force starts during the continuous-motion test. I confirmed that switching worked on my AB9. The required settling period resolved my observed symptom. The original motion was not independently measured.
 
-Version 0.49 retains that implementation. See `Native/DriverTest.cpp`, `Native/Tuning.h`, `Verification/Driver.txt` and `Verification/Managed.txt`.
+The current checks live in `Tests/Native/DriverTest.cpp` and `Tests/Managed/Core`.
 
-## 8. MOZA Flight SDK vs DirectInput for force feedback
+## 7. MOZA Flight SDK vs DirectInput for force feedback
 
 **Question.** Could the MOZA Flight SDK replace DirectInput and produce firmer gate walls without oscillation? I wanted to lean against a wall and slide along it without pushing through or feeling the lever kick back.
 

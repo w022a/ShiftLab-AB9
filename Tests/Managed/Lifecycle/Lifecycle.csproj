@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../Plugin/Lifecycle/Host.cs" />
+    <Compile Include="../../../Plugin/Hardware/Visibility.cs" />
+    <Compile Include="../../../Plugin/Controller/ControllerInstall.cs" />
+    <Compile Include="../../../Plugin/Controller/ControllerOutput.cs" />
+    <Compile Include="../../../Plugin/Controller/SimHubButtons.cs" />
+    <Compile Include="../../../Plugin/Controller/ControllerSlot.cs" />
+  </ItemGroup>
+</Project>

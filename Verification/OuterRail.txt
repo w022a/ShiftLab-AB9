@@ -1,1 +1,0 @@
-PASS 4320 bidirectional strokes and 144 pairs of screenshot paths, including overshoot and realignment
