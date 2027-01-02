@@ -4,6 +4,8 @@ ShiftLab turns a MOZA AB9 flight base into a force-feedback shifter. Choose one 
 
 **[Download ShiftLab AB9 1.61 for Windows x86](https://github.com/w022a/ShiftLab-AB9/releases/tag/v1.61)** · [Video walkthrough of an earlier version](https://youtu.be/Uyb9QfIHj5o)
 
+**[Report a bug](https://github.com/w022a/ShiftLab-AB9/issues/new?template=bug.md)** · **[Request a feature](https://github.com/w022a/ShiftLab-AB9/issues/new?template=feature.md)** · [View existing issues](https://github.com/w022a/ShiftLab-AB9/issues) · **[Research findings](docs/Research.md)**
+
 [Releases](https://github.com/w022a/ShiftLab-AB9/releases) · [Tuning](TUNING.md) · [Changes](CHANGELOG.md) · [Build](BUILD.md) · [Architecture](ARCHITECTURE.md)
 
 > [!WARNING]
